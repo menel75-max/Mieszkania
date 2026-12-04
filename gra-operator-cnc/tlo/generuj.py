@@ -220,3 +220,35 @@ if __name__ == "__main__":
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
             f.write(content)
         print("zapisano", name)
+
+
+# ---------------------------------------------------------------- zdjęcie w ramce
+def photo_frame():
+    """Krzywo wiszące zdjęcie w drewnianej ramce (pojawia się co jakiś czas na ścianie)."""
+    import base64
+    with open(os.path.join(OUT, "zdjecie", "zdjecie.jpg"), "rb") as f:
+        b64 = base64.b64encode(f.read()).decode()
+    s = ""
+    # gwóźdź i sznurek
+    s += path("M 44,150 L 210,26 L 376,150", sw=3)
+    s += f'<circle cx="210" cy="24" r="7" fill="#8d939b" stroke="{INK}" stroke-width="3"/>'
+    # rama
+    s += rect(14, 130, 392, 290, "#8a5a32", W, rx=4)
+    s += rect(26, 142, 368, 266, "#a8713f", 3)
+    for x0 in (40, 120, 240, 330):
+        s += path(f"M {x0},134 q 10,4 22,0", sw=0, extra='stroke="#6e4524" stroke-width="2.5"')
+    # passe-partout i zdjęcie
+    s += rect(36, 152, 348, 246, "#efe7d4", 3)
+    s += f'<image x="46" y="160" width="328" height="224" preserveAspectRatio="xMidYMid slice" href="data:image/jpeg;base64,{b64}"/>'
+    s += rect(46, 160, 328, 224, "none", 3)
+    # odblask na szybce i pęknięty róg
+    s += path("M 52,250 L 100,166 M 56,290 L 120,172", sw=0, extra='stroke="#fff" stroke-width="6" opacity=".3"')
+    s += path("M 374,160 l -26,22 l 8,14 M 348,182 l -16,-4", sw=2)
+    s += dirt_drips(380, 420, 77, 2, 30)
+    return svg(420, 450, s, "Zdjęcie w ramce")
+
+
+if __name__ == "__main__":
+    with open(os.path.join(OUT, "zdjecie_ramka.svg"), "w", encoding="utf-8") as f:
+        f.write(photo_frame())
+    print("zapisano zdjecie_ramka.svg")

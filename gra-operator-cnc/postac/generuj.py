@@ -234,6 +234,12 @@ def head(center, rot, mood):
               # zmarszczki na czole
               f'<path d="M -6,-70 q 26,-8 56,0 M 2,-80 q 20,-6 40,0" fill="none" stroke="{SKIN_DARK}" '
               f'stroke-width="2.5" stroke-linecap="round"/>')
+    elif mood == "bliss":
+        # oczy zamknięte z rozkoszy, brwi uniesione
+        s += (f'<path d="M 5,-16 Q 16,-8 28,-16 M 35,-14 Q 45,-7 55,-14" fill="none" stroke="{INK}" '
+              f'stroke-width="4.5" stroke-linecap="round"/>'
+              f'<path d="M 3,-40 Q 14,-48 28,-42 M 36,-42 Q 46,-48 58,-40" fill="none" stroke="{HAIR}" '
+              f'stroke-width="5" stroke-linecap="round"/>')
     else:
         s += (f'<ellipse cx="16" cy="-18" rx="12" ry="13" fill="#fff" stroke="{INK}" stroke-width="{W-1}"/>'
               f'<ellipse cx="44" cy="-16" rx="10" ry="12" fill="#fff" stroke="{INK}" stroke-width="{W-1}"/>')
@@ -282,6 +288,10 @@ def head(center, rot, mood):
               f'<path d="M 14,38 L 22,35 L 22,44 L 14,44 Z M 30,34 L 38,34 L 38,44 L 30,44 Z '
               f'M 44,35 L 52,37 L 51,45 L 44,44 Z" fill="#f3eccf" stroke="{INK}" stroke-width="2"/>'
               f'<path d="M 24,62 C 30,54 42,54 46,62" fill="#d45a5a"/>')
+    elif mood == "bliss":
+        # usta w dzióbek - zaciąga się / pije
+        s += (f'<ellipse cx="40" cy="48" rx="9" ry="8" fill="#5a1717" stroke="{INK}" stroke-width="4"/>'
+              f'<path d="M 22,56 q 16,8 34,0" fill="none" stroke="{SKIN_DARK}" stroke-width="2.5" stroke-linecap="round"/>')
     else:  # scared
         s += (f'<path d="M 14,36 C 22,26 48,26 54,38 C 58,58 50,74 34,74 C 18,74 10,58 14,36 Z" '
               f'fill="#5a1717" stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
@@ -352,6 +362,44 @@ def pose_stand():
     return svg(b, "Operator CNC - stoi")
 
 
+def pose_treat(kind):
+    """Przerwa: 'pali' (papieros przy ustach) albo 'pije' (kubek kawy)."""
+    hip, rot = (190, 392), 2
+    hr = 6 if kind == "pali" else -10          # przy kawie odchyla głowę do tyłu
+    SB, SF = tf(hip, rot, (-18, -116)), tf(hip, rot, (34, -112))
+    hc = head_on_neck(hip, rot, hr)
+    b = shadow(205, 80)
+    b += arm(SB, (SB[0]-4, SB[1]+66), (SB[0]+2, SB[1]+128), "limp")
+    b += leg((178, 410), (174, 482), (172, 548), 0)
+    b += torso(hip, rot)
+    b += leg((214, 410), (220, 482), (222, 548), 0)
+    b += neck_collar(hip, rot)
+    b += head(hc, hr, "bliss")
+    a = math.radians(hr)
+    mx, my = hc[0] + 40*math.cos(a) - 48*math.sin(a), hc[1] + 40*math.sin(a) + 48*math.cos(a)   # usta
+    if kind == "pali":
+        hand = (mx + 34, my + 22)
+        b += arm(SF, (SF[0]+58, SF[1]+70), hand, "limp")
+        # papieros między palcami, filtr w ustach
+        b += (f'<g transform="translate({mx:.1f},{my:.1f}) rotate(-12)">'
+              f'<rect x="-2" y="-4" width="46" height="8" fill="#fff" stroke="{INK}" stroke-width="2.5"/>'
+              f'<rect x="-2" y="-4" width="13" height="8" fill="#d98b3a" stroke="{INK}" stroke-width="2.5"/>'
+              f'<rect x="40" y="-4" width="6" height="8" fill="#ff5a1f" stroke="{INK}" stroke-width="2.5"/>'
+              f'<circle cx="48" cy="0" r="3" fill="#ffd34d"/></g>'
+              f'<path d="M {mx+52:.1f},{my-14:.1f} c -8,-10 8,-14 0,-24 c -8,-10 8,-14 0,-24" fill="none" '
+              f'stroke="#9aa0a6" stroke-width="3.5" stroke-linecap="round"/>')
+    else:
+        hand = (mx + 30, my + 28)
+        b += arm(SF, (SF[0]+60, SF[1]+64), hand, "limp")
+        # papierowy kubek przy ustach
+        b += (f'<g transform="translate({mx+6:.1f},{my+2:.1f}) rotate(-28)">'
+              f'<path d="M 0,-22 L 40,-22 L 35,28 L 5,28 Z" fill="#fff" stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
+              f'<rect x="-3" y="-30" width="46" height="10" rx="3" fill="#6b4a33" stroke="{INK}" stroke-width="4"/>'
+              f'<rect x="3" y="-6" width="34" height="16" fill="#c9a074" stroke="{INK}" stroke-width="3"/>'
+              f'</g>')
+    return svg(b, "Operator CNC - " + kind)
+
+
 def pose_run():
     hip, rot, hr = (196, 396), 16, 16
     SB, SF = tf(hip, rot, (-14, -114)), tf(hip, rot, (30, -110))
@@ -396,7 +444,8 @@ def pose_jump():
 
 
 if __name__ == "__main__":
-    for name, fn in (("stoi", pose_stand), ("biegnie", pose_run), ("biegnie2", pose_run2), ("skacze", pose_jump)):
+    for name, fn in (("stoi", pose_stand), ("biegnie", pose_run), ("biegnie2", pose_run2), ("skacze", pose_jump),
+                     ("pali", lambda: pose_treat("pali")), ("pije", lambda: pose_treat("pije"))):
         with open(os.path.join(OUT, f"{name}.svg"), "w", encoding="utf-8") as f:
             f.write(fn())
         print("zapisano", name + ".svg")

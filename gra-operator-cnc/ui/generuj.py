@@ -96,3 +96,44 @@ if __name__ == "__main__":
     # podgląd z liczbą trzymamy poza folderem zasobów
     with open(os.path.join(OUT, "..", "podglad_licznik.svg"), "w", encoding="utf-8") as f:
         f.write(counter_preview(7))
+
+
+# ---------------------------------------------------------------- rzeczy do złapania
+def cig_pack():
+    """Paczka fajek (bez marki) - do złapania w skoku."""
+    s = ""
+    # otwarte wieczko (z tyłu)
+    s += poly([(18, 44), (104, 44), (114, 6), (28, 6)], "#d6312b")
+    # wystające papierosy
+    for i, (x, h) in enumerate(((32, 30), (52, 40), (72, 26))):
+        s += rect(x, 40 - h, 15, h + 10, "#ffffff", 4)
+        s += rect(x, 40 - h, 15, 12, "#d98b3a", 4)
+    # pudełko
+    s += rect(14, 40, 92, 112, "#ffffff", W, rx=4)
+    s += rect(14, 40, 92, 30, "#d6312b", W, rx=2)
+    s += text(60, 100, "FAJKI", 22, "#d6312b")
+    s += rect(22, 112, 76, 32, INK, 0)
+    s += text(60, 126, "PALENIE", 11, "#fff")
+    s += text(60, 139, "ZABIJA", 11, "#fff")
+    return svg(120, 160, s, "Paczka papierosów")
+
+
+def coffee_cup():
+    """Kawa na wynos - do złapania w skoku."""
+    s = ""
+    for x in (40, 62, 84):
+        s += path(f"M {x},30 c -8,-8 8,-12 0,-20 c -8,-8 8,-12 0,-18", sw=4, extra='stroke="#9aa0a6"')
+    s += path("M 22,56 L 104,56 L 94,170 L 32,170 Z", "#ffffff")
+    s += rect(14, 40, 98, 20, "#5b3b26", W, rx=6)
+    s += rect(36, 36, 54, 8, "#5b3b26", 4, rx=3)
+    s += path("M 27,96 L 99,96 L 96,132 L 30,132 Z", "#c9a074", 4)
+    s += text(63, 120, "KAWA", 18, "#5b3b26")
+    s += dirt_drips(40, 60, 9, 2, 22)
+    return svg(126, 180, s, "Kawa na wynos")
+
+
+if __name__ == "__main__":
+    for name, content in (("paczka_papierosow.svg", cig_pack()), ("kawa.svg", coffee_cup())):
+        with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
+            f.write(content)
+        print("zapisano", name)

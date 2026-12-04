@@ -24,7 +24,12 @@
   const JUMP_V = 1420;
   const AIR = 2 * JUMP_V / GRAV;  // czas lotu (s)
   const SPEED0 = 560, SPEED_MAX = 1180, ACCEL = 20;   // tempo: start, max, przyrost na sekundę
-  const REACTION = 0.45;         // s na reakcję po wylądowaniu
+  const REACTION = 0.32;         // s na reakcję po wylądowaniu
+  const PAUSE = 1.5;             // przerwa na fajkę / kawę (s)
+  const CIG_AT = 20, COFFEE_AT = 20 + 35;   // po ilu uruchomionych maszynach pojawiają się fajki / kawa
+  const COFFEE_BOOST = 100, COFFEE_MAX = 3; // każda kawa: +100 do tempa (najwyżej 3 razy)
+  const ITEM_S = 0.6, ITEM_Y = 372;         // skala i górna krawędź fant do złapania (tylko w skoku)
+  const PHOTO_S = 0.55;
   const GLOW_PAD = 22;           // poświata przeszkód
   const BOSS_TIME = 2.6;         // ile sekund kierownik wystaje zza maszyny
   const LIVES = 3;
@@ -150,21 +155,32 @@
     hit: () => { noise(0.25, 0.5, 4000); tone('triangle', 1800, 300, 0.2, 0.08); },
     over: () => { tone('square', 400, 90, 0.9, 0.07); },
     miss: () => { tone('square', 200, 120, 0.25, 0.06); },
+    whistle: () => {                // gwizd "fiu-fiuuu"
+      tone('sine', 900, 2300, 0.2, 0.09);
+      setTimeout(() => { tone('sine', 1000, 2700, 0.16, 0.09); setTimeout(() => tone('sine', 2700, 700, 0.42, 0.09), 160); }, 300);
+    },
+    coffee: () => { noise(0.35, 0.3, 700); tone('sine', 300, 180, 0.12, 0.08); setTimeout(() => tone('sine', 300, 160, 0.12, 0.08), 260); },
+    exhale: () => noise(0.7, 0.35, 900),
+    throwCup: () => tone('triangle', 500, 1400, 0.2, 0.06),
+    turbo: () => { [392, 523, 784].forEach((f, i) => setTimeout(() => tone('sawtooth', f, f * 1.5, 0.14, 0.05), i * 80)); },
     record: () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone('square', f, f, 0.16, 0.06), i * 110)); },
   };
 
   // ------------------------------------------------------------ stan gry
   let state = 'start';          // start | play | dying | over
-  let P, machines, obstacles, particles, texts;
+  let P, machines, obstacles, particles, texts, items, photos, smoke, flying;
+  let started = 0, boost = 0, coffees = 0, nextItem = 0, nextPhoto = 0, pauseT = 0, pauseKind = '', pauseFx = 0;
   let speed, time, score, lives, wallX, floorX, nextObs, best = 0, overT = 0, newBest = false, recordShown = false, startBest = 0;
   let shakeT = 0, shakeDur = 1, shakeAmp = 0, dyingT = 0, recordFlash = 0, counterFlash = 0;
   try { best = +localStorage.getItem('operatorCNC_rekord') || 0; } catch (e) { /* brak dostępu */ }
 
   function reset() {
-    P = { x: PLAYER_X, y: FEET_Y, vy: 0, air: false, inv: 0, buf: 0, anim: 0 };
+    P = { x: PLAYER_X, y: FEET_Y, vy: 0, air: false, inv: 0, buf: 0, anim: 0, treat: null };
     machines = []; obstacles = []; particles = []; texts = [];
     speed = SPEED0; time = 0; score = 0; lives = LIVES; wallX = 0; floorX = 0; shakeT = 0; dyingT = 0;
-    nextObs = rnd(800, 1400); newBest = false; recordShown = false; startBest = best;
+    items = []; photos = [{ x: rnd(700, 1100), rot: rnd(-5, 3) }]; smoke = []; flying = [];
+    started = 0; boost = 0; coffees = 0; nextItem = rnd(2, 5); nextPhoto = rnd(8, 15); pauseT = 0; pauseKind = '';
+    nextObs = rnd(600, 1000); newBest = false; recordShown = false; startBest = best;
     let x = rnd(700, 1000);
     while (x < W + 1800) x = addMachine(x);
     nextMachineX = x;
@@ -190,13 +206,15 @@
     const a = IMG['przeszkody/' + def.id];
     const w = a.w * S, h = a.h * S, x = W + 40;
     const hx0 = x + def.hb[0] * w, hx1 = x + def.hb[1] * w;
-    const v = Math.min(SPEED_MAX, speed * 1.1);
+    const v = Math.min(SPEED_MAX + boost, speed * 1.1);
     const land = v * AIR, react = v * REACTION;
     for (const m of machines) {
       if (m.running || m.missed) continue;
       const z0 = m.x + m.def.zone[0] * m.w, z1 = m.x + m.def.zone[1] * m.w;
       if (hx0 >= z0 + 10 && hx1 <= z1 - 10) continue;     // stoi w oknie maszyny: jeden skok załatwia oba
-      if (hx1 > z0 - 60 && hx0 < z1 + land + react) return (z1 + land + react) - hx0 + 20;
+      // zakazana jest tylko strefa lądowania po skoku z okna (od najwcześniejszego do najpóźniejszego) + czas reakcji;
+      // przeszkodę przed maszyną i w łuku skoku widać zawczasu, więc da się dobrać moment wybicia
+      if (hx1 > z0 + land - 60 && hx0 < z1 + land + react) return (z1 + land + react) - hx0 + 20;
     }
     obstacles.push({ def, x, w, h, y: FEET_Y - h * def.ground, bob: Math.random() * 6 });
     return 0;
@@ -204,6 +222,7 @@
 
   function jump() {
     audio();
+    if (state === 'play' && pauseT > 0) return;   // na przerwie nie skacze
     if (state === 'start') { state = 'play'; reset(); return; }
     if (state === 'dying') return;
     if (state === 'over') { if (overT > 0.6) { state = 'play'; reset(); } return; }
@@ -232,8 +251,10 @@
       return;
     }
     if (state !== 'play') { overT += dt; return; }
+    for (const m of machines) { if (m.running) m.t += dt; if (m.boss >= 0) m.boss += dt; }
+    if (pauseT > 0) { updatePause(dt); return; }     // przerwa: świat stoi
     time += dt;
-    speed = Math.min(SPEED_MAX, SPEED0 + time * ACCEL);
+    speed = Math.min(SPEED_MAX + boost, SPEED0 + time * ACCEL + boost);
     const dx = speed * dt;
     wallX = (wallX - dx * 0.45) % W;
     floorX = (floorX - dx) % W;
@@ -242,7 +263,11 @@
     P.anim += dt * speed / 480;
     if (P.air) {
       P.vy += GRAV * dt; P.y += P.vy * dt;
-      if (P.y >= FEET_Y) { P.y = FEET_Y; P.vy = 0; P.air = false; if (P.buf > 0) doJump(); }
+      if (P.y >= FEET_Y) {
+        P.y = FEET_Y; P.vy = 0; P.air = false;
+        if (P.treat) { startPause(P.treat); P.treat = null; P.buf = 0; return; }   // złapał w skoku: przerwa po wylądowaniu
+        if (P.buf > 0) doJump();
+      }
     }
     P.buf = Math.max(0, P.buf - dt);
     P.inv = Math.max(0, P.inv - dt);
@@ -250,12 +275,10 @@
     // maszyny
     for (const m of machines) {
       m.x -= dx;
-      if (m.running) m.t += dt;
-      if (m.boss >= 0) m.boss += dt;
       const z0 = m.x + m.def.zone[0] * m.w, z1 = m.x + m.def.zone[1] * m.w;
       if (!m.running && P.air && P.x > z0 && P.x < z1) {
         if (m.boss >= 0 && m.boss < BOSS_TIME - 0.3) m.boss = BOSS_TIME - 0.3;   // jednak włączył: chowa się
-        m.running = true; score++; sfx.machine();
+        m.running = true; score++; started++; sfx.machine();
         // rekord padł w trakcie zmiany
         if (!recordShown && startBest > 0 && score > startBest) {
           recordShown = true; recordFlash = 2.2; sfx.record();
@@ -284,10 +307,10 @@
       const delay = tryObstacle();
       if (delay > 0) nextObs = delay;                // przesuń za strefę lądowania
       else {
-        const minGap = speed * (AIR + REACTION) + 120;   // da się wylądować, zobaczyć i odbić
+        const minGap = speed * (AIR + REACTION) + 60;    // da się wylądować, zobaczyć i odbić
         const r = Math.random();
-        const sec = r < 0.35 ? rnd(0.7, 1.2) : r < 0.85 ? rnd(1.2, 2.2) : rnd(2.2, 3.8);   // losowe odstępy
-        nextObs = Math.max(minGap, speed * sec * Math.max(0.55, 1 - time / 90));
+        const sec = r < 0.4 ? rnd(0.55, 0.9) : r < 0.85 ? rnd(0.9, 1.6) : rnd(1.6, 2.6);   // losowe odstępy
+        nextObs = Math.max(minGap, speed * sec * Math.max(0.6, 1 - time / 60));
       }
     }
     const pb = playerBox();
@@ -299,13 +322,81 @@
       }
     }
     while (obstacles.length && obstacles[0].x + obstacles[0].w < -50) obstacles.shift();
+
+    // zdjęcie na ścianie (jedzie z paralaksą ściany)
+    for (const ph of photos) ph.x -= dx * 0.45;
+    photos = photos.filter(ph => ph.x > -300);
+    nextPhoto -= dt;
+    if (nextPhoto <= 0) { photos.push({ x: W + 40, rot: rnd(-6, 4) }); nextPhoto = rnd(10, 18); }
+
+    // fanty do złapania: fajki po 20 maszynach, kawa po kolejnych 35
+    if (started >= CIG_AT) {
+      nextItem -= dt;
+      if (nextItem <= 0 && !items.length && !P.treat) {
+        const kawa = started >= COFFEE_AT && coffees < COFFEE_MAX && Math.random() < 0.5;
+        const key = kawa ? 'ui/kawa' : 'ui/paczka_papierosow', a = IMG[key];
+        items.push({ kind: kawa ? 'kawa' : 'pali', key, x: W + 60, w: a.w * ITEM_S, h: a.h * ITEM_S, ph: Math.random() * 6 });
+        nextItem = rnd(6, 11);
+        if (!seenItem[kawa ? 1 : 0]) { seenItem[kawa ? 1 : 0] = true; say(kawa ? 'KAWA!' : 'FAJKI!', W - 260, 300, '#f2c230'); }
+      }
+    }
+    for (const it of items) {
+      it.x -= dx;
+      if (!it.got && P.air && !P.treat && pb.x1 > it.x + 8 && pb.x0 < it.x + it.w - 8 && pb.y0 < ITEM_Y + it.h - 10) {
+        it.got = true; P.treat = it.kind;
+        if (it.kind === 'pali') { sfx.whistle(); say('FAJECZKA!', P.x + 40, P.y - 330, '#f2c230'); }
+        else { sfx.coffee(); say('KAWUSIA!', P.x + 40, P.y - 330, '#f2c230'); }
+        burst(it.x + it.w / 2, ITEM_Y + it.h / 2, 14, ['#f2c230', '#ffffff'], 300, 100);
+      }
+    }
+    items = items.filter(it => !it.got && it.x + it.w > -40);
     updateFx(dt, dx);
+  }
+  const seenItem = [false, false];
+
+  // usta operatora w pozach "pali" i "pije" (współrzędne obrazka 420x610, stopy w 205,574)
+  const mouth = kind => kind === 'pali' ? { x: P.x + (248 - 205) * S, y: P.y - (574 - 237) * S }
+    : { x: P.x + (244 - 205) * S, y: P.y - (574 - 226) * S };
+
+  function startPause(kind) { pauseT = PAUSE; pauseKind = kind; pauseFx = 0; }
+
+  function updatePause(dt) {
+    const el = PAUSE - pauseT;                    // ile już trwa przerwa
+    pauseT -= dt;
+    if (pauseKind === 'pali') {
+      // zaciąga się... potem wypuszcza dym z ust
+      if (el >= 0.85 && pauseFx === 0) { pauseFx = 1; sfx.exhale(); }
+      if (el >= 0.85 && el < PAUSE - 0.1 && Math.random() < 0.4) {
+        const m = mouth('pali');
+        smoke.push({ x: m.x + 6, y: m.y, vx: rnd(120, 320), vy: rnd(-130, -10), r: rnd(6, 11), t: 0, life: rnd(1.4, 2.2) });
+      }
+    } else {
+      // pije... wyrzuca kubek za siebie
+      if (el >= 1.05 && pauseFx === 0) {
+        pauseFx = 1; sfx.throwCup();
+        const m = mouth('pije');
+        flying.push({ key: 'ui/kawa', x: m.x - 30, y: m.y - 40, vx: -380, vy: -900, rot: 0, vr: -9, t: 0 });
+      }
+    }
+    if (pauseT <= 0) {
+      pauseT = 0;
+      if (pauseKind === 'kawa') {
+        coffees++; boost = Math.min(COFFEE_MAX, coffees) * COFFEE_BOOST;
+        sfx.turbo(); say('TURBO!', P.x + 60, P.y - 330, '#4cc35a');
+        burst(P.x - 40, P.y - 20, 14, ['#d8cfc2', '#ffffff'], 260, 80);
+      }
+    }
+    updateFx(dt, 0);
   }
 
   // cząsteczki i napisy
   function updateFx(dt, dx) {
     for (const p of particles) { p.t += dt; p.vy += 1400 * dt; p.x += p.vx * dt - dx * 0.5; p.y += p.vy * dt; }
     particles = particles.filter(p => p.t < p.life);
+    for (const s of smoke) { s.t += dt; s.x += s.vx * dt - dx; s.y += s.vy * dt; s.vx *= 0.96; s.vy -= 40 * dt; s.r += 34 * dt; }
+    smoke = smoke.filter(s => s.t < s.life);
+    for (const f of flying) { f.t += dt; f.vy += 2400 * dt; f.x += f.vx * dt - dx; f.y += f.vy * dt; f.rot += f.vr * dt; }
+    flying = flying.filter(f => f.y < H + 200);
     for (const t of texts) { t.t += dt; t.y -= (t.lock ? 25 : 60) * dt; t.x -= dx * (t.lock ? 1 : 0.3); }
     texts = texts.filter(t => t.t < (t.lock ? 2.2 : 1.2));
   }
@@ -362,6 +453,12 @@
     // ściana (wolniej - paralaksa) i podłoga
     for (let i = 0; i < 2; i++) draw('tlo/hala_sciana', Math.floor(wallX + i * W) - i * 0.5, 0, 1);
     for (let i = 0; i < 2; i++) draw('tlo/hala_podloga', Math.floor(floorX + i * W) - i * 0.5, 740, 1);
+    for (const ph of photos) {
+      const a = IMG['tlo/zdjecie_ramka'];
+      ctx.save(); ctx.translate(ph.x + a.w * PHOTO_S / 2, 30); ctx.rotate(ph.rot * Math.PI / 180);
+      ctx.drawImage(sprite('tlo/zdjecie_ramka', PHOTO_S), -a.w * PHOTO_S / 2, 0, a.w * PHOTO_S, a.h * PHOTO_S);
+      ctx.restore();
+    }
 
     // kierownik wychyla się zza prawej krawędzi ominiętej maszyny (rysowany ZA maszynami)
     for (const m of machines) {
@@ -409,6 +506,17 @@
       draw(key, o.x, o.y + bob, S);
     }
 
+    // fanty u góry (do złapania w skoku) - poświata i bujanie
+    for (const it of items) {
+      const by = Math.sin(t * 4 + it.ph) * 10, g = glow(it.key, ITEM_S);
+      ctx.globalAlpha = 0.65 + 0.3 * Math.sin(t * 6 + it.ph);
+      ctx.drawImage(g, it.x - GLOW_PAD, ITEM_Y + by - GLOW_PAD, g.width / Q, g.height / Q);
+      ctx.globalAlpha = 1;
+      ctx.save(); ctx.translate(it.x + it.w / 2, ITEM_Y + by + it.h / 2); ctx.rotate(Math.sin(t * 3 + it.ph) * 0.12);
+      ctx.drawImage(sprite(it.key, ITEM_S), -it.w / 2, -it.h / 2, it.w, it.h);
+      ctx.restore();
+    }
+
     // cień operatora
     const lift = Math.min(1, (FEET_Y - P.y) / 260);
     ctx.fillStyle = 'rgba(0,0,0,0.16)';
@@ -418,12 +526,28 @@
     let key;
     if (state === 'start') key = 'postac/stoi';
     else if (state === 'dying' || state === 'over') key = 'postac/skacze';
+    else if (pauseT > 0) key = (pauseKind === 'kawa' && PAUSE - pauseT > 1.05) ? 'postac/stoi' : pauseKind === 'kawa' ? 'postac/pije' : 'postac/pali';
     else if (P.air) key = 'postac/skacze';
     else key = (Math.floor(P.anim * 7) % 2) ? 'postac/biegnie2' : 'postac/biegnie';
     const blink = P.inv > 0 && Math.floor(P.inv * 12) % 2 === 0;
     if (!blink || state !== 'play') {
-      const bobY = (!P.air && state === 'play') ? Math.abs(Math.sin(P.anim * 11)) * -5 : 0;
+      const bobY = (!P.air && state === 'play' && pauseT <= 0) ? Math.abs(Math.sin(P.anim * 11)) * -5 : 0;
       draw(key, P.x - 205 * S, P.y - 574 * S + bobY, S);
+    }
+
+    // dym z papierosa
+    for (const s of smoke) {
+      ctx.globalAlpha = 0.55 * Math.max(0, 1 - s.t / s.life);
+      ctx.fillStyle = '#d9d6d0'; ctx.strokeStyle = '#8d8983'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    // wyrzucony kubek
+    for (const f of flying) {
+      const a = IMG[f.key];
+      ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot);
+      ctx.drawImage(sprite(f.key, ITEM_S), -a.w * ITEM_S / 2, -a.h * ITEM_S / 2, a.w * ITEM_S, a.h * ITEM_S);
+      ctx.restore();
     }
 
     for (const p of particles) {
@@ -516,7 +640,9 @@
 
   // do testów automatycznych
   window.__gra = { get state() { return state; }, get score() { return score; }, get lives() { return lives; },
-    get player() { return P; }, get obstacles() { return obstacles; }, get machines() { return machines; }, jump };
+    get player() { return P; }, get obstacles() { return obstacles; }, get machines() { return machines; }, jump,
+    get items() { return items; }, get started() { return started; }, set started(v) { started = v; },
+    get pause() { return pauseT; }, get speed() { return speed; }, get boost() { return boost; }, get photos() { return photos; } };
 
   resize();
   loadAssets().then(() => {
