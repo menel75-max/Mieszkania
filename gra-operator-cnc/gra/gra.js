@@ -29,8 +29,19 @@
   const CIG_AT = 20, COFFEE_AT = 30;        // po ilu uruchomionych maszynach pojawiają się fajki / kawa
   const NIGHT_AT = 50, SLEEP = 5;           // nocna zmiana: drzemka na materacu (s)
   const WASH = 3;                           // mycie maszyny Karczerem (najwyżej s)
-  const DUR = { pali: PAUSE, kawa: PAUSE, myje: WASH, spi: SLEEP };
-  const COFFEE_BOOST = 100, COFFEE_MAX = 3; // każda kawa: +100 do tempa (najwyżej 3 razy)
+  const SMOKE = 2;                          // palenie (s)
+  const DUR = { pali: SMOKE, kawa: PAUSE, myje: WASH, spi: SLEEP, foto: 5, medal: 5 };
+  const COFFEE_MUL = 1.15, COFFEE_CHAIN = 5;  // kawa: +15% tempa, najwyżej 5 pod rząd
+  const SPEED_CAP = 1500;                   // twardy limit tempa (żeby dało się grać)
+  const SLOW_MUL = 0.85, SLOW_TIME = 5;     // po papierosie: 5 s wolniej o 15%
+  const GZ_EVERY = 25, GZ_TIME = 2.8, GZ_FINE = 5;   // Grażyna z BHP: nie częściej niż co 25 maszyn, kara -5
+  const FOTO_AT = 120, MEDAL_AT = 220;
+  const NICE_TEXTS = ['ŁADNIE DZIŚ WYGLĄDASZ!', 'WZOROWY OPERATOR!', 'OKULARY SĄ? BRAWO!', 'UWAŻAJ NA SIEBIE, ZŁOTKO!',
+    'TAK TRZYMAĆ!', 'PRZYNIOSŁAM CI DROŻDZÓWKĘ!', 'ALE TU CZYSTO!'];
+  // punkty medalu na obrazkach operatora: [lewa wstążka x,y, prawa x,y, medal x,y]
+  const MEDAL = { stoi: [194, 254, 230, 256, 210, 309], biegnie: [228, 262, 263, 272, 233, 319],
+    biegnie2: [224, 249, 258, 257, 230, 306], skacze: [184, 203, 220, 200, 208, 255], pali: [189, 254, 225, 255, 207, 309],
+    pije: [189, 254, 225, 255, 207, 309], myje: [175, 254, 211, 253, 197, 308], spi: [306, 179, 306, 143, 360, 159] };
   const ITEM_S = 0.6, ITEM_Y = 372;         // skala i górna krawędź fant do złapania (tylko w skoku)
   const PHOTO_S = 0.55;
   const GLOW_PAD = 22;           // poświata przeszkód
@@ -212,7 +223,7 @@
     const ac = AC; if (!ac || ac.state !== 'running') return;
     if (!musicGain) { musicGain = ac.createGain(); musicGain.connect(ac.destination); }
     musicGain.gain.value = musicOn ? 1.15 : 0;          // +15%
-    const playing = state === 'play' && !(pauseT > 0 && pauseKind === 'spi');
+    const playing = state === 'play' && !(pauseT > 0 && (pauseKind === 'spi' || pauseKind === 'foto' || pauseKind === 'medal'));
     if (!playing) { nextNoteT = ac.currentTime + 0.1; return; }
     while (nextNoteT < ac.currentTime + 0.25) {
       const m = MEL[step % 32];
@@ -222,6 +233,17 @@
       nextNoteT += STEP; step++;
     }
   }, 50);
+  // podniosła fanfara (przez kanał muzyki - wycisza ją też głośnik)
+  function fanfare(big) {
+    const ac = AC; if (!ac || !musicGain) return;
+    const t0 = ac.currentTime + 0.05;
+    const mel = big ? [[67, 0, 0.18], [72, 0.2, 0.18], [76, 0.4, 0.18], [79, 0.6, 0.5], [76, 1.15, 0.18], [79, 1.35, 0.18],
+      [84, 1.55, 1.1], [83, 2.8, 0.25], [84, 3.1, 1.2]]
+      : [[72, 0, 0.14], [76, 0.15, 0.14], [79, 0.3, 0.14], [84, 0.45, 0.5], [79, 1.0, 0.16], [84, 1.2, 0.9]];
+    for (const [n, d, l] of mel) { note(n, t0 + d, l, 'square', 0.04); note(n - 12, t0 + d, l, 'triangle', 0.05); }
+    const ch = big ? [[48, 0], [53, 1.15], [55, 2.2], [48, 3.1]] : [[48, 0], [55, 1.0]];
+    for (const [n, d] of ch) for (const iv of [0, 4, 7]) note(n + iv, t0 + d, 1.0, 'triangle', 0.025);
+  }
   function toggleMusic() { musicOn = !musicOn; try { localStorage.setItem('operatorCNC_muzyka', musicOn ? '1' : '0'); } catch (e) { /* */ } }
 
   const sfx = {
@@ -238,6 +260,11 @@
     coffee: () => { noise(0.35, 0.3, 700); tone('sine', 300, 180, 0.12, 0.08); setTimeout(() => tone('sine', 300, 160, 0.12, 0.08), 260); },
     exhale: () => noise(0.7, 0.35, 900),
     throwCup: () => tone('triangle', 500, 1400, 0.2, 0.06),
+    flash: () => { noise(0.07, 0.7, 5000); tone('square', 1800, 900, 0.05, 0.05); },
+    flashCharge: () => tone('sine', 2500, 7000, 0.45, 0.025),
+    busted: () => { tone('sawtooth', 220, 210, 0.5, 0.08); setTimeout(() => tone('sawtooth', 165, 160, 0.7, 0.08), 450); noise(0.3, 0.3, 1200); },
+    pat: () => { noise(0.06, 0.5, 900); setTimeout(() => noise(0.06, 0.5, 900), 220); },
+    medal: () => { [1568, 2093, 2637].forEach((f, i) => setTimeout(() => tone('sine', f, f, 0.5, 0.05), i * 90)); },
     turbo: () => { [392, 523, 784].forEach((f, i) => setTimeout(() => tone('sawtooth', f, f * 1.5, 0.14, 0.05), i * 80)); },
     record: () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone('square', f, f, 0.16, 0.06), i * 110)); },
   };
@@ -245,7 +272,8 @@
   // ------------------------------------------------------------ stan gry
   let state = 'title';          // title (obrazek) | start (instrukcja) | play | dying | over
   let P, machines, obstacles, particles, texts, items, photos, smoke, flying;
-  let started = 0, boost = 0, coffees = 0, nextItem = 0, nextPhoto = 0, pauseT = 0, pauseKind = '', pauseFx = 0;
+  let started = 0, boost = 0, coffees = 0, coffeeMul = 1, chain = 0, slowT = 0, gz = null, lastGz = 0, zakazT = 0, flashA = 0,
+    fotoDone = false, medalDone = false, hasMedal = false, foto = null, wallFoto = false, nextItem = 0, nextPhoto = 0, pauseT = 0, pauseKind = '', pauseFx = 0;
   let specials = [], queued = [], water = [], nextWashAt = 0, nextSleepAt = 0, passed = 0, due = '', dimUntil = 0, night = false, nightA = 0, stopWater = null, snoreT = 0;
   let speed, time, score, lives, wallX, floorX, nextObs, best = 0, overT = 0, newBest = false, recordShown = false, startBest = 0;
   let shakeT = 0, shakeDur = 1, shakeAmp = 0, dyingT = 0, recordFlash = 0, counterFlash = 0;
@@ -256,7 +284,8 @@
     machines = []; obstacles = []; particles = []; texts = [];
     speed = SPEED0; time = 0; score = 0; lives = LIVES; wallX = 0; floorX = 0; shakeT = 0; dyingT = 0;
     items = []; photos = [{ x: rnd(700, 1100), rot: rnd(-5, 3) }]; smoke = []; flying = [];
-    started = 0; boost = 0; coffees = 0; nextItem = rnd(2, 5); nextPhoto = rnd(8, 15); pauseT = 0; pauseKind = '';
+    started = 0; boost = 0; coffees = 0; coffeeMul = 1; chain = 0; slowT = 0; gz = null; lastGz = 0; zakazT = 0; flashA = 0;
+    fotoDone = false; medalDone = false; hasMedal = false; foto = null; wallFoto = false; nextItem = rnd(2, 5); nextPhoto = rnd(8, 15); pauseT = 0; pauseKind = '';
     specials = []; queued = []; water = []; nextWashAt = rint(20, 30); nextSleepAt = NIGHT_AT; passed = 0; due = ''; dimUntil = 0; night = false; nightA = 0;
     if (stopWater) { stopWater(); stopWater = null; }
     nextObs = rnd(600, 1000); newBest = false; recordShown = false; startBest = best;
@@ -291,7 +320,7 @@
     const a = IMG['przeszkody/' + def.id];
     const w = a.w * S, h = a.h * S;
     const hx0 = x + def.hb[0] * w, hx1 = x + def.hb[1] * w;
-    const v = Math.min(SPEED_MAX + boost, speed * 1.1);
+    const v = Math.min(SPEED_CAP, speed * 1.1);
     const land = v * AIR, react = v * REACTION;
     // Karczer i materac: przed nimi i za nimi luz
     for (const sp of specials) {
@@ -350,9 +379,12 @@
     }
     if (state !== 'play') { overT += dt; return; }
     for (const m of machines) { if (m.running) m.t += dt; if (m.boss >= 0) m.boss += dt; }
-    if (pauseT > 0) { updatePause(dt); return; }     // przerwa: świat stoi
+    zakazT = Math.max(0, zakazT - dt); flashA = Math.max(0, flashA - dt * 1.8);
+    if (pauseT > 0) { updateGrazyna(dt, 0); updatePause(dt); return; }     // przerwa: świat stoi
     time += dt;
-    speed = Math.min(SPEED_MAX + boost, SPEED0 + time * ACCEL + boost);
+    slowT = Math.max(0, slowT - dt);
+    speed = Math.min(SPEED_CAP, Math.min(SPEED_MAX, SPEED0 + time * ACCEL) * coffeeMul) * (slowT > 0 ? SLOW_MUL : 1);
+    updateGrazyna(dt, speed * dt);
     const dx = speed * dt;
     wallX = (wallX - dx * 0.45) % W;
     floorX = (floorX - dx) % W;
@@ -427,7 +459,10 @@
     for (const ph of photos) ph.x -= dx * 0.45;
     photos = photos.filter(ph => ph.x > -300);
     nextPhoto -= dt;
-    if (nextPhoto <= 0) { photos.push({ x: W + 40, rot: rnd(-6, 4) }); nextPhoto = rnd(10, 18); }
+    if (nextPhoto <= 0) {
+      photos.push({ x: W + 40, rot: rnd(-6, 4), zasl: wallFoto && Math.random() < 0.5 });
+      nextPhoto = rnd(10, 18);
+    }
 
     // co 20-30 maszyn Karczer, co 50 materac (liczą się wszystkie maszyny, włączone czy nie)
     if (!due && !specials.length) {
@@ -441,7 +476,7 @@
     if (due && roadClear && (due === 'spi' || washTarget)) {
       const key = due === 'spi' ? 'ui/materac' : 'ui/karczer', a = IMG[key];
       specials.push({ kind: due, key, x: W + 60, w: a.w * S, h: a.h * S });
-      if (due === 'spi') { night = true; nextSleepAt += NIGHT_AT; say('ŚWIATŁA GASNĄ...', W / 2, 260, '#bcd0ff'); }
+      if (due === 'spi') { night = true; nextSleepAt = (Math.floor(passed / NIGHT_AT) + 1) * NIGHT_AT; say('ŚWIATŁA GASNĄ...', W / 2, 260, '#bcd0ff'); }
       else { nextWashAt = passed + rint(20, 30); say('KARCZER!', W / 2, 260, '#f2c230'); }
       if (nextWashAt <= nextSleepAt && nextWashAt > nextSleepAt - 8) nextWashAt = nextSleepAt + rint(8, 14);   // nie tuż przed materacem
       due = ''; nextObs = 0;
@@ -458,14 +493,19 @@
     }
     specials = specials.filter(sp => sp.x + sp.w > -100);
 
+    // 120 maszyn: fotograf; 220 miniętych maszyn: medal od kierownika
+    const nearFree = !obstacles.some(o => o.x + o.w > P.x - 60 && o.x < P.x + 700) && !P.air && !specials.length;
+    if (!fotoDone && started >= FOTO_AT && nearFree) { fotoDone = true; startPause('foto'); updateFx(dt, dx); return; }
+    if (!medalDone && passed >= MEDAL_AT && nearFree) { medalDone = true; startPause('medal'); updateFx(dt, dx); return; }
+
     // fanty do złapania: fajki po 20 maszynach, kawa od 30
     if (started >= CIG_AT) {
       nextItem -= dt;
       if (nextItem <= 0 && !items.length && !P.treat) {
-        const kawa = started >= COFFEE_AT && coffees < COFFEE_MAX && Math.random() < 0.5;
+        const kawa = started >= COFFEE_AT && chain < COFFEE_CHAIN && Math.random() < 0.65;
         const key = kawa ? 'ui/kawa' : 'ui/paczka_papierosow', a = IMG[key];
         items.push({ kind: kawa ? 'kawa' : 'pali', key, x: W + 60, w: a.w * ITEM_S, h: a.h * ITEM_S, ph: Math.random() * 6 });
-        nextItem = rnd(6, 11);
+        nextItem = rnd(5, 9);
         if (!seenItem[kawa ? 1 : 0]) { seenItem[kawa ? 1 : 0] = true; say(kawa ? 'KAWA!' : 'FAJKI!', W - 260, 300, '#f2c230'); }
       }
     }
@@ -493,8 +533,10 @@
     return { x: m.x - 28, y: FEET_Y + 6 - 150 * S + 40 * S - 226 * S + 50, mx: m.x };
   }
   function startPause(kind) {
+    if (kind === 'pali' && Math.random() < 0.7) grazynaOut(true);
     pauseT = DUR[kind]; pauseKind = kind; pauseFx = 0; P.buf = 0;
     if (kind === 'myje') { stopWater = waterSound(); say('MYCIE MASZYNY!', P.x + 120, P.y - 340, '#5aa9d6'); }
+    if (kind === 'foto') foto = { wx: 0 };
     if (kind === 'spi') { snoreT = 0.4; }
   }
   // dysza lancy w pozie "myje" (obrazek 420x610, stopy w 205,574)
@@ -514,18 +556,29 @@
         water.push({ x: n.x, y: n.y, vx: (X - n.x) / T, vy: (Y - n.y) / T - 0.5 * 1400 * T, t: 0, T, r: rnd(3, 6), ok: !!m });
       }
     }
+    if (pauseKind === 'foto') {
+      if (el >= 1.25 && pauseFx === 0) { pauseFx = 1; sfx.flashCharge(); }
+      if (el >= 1.7 && pauseFx === 1) { pauseFx = 2; sfx.flash(); flashA = 1; }
+      if (el >= 1.9 && pauseFx === 2) { pauseFx = 3; fanfare(false); say('ZASŁUŻONY!', W / 2, 140, '#f2c230'); }
+    }
+    if (pauseKind === 'medal') {
+      if (el >= 0.1 && pauseFx === 0) { pauseFx = 1; fanfare(true); }
+      if (el >= 2.0 && pauseFx === 1) { pauseFx = 2; hasMedal = true; sfx.medal(); say('MEDAL!', P.x + 40, P.y - 330, '#f2c230');
+        burst(P.x + 10, P.y - 150, 20, ['#f2c94c', '#ffffff', '#e1302b'], 380, 160); }
+      if (el >= 2.9 && pauseFx === 2) { pauseFx = 3; sfx.pat(); say('DOBRA ROBOTA!', P.x - 140, P.y - 380, '#ffffff'); }
+    }
     if (pauseKind === 'spi') {
       snoreT -= dt;
       if (snoreT <= 0) { snoreT = 1.7; snore(); const sl = sleepPos(); say('Z', sl.x + 110 + rnd(-10, 10), sl.y + 10, '#ffffff'); }
     }
     if (pauseKind === 'pali') {
       // zaciąga się... potem wypuszcza dym z ust
-      if (el >= 0.85 && pauseFx === 0) { pauseFx = 1; sfx.exhale(); }
-      if (el >= 0.85 && el < PAUSE - 0.1 && Math.random() < 0.4) {
+      if (el >= 1.2 && pauseFx === 0) { pauseFx = 1; sfx.exhale(); }
+      if (el >= 1.2 && el < SMOKE - 0.1 && Math.random() < 0.4) {
         const m = mouth('pali');
         smoke.push({ x: m.x + 6, y: m.y, vx: rnd(120, 320), vy: rnd(-130, -10), r: rnd(6, 11), t: 0, life: rnd(1.4, 2.2) });
       }
-    } else {
+    } else if (pauseKind === 'kawa') {
       // pije... wyrzuca kubek za siebie
       if (el >= 1.05 && pauseFx === 0) {
         pauseFx = 1; sfx.throwCup();
@@ -537,10 +590,13 @@
       pauseT = 0;
       if (pauseKind === 'myje') { if (stopWater) stopWater(); stopWater = null; say('LŚNI!', P.x + 300, P.y - 330, '#5aa9d6'); }
       if (pauseKind === 'spi') { say('POBUDKA!', P.x + 60, P.y - 330, '#f2c230'); dimUntil = passed + 10; }
+      if (pauseKind === 'pali') { slowT = SLOW_TIME; chain = 0; say('WOLNIEJ...', P.x + 60, P.y - 330, '#9aa0a6'); }
+      if (pauseKind === 'foto') { fotoEnd(); }
+      if (pauseKind === 'medal') say('DO ROBOTY!', P.x + 80, P.y - 330, '#4cc35a');
       if (queued.length) { startPause(queued.shift()); return; }
       if (pauseKind === 'kawa') {
-        coffees++; boost = Math.min(COFFEE_MAX, coffees) * COFFEE_BOOST;
-        sfx.turbo(); say('TURBO!', P.x + 60, P.y - 330, '#4cc35a');
+        coffees++; chain++; coffeeMul *= COFFEE_MUL; boost = Math.round((coffeeMul - 1) * 100);
+        sfx.turbo(); say(chain >= COFFEE_CHAIN ? 'TURBO! (DOŚĆ KAWY)' : 'TURBO! +15%', P.x + 60, P.y - 330, '#4cc35a');
         burst(P.x - 40, P.y - 20, 14, ['#d8cfc2', '#ffffff'], 260, 80);
       }
     }
@@ -583,6 +639,59 @@
     }
   }
 
+  // ------------------------------------------------------------ Grażyna z BHP
+  // okna w kafelku ściany (x, y, szer., wys. - jak w tlo/generuj.py)
+  const WINDOWS = [[110, 120, 320, 220], [1010, 120, 320, 220]];
+  function grazynaSpot(only) {
+    const spots = [];
+    for (const m of machines) {
+      const b0 = m.x + m.def.body[0] * m.w;
+      if (m.boss < 0 && b0 > P.x + 320 && b0 < W - 160) spots.push({ mode: 'maszyna', m }, { mode: 'maszyna', m });
+    }
+    for (let i = -1; i < 2; i++) for (const [wx] of WINDOWS) {
+      const x = Math.floor(wallX + i * W) - i * 0.5 + wx;
+      if (x > P.x + 220 && x + 320 < W - 20) spots.push({ mode: 'okno', wx: x });
+    }
+    const ok = only ? spots.filter(x => x.mode === only) : spots;
+    return ok.length ? ok[Math.floor(Math.random() * ok.length)] : null;
+  }
+  function grazynaOut(forced, only) {
+    if (gz || passed - lastGz < GZ_EVERY) return;
+    const sp = grazynaSpot(only); if (!sp) return;
+    gz = { ...sp, t: 0, caught: false, nice: !forced && Math.random() < 0.6 };
+    lastGz = passed;
+  }
+  function updateGrazyna(dt, dx) {
+    if (!gz && passed - lastGz >= GZ_EVERY && pauseT <= 0 && Math.random() < dt * 0.08) grazynaOut(false);
+    if (!gz) return;
+    gz.t += dt;
+    if (gz.mode === 'okno') gz.wx -= dx * 0.45;
+    const out = gz.t > 0.3 && gz.t < GZ_TIME - 0.3;
+    // przyłapała na papierosie!
+    if (out && !gz.caught && pauseT > 0 && pauseKind === 'pali') {
+      gz.caught = true; gz.t = Math.min(gz.t, 0.5); zakazT = 1.5;
+      score = Math.max(0, score - GZ_FINE); counterFlash = 1.5; shake(1.5, 22); sfx.busted();
+      say('-' + GZ_FINE, W - 160, 150, '#e1302b');
+      gzSay('PRZYŁAPANY!', '#e1302b');
+    }
+    if (out && !gz.said && !gz.caught && gz.t > 0.6) {
+      gz.said = true;
+      if (gz.nice) gzSay(NICE_TEXTS[Math.floor(Math.random() * NICE_TEXTS.length)], '#ffd84d');
+    }
+    if (gz.t > GZ_TIME + (gz.caught ? 0.6 : 0)) gz = null;
+  }
+  function gzSay(str, c) {
+    const x = gz.mode === 'okno' ? gz.wx + 160 : gz.m.x + gz.m.def.body[0] * gz.m.w - 40;
+    say(str, Math.max(300, Math.min(W - 300, x)), gz.mode === 'okno' ? 380 : MACH_BASE_Y - 430, c, true);
+  }
+
+  // ------------------------------------------------------------ fotograf
+  function fotoEnd() {
+    wallFoto = true;
+    photos.push({ x: W * 0.62 - 150 * PHOTO_S * 1.1, rot: -3, zasl: true });
+    foto = null;
+  }
+
   function shake(dur, amp) { shakeT = dur; shakeDur = dur; shakeAmp = amp; }
 
   function hit(o) {
@@ -623,18 +732,127 @@
     draw(key, o.x, o.y + bob, S);
   }
 
+  function drawMedal(pts, ox, oy) {
+    const X = v => ox + v * S, [lx, ly, rx, ry, mx, my] = pts;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [c, w] of [['#1b1714', 11], ['#ffffff', 6]]) {
+      ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath();
+      ctx.moveTo(X(lx), oy + ly * S); ctx.lineTo(X(mx), oy + my * S - 10); ctx.lineTo(X(rx), oy + ry * S); ctx.stroke();
+    }
+    ctx.strokeStyle = '#e1302b'; ctx.lineWidth = 3; ctx.beginPath();
+    ctx.moveTo(X(lx), oy + ly * S + 1); ctx.lineTo(X(mx), oy + my * S - 8); ctx.lineTo(X(rx), oy + ry * S + 1); ctx.stroke();
+    medalDisc(X(mx), oy + my * S, 13);
+  }
+  function medalDisc(x, y, r) {
+    ctx.fillStyle = '#f2c94c'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r * 0.6, 0, Math.PI * 2); ctx.stroke();
+  }
+  // postać: stopy w (205,590) obrazka, flip = patrzy w lewo
+  function drawFigure(key, fx, fy, flip, bob) {
+    const a = IMG[key];
+    ctx.save(); ctx.translate(fx, fy + (bob || 0)); if (flip) ctx.scale(-1, 1);
+    ctx.drawImage(sprite(key, S), -205 * S, -590 * S, a.w * S, a.h * S);
+    ctx.restore();
+  }
+  const lerpN = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k));
+  // kierownik z medalem: przychodzi z prawej, wręcza, przechodzi za plecy, klepie, odchodzi w lewo
+  function drawBossMedal(t, behind) {
+    const el = DUR.medal - pauseT, walk = Math.abs(Math.sin(el * 9)) * -8;
+    const front = P.x + 200, back = P.x - 150;
+    let x, flip, bob = 0, phase;
+    if (el < 1.2) { x = lerpN(W + 160, front, el / 1.2); flip = true; bob = walk; phase = 'in'; }
+    else if (el < 2.1) { x = front; flip = true; phase = 'give'; }
+    else if (el < 2.8) { x = lerpN(front, back, (el - 2.1) / 0.7); flip = true; bob = walk; phase = 'pass'; }
+    else if (el < 3.8) { x = back; flip = false; bob = Math.sin(el * 18) * 4; phase = 'pat'; }
+    else { x = lerpN(back, -300, (el - 3.8) / 1.2); flip = true; bob = walk; phase = 'out'; }
+    const isBehind = phase === 'pass' || phase === 'pat' || phase === 'out';
+    if (isBehind !== behind) return;
+    drawFigure('postac/kierownik_dobry', x, FEET_Y, flip, bob);
+    // medal w dłoni, potem leci na pierś operatora
+    const hx = x + (flip ? -1 : 1) * (352 - 205) * S, hy = FEET_Y + bob + (288 - 590) * S;
+    if (phase === 'in') medalDisc(hx, hy + 6, 13);
+    if (phase === 'give') {
+      const k = Math.min(1, (el - 1.2) / 0.8), mp = MEDAL.stoi;
+      const tx = P.x - 205 * S + mp[4] * S, ty = P.y - 574 * S + mp[5] * S;
+      if (k < 1) medalDisc(lerpN(hx, tx, k), lerpN(hy + 6, ty, k) - Math.sin(k * Math.PI) * 40, 13);
+    }
+    if (phase === 'pat' && Math.floor(el * 6) % 2 === 0) outlined('KLEP! KLEP!', x + 40, FEET_Y - 360, 30, '#ffffff');
+  }
+  function drawPhotographer(t) {
+    const el = DUR.foto - pauseT, walk = Math.abs(Math.sin(el * 9)) * -8;
+    const stand = P.x + 380;
+    let x, flip = true, bob = 0;
+    if (el < 1.2) { x = lerpN(W + 160, stand, el / 1.2); bob = walk; }
+    else if (el < 4.2) x = stand;
+    else { x = lerpN(stand, W + 200, (el - 4.2) / 0.8); flip = false; bob = walk; }
+    drawFigure('postac/fotograf', x, FEET_Y, flip, bob);
+  }
+  // portret pokazany na chwilę na środku, potem leci na ścianę
+  function drawFotoShow() {
+    if (!(pauseT > 0 && pauseKind === 'foto')) return;
+    const el = DUR.foto - pauseT;
+    if (el < 1.9) return;
+    const a = IMG['tlo/zasluzony'];
+    const big = 1.45, small = PHOTO_S * 1.1;
+    const k1 = Math.min(1, (el - 1.9) / 0.25), k2 = Math.max(0, Math.min(1, (el - 3.5) / 0.7));
+    const e2 = easeOut(k2);
+    const sc = lerpN(big * (0.6 + 0.4 * easeOut(k1)), small, e2);
+    const cx = lerpN(W / 2, W * 0.62, e2), top = lerpN(H / 2 - a.h * big / 2, 40, e2);
+    if (k2 < 1) {
+      if (k2 === 0) { ctx.fillStyle = 'rgba(27,23,20,0.45)'; ctx.fillRect(0, 0, W, H); }
+      ctx.save(); ctx.translate(cx, top); ctx.rotate(lerpN(0, -3, e2) * Math.PI / 180);
+      ctx.drawImage(sprite('tlo/zasluzony', sc), -a.w * sc / 2, 0, a.w * sc, a.h * sc);
+      ctx.restore();
+    }
+  }
+  function drawGrazynaWindow() {
+    const [, wy, ww, wh] = WINDOWS[0], x = gz.wx, tt = gz.t, T = GZ_TIME + (gz.caught ? 0.6 : 0);
+    const p = tt < 0.3 ? easeOut(tt / 0.3) : tt > T - 0.3 ? 1 - easeOut((tt - T + 0.3) / 0.3) : 1;
+    const key = gz.caught ? 'postac/grazyna_zla' : 'postac/grazyna', a = IMG[key];
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x + 10, wy + 10, ww - 20, wh - 20); ctx.clip();
+    // wynurza się od dołu okna; głowa (ok. y=60 w obrazku) w górnej części szyby
+    const top = wy + wh - 10 - p * (wh - 30) - 60 * S;
+    ctx.translate(x + ww / 2, top); ctx.scale(-1, 1);
+    ctx.drawImage(sprite(key, S), -205 * S, 0, a.w * S, a.h * S);
+    ctx.restore();
+    // szczebliny i lekki odblask szyby z powrotem na wierzch
+    ctx.strokeStyle = '#6d7177'; ctx.lineWidth = 7;
+    const pw = (ww - 20) / 4, ph = (wh - 20) / 3;
+    ctx.beginPath();
+    for (let c = 1; c < 4; c++) { ctx.moveTo(x + 10 + c * pw, wy + 10); ctx.lineTo(x + 10 + c * pw, wy + wh - 10); }
+    for (let r = 1; r < 3; r++) { ctx.moveTo(x + 10, wy + 10 + r * ph); ctx.lineTo(x + ww - 10, wy + 10 + r * ph); }
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(185,205,216,0.22)'; ctx.fillRect(x + 10, wy + 10, ww - 20, wh - 20);
+  }
+
   function drawWorld(t) {
     // ściana (wolniej - paralaksa) i podłoga
     for (let i = 0; i < 2; i++) draw('tlo/hala_sciana', Math.floor(wallX + i * W) - i * 0.5, 0, 1);
     for (let i = 0; i < 2; i++) draw('tlo/hala_podloga', Math.floor(floorX + i * W) - i * 0.5, 740, 1);
+    // Grażyna zagląda przez okno (zza szyby)
+    if (gz && gz.mode === 'okno') drawGrazynaWindow();
     for (const ph of photos) {
-      const a = IMG['tlo/zdjecie_ramka'];
-      ctx.save(); ctx.translate(ph.x + a.w * PHOTO_S / 2, 30); ctx.rotate(ph.rot * Math.PI / 180);
-      ctx.drawImage(sprite('tlo/zdjecie_ramka', PHOTO_S), -a.w * PHOTO_S / 2, 0, a.w * PHOTO_S, a.h * PHOTO_S);
+      const key = ph.zasl ? 'tlo/zasluzony' : 'tlo/zdjecie_ramka', a = IMG[key], k = ph.zasl ? PHOTO_S * 1.1 : PHOTO_S;
+      ctx.save(); ctx.translate(ph.x + a.w * k / 2, ph.zasl ? 40 : 30); ctx.rotate(ph.rot * Math.PI / 180);
+      ctx.drawImage(sprite(key, k), -a.w * k / 2, 0, a.w * k, a.h * k);
       ctx.restore();
     }
 
     // kierownik wychyla się zza prawej krawędzi ominiętej maszyny (rysowany ZA maszynami)
+    if (gz && gz.mode === 'maszyna') {
+      const m = gz.m, tt = gz.t, T = GZ_TIME + (gz.caught ? 0.6 : 0);
+      const p = tt < 0.3 ? easeOut(tt / 0.3) : tt > T - 0.3 ? 1 - easeOut((tt - T + 0.3) / 0.3) : 1;
+      const key = gz.caught ? 'postac/grazyna_zla' : 'postac/grazyna', a = IMG[key];
+      ctx.save();
+      ctx.translate(m.x + m.def.body[0] * m.w + 70 - p * 40, MACH_BASE_Y - 40);
+      ctx.rotate(-(p * 26 + (gz.caught ? Math.sin(tt * 18) * 3 : 0)) * Math.PI / 180);
+      ctx.scale(-1, 1);                              // patrzy w lewo, na operatora
+      ctx.drawImage(sprite(key, S), -205 * S, -590 * S, a.w * S, a.h * S);
+      ctx.restore();
+    }
     for (const m of machines) {
       if (m.boss < 0 || m.boss > BOSS_TIME) continue;
       const tt = m.boss;
@@ -724,6 +942,7 @@
     let key;
     if (state === 'start') key = 'postac/stoi';
     else if (state === 'dying' || state === 'over') key = 'postac/skacze';
+    else if (pauseT > 0 && (pauseKind === 'foto' || pauseKind === 'medal')) key = 'postac/stoi';
     else if (pauseT > 0) key = pauseKind === 'myje' ? 'postac/myje' : pauseKind === 'spi' ? 'postac/spi'
       : (pauseKind === 'kawa' && PAUSE - pauseT > 1.05) ? 'postac/stoi' : pauseKind === 'kawa' ? 'postac/pije' : 'postac/pali';
     else if (P.air) key = 'postac/skacze';
@@ -731,8 +950,15 @@
     const blink = P.inv > 0 && pauseT <= 0 && Math.floor(P.inv * 12) % 2 === 0;
     if (!blink || state !== 'play') {
       const bobY = (!P.air && state === 'play' && pauseT <= 0) ? Math.abs(Math.sin(P.anim * 11)) * -5 : 0;
-      if (key === 'postac/spi') { const sl = sleepPos(); draw(key, sl.x, sl.y + Math.sin(t * 3.7) * 2, S); }
-      else draw(key, P.x - 205 * S, P.y - 574 * S + bobY, S);
+      // kierownik przechodzi ZA operatorem, żeby klepnąć go po plecach
+      if (pauseT > 0 && pauseKind === 'medal') drawBossMedal(t, true);
+      let ox, oy;
+      if (key === 'postac/spi') { const sl = sleepPos(); ox = sl.x; oy = sl.y + Math.sin(t * 3.7) * 2; }
+      else { ox = P.x - 205 * S; oy = P.y - 574 * S + bobY; }
+      draw(key, ox, oy, S);
+      if (hasMedal) drawMedal(MEDAL[key.slice(7)] || MEDAL.stoi, ox, oy);
+      if (pauseT > 0 && pauseKind === 'medal') drawBossMedal(t, false);
+      if (pauseT > 0 && pauseKind === 'foto') drawPhotographer(t);
     }
 
     // woda z Karczera
@@ -805,11 +1031,13 @@
     draw(key, cx - a.w * k / 2, cy - a.h * k / 2, k);
   }
   const INFO = [
-    [['ui/paczka_papierosow'], 'Od 20 maszyn: łap w skoku FAJKI', 'chwila przerwy na dymka'],
-    [['ui/kawa'], 'Od 30 maszyn: łap w skoku KAWĘ', 'po kawie operator ma TURBO'],
+    [['ui/paczka_papierosow'], 'Od 20 maszyn: łap w skoku FAJKI', '2 s dymka, potem 5 s wolniej (−15%)'],
+    [['ui/kawa'], 'Od 30 maszyn: łap w skoku KAWĘ', 'każda +15% tempa, najwyżej 5 pod rząd'],
     [['ui/karczer'], 'Co 20–30 maszyn: KARCZER', 'nie skaczesz, dobiegasz i myjesz (do 3 s, dotknij = koniec)'],
     [['ui/materac'], 'Co 50 maszyn: NOCNA ZMIANA', 'nie skaczesz, 5 s drzemki; potem 10 maszyn po ciemku'],
     [['przeszkody/waz_myjacy', 'przeszkody/skrzynka'], 'Nowe przeszkody: WĄŻ i SKRZYNKI', 'przeskakuj je jak resztę'],
+    [['postac/grazyna'], 'GRAŻYNA z BHP zagląda znienacka', 'przyłapie na fajce = −5 maszyn'],
+    [['tlo/zasluzony'], '120 maszyn: zdjęcie ZASŁUŻONY', '220 maszyn: medal od kierownika'],
     [[], 'Muzyka: głośnik u góry albo klawisz M', ''],
   ];
   function drawTitle(t) {
@@ -828,8 +1056,8 @@
     outlined('CO CIĘ CZEKA NA ZMIANIE:', W / 2, 330, 36, '#4cc35a');
     INFO.forEach(([keys, title, sub], i) => {
       const col = i % 2, row = Math.floor(i / 2);
-      const x = col ? 840 : 90, y = 410 + row * 112;
-      if (keys.length === 1) icon(keys[0], x + 50, y, 92);
+      const x = col ? 840 : 90, y = 392 + row * 96;
+      if (keys.length === 1) icon(keys[0], x + 50, y, 84);
       else if (keys.length === 2) { icon(keys[0], x + 30, y - 6, 80); icon(keys[1], x + 74, y + 18, 50); }
       else drawSpeaker(x + 16, y - 30);
       ctx.textAlign = 'left';
@@ -837,8 +1065,8 @@
       if (sub) { ctx.font = '24px Arial, sans-serif'; ctx.fillStyle = '#ffffff'; ctx.fillText(sub, x + 115, y + 18); }
     });
     ctx.textAlign = 'center';
-    if (Math.floor(t * 2) % 2 === 0) outlined('DOTKNIJ, ABY ZACZĄĆ ZMIANĘ', W / 2, 770, 44, '#4cc35a');
-    if (best > 0) outlined('REKORD: ' + best, W / 2, 828, 30, '#ffffff');
+    if (Math.floor(t * 2) % 2 === 0) outlined('DOTKNIJ, ABY ZACZĄĆ ZMIANĘ', W / 2, 790, 44, '#4cc35a');
+    if (best > 0) outlined('REKORD: ' + best, W / 2, 842, 30, '#ffffff');
     if (innerHeight > innerWidth) outlined('Obróć telefon poziomo', W / 2, 60, 40, '#e1302b');
   }
 
@@ -872,6 +1100,13 @@
       const a = Math.min(1, recordFlash / 0.4), sc = 1 + Math.max(0, recordFlash - 1.8) * 1.5;
       ctx.globalAlpha = a; outlined(RECORD_TEXT, W / 2, 200, 76 * sc, '#f2c230'); ctx.globalAlpha = 1;
     }
+    drawFotoShow();
+    if (flashA > 0) { ctx.fillStyle = `rgba(255,255,255,${Math.min(1, flashA)})`; ctx.fillRect(0, 0, W, H); }
+    if (zakazT > 0 && state === 'play') {
+      const on = Math.floor(zakazT * 8) % 2 === 0;
+      ctx.fillStyle = on ? 'rgba(225,48,43,0.22)' : 'rgba(0,0,0,0)'; ctx.fillRect(0, 0, W, H);
+      outlined('ZAKAZ PALENIA!', W / 2, 330, 120, on ? '#ff2b22' : '#ffffff');
+    }
     if (state === 'play' && pauseT > 0 && pauseKind === 'spi') {
       const el = SLEEP - pauseT, a = Math.min(1, el / 0.5, pauseT / 0.4);
       ctx.globalAlpha = Math.max(0, a); outlined('NOCNA ZMIANA', W / 2, 300, 110 + Math.sin(clock * 3) * 4, '#bcd0ff'); ctx.globalAlpha = 1;
@@ -901,7 +1136,9 @@
     get player() { return P; }, get obstacles() { return obstacles; }, get machines() { return machines; }, jump,
     get items() { return items; }, get started() { return started; }, set started(v) { started = v; },
     get pause() { return pauseT; }, get speed() { return speed; }, get boost() { return boost; }, get photos() { return photos; },
-    get specials() { return specials; }, get pauseKind() { return pauseKind; }, get night() { return nightA; }, get passed() { return passed; }, set passed(v) { passed = v; }, get locked() { return locked(); } };
+    get specials() { return specials; }, get pauseKind() { return pauseKind; }, get night() { return nightA; }, get passed() { return passed; }, set passed(v) { passed = v; }, get locked() { return locked(); },
+    get gz() { return gz; }, get started2() { return started; }, set score(v) { score = v; }, get hasMedal() { return hasMedal; },
+    dbgPause(k) { startPause(k); }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
 
   resize();
   loadAssets().then(() => {

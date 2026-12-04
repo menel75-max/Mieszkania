@@ -96,7 +96,7 @@ def torso(hip):
         f'</g>')
 
 
-def head(center, rot):
+def head(center, rot, mood="angry"):
     x, y = center
     s = f'<g transform="translate({x:.1f},{y:.1f}) rotate({rot:.1f})">'
     # siwe włosy z tyłu
@@ -121,25 +121,38 @@ def head(center, rot):
     # zmarszczki na czole
     s += (f'<path d="M -10,-62 q 30,-10 62,0 M -4,-50 q 26,-8 52,0 M 4,-40 q 18,-5 36,0" fill="none" '
           f'stroke="{SKIN_DARK}" stroke-width="2.8" stroke-linecap="round"/>')
-    # wściekłe oczka
-    s += (f'<ellipse cx="18" cy="-14" rx="11" ry="11" fill="#fff" stroke="{INK}" stroke-width="{W-1}"/>'
-          f'<ellipse cx="46" cy="-12" rx="9" ry="10" fill="#fff" stroke="{INK}" stroke-width="{W-1}"/>'
-          f'<circle cx="23" cy="-11" r="4.5" fill="{INK}"/><circle cx="50" cy="-9" r="4" fill="{INK}"/>'
-          f'<path d="M 4,-22 L 32,-14 L 32,-26 L 6,-30 Z M 36,-14 L 58,-22 L 58,-28 L 36,-24 Z" fill="{SKIN}"/>')
-    # krzaczaste siwe brwi
-    s += (f'<path d="M 0,-32 L 32,-18 M 36,-18 L 62,-32" fill="none" stroke="{INK}" stroke-width="13" stroke-linecap="round"/>'
-          f'<path d="M 0,-32 L 32,-18 M 36,-18 L 62,-32" fill="none" stroke="{GREY_HAIR}" stroke-width="7" stroke-linecap="round"/>')
+    if mood == "angry":
+        # wściekłe oczka
+        s += (f'<ellipse cx="18" cy="-14" rx="11" ry="11" fill="#fff" stroke="{INK}" stroke-width="{W-1}"/>'
+              f'<ellipse cx="46" cy="-12" rx="9" ry="10" fill="#fff" stroke="{INK}" stroke-width="{W-1}"/>'
+              f'<circle cx="23" cy="-11" r="4.5" fill="{INK}"/><circle cx="50" cy="-9" r="4" fill="{INK}"/>'
+              f'<path d="M 4,-22 L 32,-14 L 32,-26 L 6,-30 Z M 36,-14 L 58,-22 L 58,-28 L 36,-24 Z" fill="{SKIN}"/>')
+        # krzaczaste siwe brwi
+        s += (f'<path d="M 0,-32 L 32,-18 M 36,-18 L 62,-32" fill="none" stroke="{INK}" stroke-width="13" stroke-linecap="round"/>'
+              f'<path d="M 0,-32 L 32,-18 M 36,-18 L 62,-32" fill="none" stroke="{GREY_HAIR}" stroke-width="7" stroke-linecap="round"/>')
+    else:
+        # zadowolone oczka (łuki) i uniesione brwi
+        s += (f'<path d="M 8,-12 Q 18,-24 30,-12 M 38,-10 Q 47,-21 56,-10" fill="none" stroke="{INK}" stroke-width="5" stroke-linecap="round"/>')
+        s += (f'<path d="M 4,-36 Q 18,-46 32,-36 M 38,-36 Q 50,-44 62,-36" fill="none" stroke="{INK}" stroke-width="13" stroke-linecap="round"/>'
+              f'<path d="M 4,-36 Q 18,-46 32,-36 M 38,-36 Q 50,-44 62,-36" fill="none" stroke="{GREY_HAIR}" stroke-width="7" stroke-linecap="round"/>')
     # wory i kurze łapki
     s += (f'<path d="M 6,2 Q 18,10 30,2 M 38,2 Q 46,9 56,2" fill="none" stroke="#8d6a86" stroke-width="3.5" stroke-linecap="round"/>'
           f'<path d="M -6,-18 l -9,-5 M -6,-10 l -10,0 M -6,-2 l -9,5" stroke="{SKIN_DARK}" stroke-width="2.6" stroke-linecap="round"/>')
     # czerwone policzki
     s += f'<ellipse cx="-6" cy="26" rx="16" ry="10" fill="{NOSE}" opacity=".4"/>'
-    # rozdarta gęba
-    s += (f'<path d="M 18,50 C 28,40 58,40 68,52 C 66,72 54,82 40,82 C 26,82 16,70 18,50 Z" '
-          f'fill="#5a1717" stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
-          f'<path d="M 24,47 L 62,47 L 61,54 L 25,55 Z" fill="#f3eccf" stroke="{INK}" stroke-width="2"/>'
-          f'<path d="M 28,76 C 34,66 50,66 56,76 C 48,82 36,82 28,76 Z" fill="#d45a5a"/>'
-          f'<path d="M 12,46 q -6,14 4,26" fill="none" stroke="{SKIN_DARK}" stroke-width="2.6" stroke-linecap="round"/>')
+    if mood == "angry":
+        # rozdarta gęba
+        s += (f'<path d="M 18,50 C 28,40 58,40 68,52 C 66,72 54,82 40,82 C 26,82 16,70 18,50 Z" '
+              f'fill="#5a1717" stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
+              f'<path d="M 24,47 L 62,47 L 61,54 L 25,55 Z" fill="#f3eccf" stroke="{INK}" stroke-width="2"/>'
+              f'<path d="M 28,76 C 34,66 50,66 56,76 C 48,82 36,82 28,76 Z" fill="#d45a5a"/>'
+              f'<path d="M 12,46 q -6,14 4,26" fill="none" stroke="{SKIN_DARK}" stroke-width="2.6" stroke-linecap="round"/>')
+    else:
+        # szeroki uśmiech
+        s += (f'<path d="M 14,50 C 30,58 56,58 70,46 C 66,70 52,80 40,80 C 26,80 16,68 14,50 Z" '
+              f'fill="#5a1717" stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
+              f'<path d="M 20,53 C 34,59 54,59 66,50 L 64,57 C 52,63 34,63 22,59 Z" fill="#f3eccf" stroke="{INK}" stroke-width="2"/>'
+              f'<path d="M 10,44 q -6,4 -4,10 M 72,40 q 6,2 6,8" fill="none" stroke="{SKIN_DARK}" stroke-width="2.6" stroke-linecap="round"/>')
     # wielki kartoflany czerwony nochal
     s += (f'<path d="M 44,-16 C 54,-30 98,-26 106,0 C 114,28 98,46 76,46 '
           f'C 58,48 42,40 38,24 C 34,8 36,-6 44,-16 Z" fill="{NOSE}" stroke="{INK}" '
@@ -169,6 +182,21 @@ def kierownik():
     return b
 
 
+def kierownik_dobry():
+    """Zadowolony kierownik: jedna ręka wyciągnięta (wręcza medal / klepie), druga na brzuchu."""
+    hip = (190, 396)
+    SB, SF = (166, 268), (226, 264)
+    b = sleeve_arm(SB, (150, 330), (204, 352), "limp")
+    b += leg((176, 414), (172, 498), (170, 568))
+    b += leg((214, 414), (224, 498), (228, 568))
+    b += torso(hip)
+    b += (f'<path d="M 176,258 L 214,258 L 216,236 L 172,236 Z" fill="{SKIN}" stroke="{INK}" '
+          f'stroke-width="{W}" stroke-linejoin="round"/>')
+    b += head((206, 172), 2, "happy")
+    b += sleeve_arm(SF, (290, 306), (352, 288), "open")
+    return b
+
+
 def svg(body, title):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 600" width="440" height="600">'
             f'<title>{title}</title>{body}</svg>\n')
@@ -181,6 +209,7 @@ if __name__ == "__main__":
         # lustrzane odbicie: patrzy w lewo, pivot stóp ~ (235, 590)
         "kierownik_lewo.svg": svg(f'<g transform="translate(440,0) scale(-1,1)">{b}</g>', "Kierownik (patrzy w lewo)"),
     }
+    files["kierownik_dobry.svg"] = svg(kierownik_dobry(), "Kierownik zadowolony (patrzy w prawo, dłoń ok. 352,288)")
     for name, content in files.items():
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
             f.write(content)
