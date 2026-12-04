@@ -22,30 +22,3 @@ export function makeGenericSource({ name, label, base, url }) {
     },
   };
 }
-
-const noDash = (v) => v.replace('--', '-');
-
-export const morizon = makeGenericSource({
-  name: 'morizon', label: 'Morizon', base: 'https://www.morizon.pl',
-  url: (c, p) => `https://www.morizon.pl/mieszkania/${c.slug}/?page=${p}`,
-});
-
-export const gratka = makeGenericSource({
-  name: 'gratka', label: 'Gratka', base: 'https://gratka.pl',
-  url: (c, p) => `https://gratka.pl/nieruchomosci/mieszkania/${c.slug}/sprzedaz?page=${p}`,
-});
-
-export const nieruchomosciOnline = makeGenericSource({
-  name: 'nieruchomosci-online', label: 'Nieruchomości-online', base: 'https://www.nieruchomosci-online.pl',
-  url: (c, p) => `https://${c.slug}.nieruchomosci-online.pl/mieszkania,sprzedaz/?p=${p}`,
-});
-
-export const domiporta = makeGenericSource({
-  name: 'domiporta', label: 'Domiporta', base: 'https://www.domiporta.pl',
-  url: (c, p) => `https://www.domiporta.pl/mieszkanie/sprzedam/${noDash(c.voiv)}/${c.slug}?PageNumber=${p}`,
-});
-
-export const adresowo = makeGenericSource({
-  name: 'adresowo', label: 'Adresowo', base: 'https://adresowo.pl',
-  url: (c, p) => `https://adresowo.pl/mieszkania/${c.adresowo || c.slug}/${p > 1 ? `_l${p}` : ''}`,
-});

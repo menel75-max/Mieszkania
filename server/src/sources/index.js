@@ -1,6 +1,9 @@
 import { otodom } from './otodom.js';
 import { olx } from './olx.js';
-import { morizon, gratka, nieruchomosciOnline, domiporta, adresowo } from './generic.js';
+import { adresowo } from './adresowo.js';
+import { morizon, gratka } from './morizon.js';
+import { nieruchomosciOnline } from './nol.js';
+import { domiporta } from './domiporta.js';
 import { mock } from './mock.js';
 
 // Aby dodać nowy serwis: utwórz obiekt { name, label, fetchCity(city, opts) } i dopisz go tutaj.

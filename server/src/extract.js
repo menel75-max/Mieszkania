@@ -124,3 +124,44 @@ export function genericFromHtml(html, baseUrl) {
   }
   return out;
 }
+
+/** Dekoduje encje HTML (&#x142; &nbsp; &amp; …) i usuwa znaczniki. */
+export function htmlText(s = '') {
+  const named = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", sup2: '²', oacute: 'ó' };
+  return String(s)
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&([a-z0-9]+);/gi, (m, n) => named[n.toLowerCase()] ?? m)
+    .replace(/[ \s]+/g, ' ')
+    .trim();
+}
+
+/** Porównanie nazw miejscowości bez polskich znaków i wielkości liter. */
+export function sameCity(text, cityName) {
+  const f = (v) => String(v || '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+  return f(text).includes(f(cityName));
+}
+
+/** Stan aplikacji Nuxt 3 (__NUXT_DATA__, format „devalue": tablica z odwołaniami po indeksach). */
+export function nuxtData(html) {
+  const m = html.match(/<script[^>]*id=["']__NUXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i);
+  if (!m) return null;
+  let arr;
+  try { arr = JSON.parse(m[1]); } catch { return null; }
+  const memo = new Map();
+  const WRAP = ['ShallowReactive', 'Reactive', 'Ref', 'ShallowRef', 'EmptyRef', 'NuxtError'];
+  const r = (i) => {
+    if (typeof i !== 'number' || i < 0) return null;
+    if (memo.has(i)) return memo.get(i);
+    const v = arr[i];
+    if (Array.isArray(v)) {
+      if (typeof v[0] === 'string' && WRAP.includes(v[0])) { const x = r(v[1]); memo.set(i, x); return x; }
+      if (v[0] === 'Date') return v[1];
+      const a = []; memo.set(i, a); for (const x of v) a.push(r(x)); return a;
+    }
+    if (v && typeof v === 'object') { const o = {}; memo.set(i, o); for (const k in v) o[k] = r(v[k]); return o; }
+    return v;
+  };
+  return r(0);
+}

@@ -54,7 +54,12 @@ Zmienne środowiskowe: `SOURCES` (lista źródeł), `MAX_PAGES`, `MIN_DELAY_MS`,
 |---|---|---|
 | Otodom | `sources/otodom.js` | JSON z `__NEXT_DATA__` |
 | OLX | `sources/olx.js` | JSON z `__PRERENDERED_STATE__`; ogłoszenia przekierowujące do Otodom są łączone po ID |
-| Morizon, Gratka, Nieruchomości-online, Domiporta, Adresowo | `sources/generic.js` | uniwersalny ekstraktor danych strukturalnych (Next/Nuxt state, JSON-LD) |
+| Adresowo | `sources/adresowo.js` | karty HTML + strona ogłoszenia (piętro, mapa); tylko oferty z wybranego miasta |
+| Morizon, Gratka | `sources/morizon.js` | `__NUXT_DATA__`; to samo ogłoszenie w obu serwisach łączone po wspólnym ID |
+| Nieruchomości-online | `sources/nol.js` | JSON-LD strony wyników |
+| Domiporta | `sources/domiporta.js` | karty HTML |
+
+Diagnostyka nowego serwisu: workflow „Próbki stron” (`server/tools/sample.js`) wypisuje do logu budowę stron.
 
 Nowy serwis = obiekt `{ name, label, fetchCity(city, { maxPages }) }` zwracający surowe oferty,
 dopisany w `sources/index.js`.
