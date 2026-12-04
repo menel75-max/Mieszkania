@@ -607,7 +607,6 @@
         burst(wx, MACH_BASE_Y - m.h * 0.55, 26, ['#ffffff', '#f4f3ee', '#cfe3ee'], 420, 120);
         const st = START_TEXTS[Math.floor(Math.random() * START_TEXTS.length)];
         say(mult > 1 ? '+' + mult + '!' : st, wx, MACH_BASE_Y - m.h - 20, mult > 2 ? '#ff8a1e' : '#4cc35a');
-        if (Math.random() < 0.22) speak(st, OPV(), false, true);
         // czasem z uruchomionej maszyny wyskakuje gotowa soczewka
         if (!lens && !locked() && started > 5 && lr() < 0.18)
           lens = { x: wx, y: MACH_BASE_Y - m.h * 0.75, vx: 340, vy: -620, rot: 0, t: 0 };
@@ -838,7 +837,7 @@
   function updatePower(dt, free) {
     if (!power && passed >= powerAt && free && donutT <= 0 && !donutPending && !audit && pauseT <= 0) {
       power = { t: 0 }; powerAt = passed + lrint(40, 70);
-      sfx.powerDown(); speak(female ? 'Kto zgasił światło?!' : 'Kto zgasił światło?!', OPV());
+      sfx.powerDown();
     }
     if (!power) return;
     power.t += dt;
@@ -862,7 +861,7 @@
       pd.x -= dx;
       if (!pd.used && !P.air && P.x + 30 > pd.x + 40 && P.x < pd.x + pd.w - 40) {
         pd.used = true; slipT = SLIP_TIME; sfx.splash();
-        say('ŚLISKO!', P.x + 40, P.y - 330, '#5ad1c4'); speak(female ? 'Ojej, ślisko!' : 'Łooo, ślisko!', OPV());
+        say('ŚLISKO!', P.x + 40, P.y - 330, '#5ad1c4');
         burst(P.x + 20, FEET_Y - 4, 16, ['#8fe0d6', '#ffffff'], 300, 160);
       }
     }
@@ -876,7 +875,7 @@
     L.t += dt; L.x += L.vx * dt; L.vx -= 400 * dt; L.vy += 700 * dt; L.y += L.vy * dt; L.rot += dt * 7;
     if (P.air && Math.abs(L.x - P.x) < 70 && L.y > pb.y0 - 30 && L.y < pb.y1) {
       lens = null; score += LENS_POINTS; sfx.coin();
-      say('SOCZEWKA! +' + LENS_POINTS, P.x + 40, P.y - 330, '#7fd3ff'); speak(female ? 'Mam ją!' : 'Mam ją!', OPV(), false, true);
+      say('SOCZEWKA! +' + LENS_POINTS, P.x + 40, P.y - 330, '#7fd3ff');
       burst(L.x, L.y, 12, ['#bfe3f2', '#ffffff'], 260, 60);
       return;
     }
@@ -1321,7 +1320,7 @@
   function hit(o) {
     o.hit = true; P.inv = 1.6; lastHit = o.def.id; lastHitAt = hhmm();
     const ht = o.v ? 'MOJE SOCZEWKI!' : HIT_TEXTS[Math.floor(Math.random() * HIT_TEXTS.length)];
-    say(ht, P.x + 30, P.y - 330, '#e1302b'); speak(ht, OPV());
+    say(ht, P.x + 30, P.y - 330, '#e1302b');
     if (o.v) burst(o.x + o.w / 2, o.y + 20, 16, ['#bfe3f2', '#ffffff'], 380, 220);
     loseLens(0.35);
   }
