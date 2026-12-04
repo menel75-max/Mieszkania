@@ -72,17 +72,18 @@
     golab_kontroler: ['wdał się w dyskusję z gołębiem kontrolerem jakości', 'wdała się w dyskusję z gołębiem kontrolerem jakości'],
     slimak_soczewka: ['nadepnął na ślimaka niosącego soczewkę', 'nadepnęła na ślimaka niosącego soczewkę'],
     segregatory_iso: ['potknął się o segregatory ISO', 'potknęła się o segregatory ISO'],
-    kret_bhp: ['wpadł do dziury wykopanej przez kreta z BHP', 'wpadła do dziury wykopanej przez kreta z BHP'],
+    kret_bhp: ['wpadł do dziury wykopanej przez wariata z BHP', 'wpadła do dziury wykopanej przez wariata z BHP'],
     kubek_kierownika: ['kopnął kubek kierownika (z kawą)', 'kopnęła kubek kierownika (z kawą)'],
     skrzynka: ['zahaczył o skrzynkę z napisem SZKŁO! NIE RZUCAĆ', 'zahaczyła o skrzynkę z napisem SZKŁO! NIE RZUCAĆ'],
     waz_myjacy: ['zaplątał się w wąż do mycia', 'zaplątała się w wąż do mycia'],
     wozek_soczewki: ['został potrącony przez wózek z soczewkami', 'została potrącona przez wózek z soczewkami'],
   };
-  const WITNESSES = ['gołąb Zbyszek', 'kret z BHP', 'Mietek z drugiej zmiany', 'pani Grażyna', 'kierownik (spał)', 'audytor ISO', 'automat z kawą', 'ślimak'];
-  const CONCLUSIONS = ['postawić tabliczkę UWAGA PRZESZKODA.', 'przeszkolić kreta z BHP.', 'podnieść normę.', 'kupić drugi kask.',
+  const WITNESSES = ['gołąb Zbyszek', 'wariat z BHP', 'Mietek z drugiej zmiany', 'pani Grażyna', 'kierownik (spał)', 'audytor ISO', 'automat z kawą', 'ślimak'];
+  const CONCLUSIONS = ['postawić tabliczkę UWAGA PRZESZKODA.', 'przeszkolić wariata z BHP.', 'podnieść normę.', 'kupić drugi kask.',
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
+  const VERSION = '026.12.05a';
   const RANKS = [[0, 'PRAKTYKANT'], [30, 'OPERATOR'], [80, 'BRYGADZISTA'], [120, 'MISTRZ POLERKI'], [200, 'LEGENDA ZAKŁADU']];
   const rankOf = s => RANKS.filter(r => s >= r[0]).pop()[1];
   // krótkie komunikaty radiowęzła (czytane w przerwach, kiedy gra stoi)
@@ -96,7 +97,7 @@
     'Nie polerujemy soczewek rękawem!',
     'Stołówka poleca: zupa dnia z wczoraj.',
     'Ćwiczenia przeciwpożarowe: jak się zapali.',
-    'Prosimy nie karmić kreta z BHP.',
+    'Prosimy nie karmić wariata z BHP.',
     'Premia kwartalna przesunięta o kwartał. Znowu.',
     'Dział jakości informuje: jakość jest. Gdzieś.',
     'Kto zostawił śrubę w maszynie, niech się przyzna.',
@@ -1865,6 +1866,7 @@
       if (!ok) outlined('🔒', b.x + b.w - 20, b.y + 20, 20, '#ffffff');
     });
     ctx.textAlign = 'center';
+    drawVersion();
   }
   // głośnik radiowęzła (tuba)
   function horn(x, y, k, off) {
@@ -2016,13 +2018,20 @@
     [['przeszkody/waz_myjacy', 'przeszkody/skrzynka'], 'Nowe przeszkody: WĄŻ i SKRZYNKI', 'przeskakuj je jak resztę'],
     [['postac/grazyna'], 'GRAŻYNA z BHP zagląda znienacka', 'przyłapie na fajce = −5 maszyn'],
     [['tlo/zasluzony'], '90 maszyn: zdjęcie ZASŁUŻONY', '140 maszyn: medal od kierownika'],
-    [['ui/paczek', 'ui/koperta'], 'SERIA bez ominięcia: ×2 (10), ×3 (25)', 'po kawie 8 s podwójnego skoku • P pauza • M muzyka • L lektor'],
+    [['ui/paczek', 'ui/koperta'], 'SERIA bez ominięcia: ×2 (10), ×3 (25)', 'po kawie 8 s podwójny skok • P pauza • M muzyka • L lektor'],
   ];
+  function drawVersion() {
+    ctx.font = 'bold 18px Arial, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText('wersja ' + VERSION, W - 16, H - 10);
+    ctx.fillStyle = '#e8e4da'; ctx.fillText('wersja ' + VERSION, W - 16, H - 10);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  }
   function drawTitle(t) {
     draw('tlo/ekran_tytulowy', 0, 0, 1);
     const p = 1 + Math.sin(t * 5) * 0.06;
     ctx.fillStyle = 'rgba(27,23,20,0.55)'; ctx.fillRect(0, 790, W, 110);
     outlined('KLIKNIJ TUTAJ', W / 2, 845, 64 * p, '#f2c230');
+    drawVersion();
   }
   function drawStart(t) {
     panel(30, 840, 0.86);
