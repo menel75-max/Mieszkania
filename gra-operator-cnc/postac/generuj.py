@@ -1,0 +1,387 @@
+#!/usr/bin/env python3
+"""Generator ilustracji operatora CNC (szlifierz-polerownik szkła optycznego).
+
+Styl: prosta, celowo "toporna" kreska w duchu polskiej animacji flashowej
+(Blok Ekipa / Kapitan Bomba): grube czarne kontury, płaskie kolory bez
+cieniowania, wielka głowa, kartoflany czerwony nos, zarost z kropek,
+kończyny jak wycinanki (cut-out). Postać zawsze zwrócona w prawo.
+
+Uruchom:  python3 generuj.py   -> stoi.svg, biegnie.svg, skacze.svg
+"""
+import math
+import os
+
+OUT = os.path.dirname(os.path.abspath(__file__))
+
+INK = "#1b1714"        # kontur
+SKIN = "#f0b98f"       # skóra
+SKIN_DARK = "#d9946a"  # zmarszczki / knykcie
+NOSE = "#e2675a"       # czerwony nochal
+SHIRT = "#f7f6f0"      # biały t-shirt
+STAIN = "#d9cc9c"      # plamy (pot, chłodziwo, poler)
+PANTS = "#eceef2"      # białe spodnie robocze
+SLIPPER = "#ffffff"    # białe klapki
+SOLE = "#c9ced6"
+HAIR = "#3e3127"
+STUBBLE = "#5b4a3c"
+BAGS = "#8d6a86"
+W = 6                  # grubość konturu
+
+
+def pts(points):
+    return " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
+
+
+def limb(points, color, width, outline=W):
+    """Kończyna-wycinanka: gruba linia z obrysem (dwie warstwy stroke)."""
+    d = "M " + " L ".join(f"{x:.1f},{y:.1f}" for x, y in points)
+    return (
+        f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="{width + 2 * outline}" '
+        f'stroke-linecap="round" stroke-linejoin="round"/>'
+        f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{width}" '
+        f'stroke-linecap="round" stroke-linejoin="round"/>'
+    )
+
+
+def lerp(a, b, t):
+    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+
+
+def angle(a, b):
+    return math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+
+
+# ---------------------------------------------------------------- ręce
+
+def arm(shoulder, elbow, hand, hand_kind):
+    s = limb([shoulder, elbow, hand], SKIN, 20)
+    # owłosienie przedramienia - kilka kresek
+    for t in (0.35, 0.55, 0.75):
+        p = lerp(elbow, hand, t)
+        a = math.radians(angle(elbow, hand) + 90)
+        s += (f'<path d="M {p[0]:.1f},{p[1]:.1f} l {4*math.cos(a):.1f},{4*math.sin(a):.1f}" '
+              f'stroke="{INK}" stroke-width="1.6" stroke-linecap="round"/>')
+    # rękaw t-shirtu
+    sleeve_end = lerp(shoulder, elbow, 0.55)
+    s += limb([shoulder, sleeve_end], SHIRT, 32)
+    s += hand_svg(hand, angle(elbow, hand), hand_kind)
+    return s
+
+
+def hand_svg(p, ang, kind):
+    x, y = p
+    g = f'<g transform="translate({x:.1f},{y:.1f}) rotate({ang:.1f})">'
+    if kind == "fist":
+        g += (f'<path d="M -6,-15 C 10,-20 24,-14 24,0 C 24,14 10,19 -6,15 C -14,10 -14,-10 -6,-15 Z" '
+              f'fill="{SKIN}" stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
+              f'<path d="M 12,-12 Q 16,-4 12,0 M 12,0 Q 16,7 12,12" fill="none" stroke="{INK}" stroke-width="2.5"/>'
+              f'<path d="M 0,-14 C 6,-8 8,-2 4,4" fill="none" stroke="{INK}" stroke-width="3" stroke-linecap="round"/>')
+    elif kind == "open":
+        # rozczapierzona dłoń (palce w kierunku przedramienia)
+        g += (f'<g stroke-linecap="round">'
+              + "".join(
+                  f'<path d="M 8,0 L {8+30*math.cos(math.radians(a)):.1f},{30*math.sin(math.radians(a)):.1f}" '
+                  f'stroke="{INK}" stroke-width="{8+2*W-5}"/>'
+                  for a in (-38, -13, 12, 36))
+              + f'<path d="M 4,6 L 14,30" stroke="{INK}" stroke-width="{8+2*W-5}"/>'
+              + "".join(
+                  f'<path d="M 8,0 L {8+30*math.cos(math.radians(a)):.1f},{30*math.sin(math.radians(a)):.1f}" '
+                  f'stroke="{SKIN}" stroke-width="8"/>'
+                  for a in (-38, -13, 12, 36))
+              + f'<path d="M 4,6 L 14,30" stroke="{SKIN}" stroke-width="8"/>'
+              f'</g>'
+              f'<ellipse cx="6" cy="0" rx="13" ry="14" fill="{SKIN}"/>'
+              f'<path d="M -6,-12 C 6,-18 16,-10 14,-4" fill="none" stroke="{INK}" stroke-width="2"/>')
+    else:  # luźno zwisająca "łapa"
+        g += (f'<path d="M -4,-13 C 14,-16 30,-10 32,2 C 33,12 22,16 8,15 C -4,14 -10,8 -8,-4 Z" '
+              f'fill="{SKIN}" stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
+              f'<path d="M 30,-2 L 16,-1 M 31,6 L 17,6" stroke="{INK}" stroke-width="2.5" stroke-linecap="round"/>'
+              f'<path d="M 6,-12 C 14,-24 22,-20 18,-10" fill="{SKIN}" stroke="{INK}" stroke-width="4" stroke-linejoin="round"/>')
+    return g + "</g>"
+
+
+# ---------------------------------------------------------------- nogi
+
+def leg(hip, knee, ankle, foot_rot):
+    s = limb([hip, knee, ankle], PANTS, 38)
+    # zagniecenie na kolanie
+    a = math.radians(angle(hip, knee) + 90)
+    s += (f'<path d="M {knee[0]-9*math.cos(a):.1f},{knee[1]-9*math.sin(a):.1f} '
+          f'q 4,4 9,2" fill="none" stroke="{INK}" stroke-width="2.5" stroke-linecap="round"/>')
+    s += slipper(ankle, foot_rot)
+    return s
+
+
+def slipper(p, rot):
+    x, y = p
+    return (
+        f'<g transform="translate({x:.1f},{y:.1f}) rotate({rot:.1f})">'
+        # podeszwa klapka
+        f'<path d="M -22,14 C -24,22 -14,26 0,26 L 44,26 C 58,26 62,14 50,10 L -16,10 Z" '
+        f'fill="{SOLE}" stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
+        # bosa stopa
+        f'<path d="M -18,-6 C -20,6 -18,14 -10,15 L 46,15 C 56,15 56,4 46,0 C 30,-4 14,-6 8,-14 Z" '
+        f'fill="{SKIN}" stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
+        # paluchy
+        f'<path d="M 40,2 q 4,6 2,12 M 34,1 q 3,6 1,13 M 28,0 q 3,7 1,14" fill="none" '
+        f'stroke="{INK}" stroke-width="2.2" stroke-linecap="round"/>'
+        # pasek klapka (biały, z plamą)
+        f'<path d="M 0,-9 C 12,-8 22,-4 26,2 L 26,16 L -4,16 Z" '
+        f'fill="{SLIPPER}" stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
+        f'<ellipse cx="10" cy="8" rx="5" ry="3" fill="{STAIN}" opacity=".8"/>'
+        f'</g>'
+        # nogawka ląduje na kostce - mankiet
+        + f'<ellipse cx="{x:.1f}" cy="{y:.1f}" rx="5" ry="5" fill="none"/>'
+    )
+
+
+# ---------------------------------------------------------------- tułów
+
+def torso(hip, rot):
+    x, y = hip
+    return (
+        f'<g transform="translate({x:.1f},{y:.1f}) rotate({rot:.1f})">'
+        # pas spodni
+        f'<path d="M -40,-8 L 56,-8 L 54,26 L -42,26 Z" fill="{PANTS}" stroke="{INK}" '
+        f'stroke-width="{W}" stroke-linejoin="round"/>'
+        f'<path d="M 30,-6 L 30,20" stroke="{INK}" stroke-width="2.5"/>'
+        # t-shirt z brzuszkiem do przodu
+        f'<path d="M -34,-128 C -12,-140 30,-140 48,-124 C 66,-98 84,-60 78,-24 '
+        f'C 74,2 56,10 32,10 L -36,10 C -48,-18 -52,-92 -34,-128 Z" '
+        f'fill="{SHIRT}" stroke="{INK}" stroke-width="{W}" stroke-linejoin="round"/>'
+        # plamy
+        f'<path d="M 46,-60 c 10,-4 20,4 16,14 c -4,10 -18,8 -20,0 c -4,-6 -2,-12 4,-14 Z" fill="{STAIN}"/>'
+        f'<path d="M -20,-40 c 6,-6 16,-2 14,6 c -2,8 -14,8 -16,2 Z" fill="{STAIN}"/>'
+        f'<path d="M 10,-18 c 8,-2 22,0 26,8 c -8,6 -24,6 -28,-2 Z" fill="{STAIN}"/>'
+        f'<path d="M 20,-104 c 6,-2 12,2 10,8 c -4,4 -12,2 -10,-8 Z" fill="{STAIN}" opacity=".8"/>'
+        # dziura w koszulce
+        f'<ellipse cx="-18" cy="-86" rx="4" ry="3" fill="{SKIN}" stroke="{INK}" stroke-width="2"/>'
+        # fałdy na brzuchu
+        f'<path d="M 30,-38 q 18,-2 34,-12 M 26,-8 q 22,0 44,-8" fill="none" stroke="{INK}" '
+        f'stroke-width="2.6" stroke-linecap="round"/>'
+        # pępek prześwituje + zakładka koszulki
+        f'<path d="M -36,10 L 32,10" stroke="{INK}" stroke-width="{W}"/>'
+        f'</g>'
+    )
+
+
+def neck_collar(hip, rot):
+    x, y = hip
+    return (
+        f'<g transform="translate({x:.1f},{y:.1f}) rotate({rot:.1f})">'
+        f'<path d="M -6,-150 L 30,-150 L 32,-128 L -8,-128 Z" fill="{SKIN}" stroke="{INK}" '
+        f'stroke-width="{W}" stroke-linejoin="round"/>'
+        # dekolt
+        f'<path d="M -14,-132 C -6,-116 26,-114 36,-130" fill="{SKIN}" stroke="{INK}" '
+        f'stroke-width="{W}" stroke-linejoin="round"/>'
+        f'<path d="M -12,-131 C -4,-120 24,-118 34,-129" fill="none" stroke="{STAIN}" stroke-width="2"/>'
+        f'</g>'
+    )
+
+
+# ---------------------------------------------------------------- głowa
+
+def stubble_dots():
+    import random
+    r = random.Random(7)
+    out = []
+    for _ in range(50):
+        x = r.uniform(-40, 60)
+        y = r.uniform(22, 70)
+        # tylko w obrębie żuchwy (z grubsza)
+        if y > 68 - abs(x - 12) * 0.35 or (x > 44 and y < 28) or (40 < x < 74 and y < 30):
+            continue
+        out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="1.3" fill="{INK}"/>')
+    return "".join(out)
+
+
+def head(center, rot, mood):
+    x, y = center
+    s = f'<g transform="translate({x:.1f},{y:.1f}) rotate({rot:.1f})">'
+    # włosy z tyłu głowy (pod czaszką)
+    s += (f'<path d="M -50,-62 C -70,-60 -76,-36 -70,-24 C -80,-18 -76,0 -66,4 '
+          f'C -72,14 -64,28 -52,26 L -40,-40 Z" fill="{HAIR}" stroke="{INK}" '
+          f'stroke-width="{W-1}" stroke-linejoin="round"/>')
+    # czaszka - jajowata, duża
+    s += (f'<path d="M -56,-56 C -48,-112 46,-116 60,-56 C 68,-26 70,8 64,34 '
+          f'C 56,66 20,80 -10,74 C -42,68 -62,42 -64,2 C -64,-24 -62,-40 -56,-56 Z" '
+          f'fill="{SKIN}" stroke="{INK}" stroke-width="{W}" stroke-linejoin="round"/>')
+    # zarost - cień + kropki
+    s += (f'<path d="M -46,18 C -20,32 26,30 66,14 L 64,34 C 56,66 20,80 -10,74 '
+          f'C -36,68 -52,46 -46,18 Z" fill="{STUBBLE}" opacity=".22"/>')
+    s += stubble_dots()
+    # ucho
+    s += (f'<ellipse cx="-50" cy="2" rx="13" ry="19" fill="{SKIN}" stroke="{INK}" stroke-width="{W-1}"/>'
+          f'<path d="M -46,-8 C -54,-6 -54,10 -46,12" fill="none" stroke="{INK}" stroke-width="2.5"/>')
+    # rzadkie włosy na czubku (zaczesanie "na pożyczkę")
+    s += (f'<path d="M -40,-80 C -20,-104 10,-104 22,-94 M -34,-88 C -16,-108 0,-112 14,-108 '
+          f'M -44,-70 C -40,-90 -30,-96 -22,-98" fill="none" stroke="{HAIR}" stroke-width="5" '
+          f'stroke-linecap="round"/>')
+    s += (f'<path d="M -30,-104 C -26,-114 -18,-112 -14,-118 M 0,-110 C 6,-118 14,-114 16,-122" '
+          f'fill="none" stroke="{HAIR}" stroke-width="3" stroke-linecap="round"/>')
+    # plamy na łysinie
+    s += (f'<ellipse cx="4" cy="-86" rx="7" ry="4" fill="{SKIN_DARK}" opacity=".55"/>'
+          f'<ellipse cx="22" cy="-76" rx="4" ry="3" fill="{SKIN_DARK}" opacity=".55"/>')
+
+    # ---- oczy
+    if mood == "scared":
+        s += (f'<ellipse cx="16" cy="-24" rx="15" ry="18" fill="#fff" stroke="{INK}" stroke-width="{W-1}"/>'
+              f'<ellipse cx="46" cy="-22" rx="13" ry="17" fill="#fff" stroke="{INK}" stroke-width="{W-1}"/>'
+              f'<circle cx="20" cy="-24" r="3.5" fill="{INK}"/><circle cx="50" cy="-22" r="3.5" fill="{INK}"/>'
+              # brwi wysoko
+              f'<path d="M 0,-54 Q 14,-64 28,-56 M 36,-56 Q 48,-64 60,-54" fill="none" stroke="{HAIR}" '
+              f'stroke-width="6" stroke-linecap="round"/>'
+              # zmarszczki na czole
+              f'<path d="M -6,-70 q 26,-8 56,0 M 2,-80 q 20,-6 40,0" fill="none" stroke="{SKIN_DARK}" '
+              f'stroke-width="2.5" stroke-linecap="round"/>')
+    else:
+        s += (f'<ellipse cx="16" cy="-18" rx="12" ry="13" fill="#fff" stroke="{INK}" stroke-width="{W-1}"/>'
+              f'<ellipse cx="44" cy="-16" rx="10" ry="12" fill="#fff" stroke="{INK}" stroke-width="{W-1}"/>')
+        if mood == "bored":
+            s += (f'<circle cx="21" cy="-13" r="4" fill="{INK}"/><circle cx="48" cy="-11" r="4" fill="{INK}"/>'
+                  # ciężkie, opadnięte powieki
+                  f'<path d="M 3,-18 C 4,-34 28,-34 29,-18 Z" fill="{SKIN}" stroke="{INK}" '
+                  f'stroke-width="{W-1}" stroke-linejoin="round"/>'
+                  f'<path d="M 33,-15 C 34,-30 54,-30 55,-15 Z" fill="{SKIN}" stroke="{INK}" '
+                  f'stroke-width="{W-1}" stroke-linejoin="round"/>'
+                  f'<path d="M 2,-42 Q 14,-46 28,-38 M 36,-38 Q 46,-44 58,-36" fill="none" stroke="{HAIR}" '
+                  f'stroke-width="5" stroke-linecap="round"/>')
+        else:  # angry
+            s += (f'<circle cx="22" cy="-15" r="4.5" fill="{INK}"/><circle cx="48" cy="-13" r="4.5" fill="{INK}"/>'
+                  f'<path d="M 2,-28 L 30,-20 L 30,-30 L 4,-36 Z M 34,-20 L 58,-30 L 58,-36 L 34,-28 Z" '
+                  f'fill="{SKIN}"/>'
+                  f'<path d="M 0,-36 L 30,-22 M 34,-22 L 60,-36" fill="none" stroke="{HAIR}" '
+                  f'stroke-width="7" stroke-linecap="round"/>'
+                  # zmarszczka między brwiami
+                  f'<path d="M 31,-34 l 1,-10" stroke="{SKIN_DARK}" stroke-width="2.5" stroke-linecap="round"/>')
+    # bruzda nosowo-wargowa i kurze łapki
+    s += (f'<path d="M 42,30 Q 34,42 40,56 M -6,-22 l -8,-4 M -6,-14 l -9,0 M -6,-6 l -8,4" fill="none" '
+          f'stroke="{SKIN_DARK}" stroke-width="2.6" stroke-linecap="round"/>')
+    # wory pod oczami
+    s += (f'<path d="M 4,-2 Q 16,8 28,-2 M 36,0 Q 46,8 54,0" fill="none" stroke="{BAGS}" '
+          f'stroke-width="3.5" stroke-linecap="round" opacity=".85"/>')
+
+    # ---- usta
+    if mood == "bored":
+        s += (f'<path d="M 14,46 C 24,40 40,40 52,46" fill="none" stroke="{INK}" stroke-width="4" '
+              f'stroke-linecap="round"/>'
+              f'<path d="M 18,52 q 10,4 22,1" fill="none" stroke="{SKIN_DARK}" stroke-width="2.5" '
+              f'stroke-linecap="round"/>')
+        # pet w kąciku ust
+        s += (f'<g transform="translate(48,44) rotate(14)">'
+              f'<rect x="0" y="-3.5" width="26" height="7" fill="#fff" stroke="{INK}" stroke-width="2.5"/>'
+              f'<rect x="0" y="-3.5" width="8" height="7" fill="#d98b3a" stroke="{INK}" stroke-width="2.5"/>'
+              f'<rect x="24" y="-3.5" width="4" height="7" fill="#e05a2a" stroke="{INK}" stroke-width="2.5"/>'
+              f'</g>'
+              f'<path d="M 82,40 c -6,-8 6,-12 0,-20 c -6,-8 6,-12 0,-20" fill="none" stroke="#9aa0a6" '
+              f'stroke-width="3" stroke-linecap="round" opacity=".8"/>')
+    elif mood == "angry":
+        s += (f'<path d="M 8,40 C 20,30 50,30 60,40 C 58,58 46,66 32,66 C 18,66 8,56 8,40 Z" '
+              f'fill="#5a1717" stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
+              # krzywe zęby z dziurą
+              f'<path d="M 14,38 L 22,35 L 22,44 L 14,44 Z M 30,34 L 38,34 L 38,44 L 30,44 Z '
+              f'M 44,35 L 52,37 L 51,45 L 44,44 Z" fill="#f3eccf" stroke="{INK}" stroke-width="2"/>'
+              f'<path d="M 24,62 C 30,54 42,54 46,62" fill="#d45a5a"/>')
+    else:  # scared
+        s += (f'<path d="M 14,36 C 22,26 48,26 54,38 C 58,58 50,74 34,74 C 18,74 10,58 14,36 Z" '
+              f'fill="#5a1717" stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
+              f'<path d="M 22,34 L 46,33 L 45,40 L 23,41 Z" fill="#f3eccf" stroke="{INK}" stroke-width="2"/>'
+              f'<path d="M 20,68 C 26,56 44,56 48,68 C 42,74 26,74 20,68 Z" fill="#d45a5a"/>')
+
+    # ---- nos: wielki, czerwony kartofel (rysowany na końcu, wystaje za twarz)
+    s += (f'<path d="M 48,-10 C 56,-20 86,-16 92,4 C 98,24 88,36 72,36 '
+          f'C 60,38 48,32 44,22 C 40,12 42,-2 48,-10 Z" fill="{NOSE}" stroke="{INK}" '
+          f'stroke-width="{W}" stroke-linejoin="round"/>'
+          f'<ellipse cx="72" cy="2" rx="6" ry="4" fill="#fff" opacity=".7"/>'
+          f'<path d="M 58,24 q 6,4 12,0" fill="none" stroke="{INK}" stroke-width="2.5" stroke-linecap="round"/>'
+          # popękane naczynka
+          f'<path d="M 60,8 l 5,3 l 3,-2 M 76,18 l 4,2" fill="none" stroke="#a8322b" stroke-width="1.6"/>')
+    # rumieniec na policzku
+    s += f'<ellipse cx="0" cy="20" rx="12" ry="7" fill="{NOSE}" opacity=".35"/>'
+    return s + "</g>"
+
+
+# ---------------------------------------------------------------- efekty
+
+def speed_lines():
+    lines = [(40, 250, 110), (20, 300, 120), (50, 360, 90), (10, 420, 110), (60, 470, 70)]
+    return "".join(
+        f'<path d="M {x},{y} l {l},0" stroke="{INK}" stroke-width="4" stroke-linecap="round"/>'
+        for x, y, l in lines)
+
+
+def jump_ticks():
+    return (f'<path d="M 150,560 l -10,26 M 175,566 l -6,24 M 250,566 l -6,24 M 275,560 l -10,26" '
+            f'stroke="{INK}" stroke-width="4" stroke-linecap="round"/>')
+
+
+def shadow(cx, rx):
+    return f'<ellipse cx="{cx}" cy="592" rx="{rx}" ry="9" fill="#000" opacity=".12"/>'
+
+
+def tf(hip, rot, p):
+    a = math.radians(rot)
+    return (hip[0] + p[0]*math.cos(a) - p[1]*math.sin(a), hip[1] + p[0]*math.sin(a) + p[1]*math.cos(a))
+
+
+def head_on_neck(hip, rot, head_rot):
+    nx, ny = tf(hip, rot, (12, -146))
+    a = math.radians(head_rot)
+    # punkt (0,62) w układzie głowy ma leżeć na szczycie szyi
+    return (nx + 62*math.sin(a), ny - 62*math.cos(a))
+
+
+# ---------------------------------------------------------------- pozy
+
+def svg(body, title):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 610" width="420" height="610">'
+            f'<title>{title}</title>{body}</svg>\n')
+
+
+def pose_stand():
+    hip, rot, hr = (190, 392), 4, 8
+    SB, SF = tf(hip, rot, (-18, -116)), tf(hip, rot, (34, -112))
+    b = shadow(205, 80)
+    b += arm(SB, (SB[0]-4, SB[1]+66), (SB[0]+2, SB[1]+128), "limp")
+    b += leg((178, 410), (174, 482), (172, 548), 0)
+    b += torso(hip, rot)
+    b += leg((214, 410), (220, 482), (222, 548), 0)
+    b += neck_collar(hip, rot)
+    b += head(head_on_neck(hip, rot, hr), hr, "bored")
+    b += arm(SF, (SF[0]+16, SF[1]+64), (SF[0]+20, SF[1]+128), "limp")
+    return svg(b, "Operator CNC - stoi")
+
+
+def pose_run():
+    hip, rot, hr = (196, 396), 16, 16
+    SB, SF = tf(hip, rot, (-14, -114)), tf(hip, rot, (30, -110))
+    b = speed_lines() + shadow(220, 110)
+    b += arm(SB, (SB[0]+54, SB[1]+62), (SB[0]+100, SB[1]+36), "fist")     # do przodu
+    b += leg((184, 412), (132, 452), (82, 492), -40)
+    b += torso(hip, rot)
+    b += leg((218, 408), (284, 452), (278, 536), 8)
+    b += neck_collar(hip, rot)
+    b += head(head_on_neck(hip, rot, hr), hr, "angry")
+    b += arm(SF, (SF[0]-62, SF[1]+40), (SF[0]-104, SF[1]-4), "fist")     # do tyłu
+    return svg(b, "Operator CNC - biegnie")
+
+
+def pose_jump():
+    hip, rot, hr = (200, 340), -4, -6
+    SB, SF = tf(hip, rot, (-20, -116)), tf(hip, rot, (32, -114))
+    b = jump_ticks() + shadow(210, 60)
+    b += arm(SB, (SB[0]-72, SB[1]-40), (SB[0]-96, SB[1]-112), "open")
+    b += leg((186, 356), (176, 430), (128, 470), -20)
+    b += torso(hip, rot)
+    b += leg((216, 354), (286, 362), (276, 446), 0)
+    b += neck_collar(hip, rot)
+    b += head(head_on_neck(hip, rot, hr), hr, "scared")
+    b += arm(SF, (SF[0]+84, SF[1]-30), (SF[0]+112, SF[1]-104), "open")
+    return svg(b, "Operator CNC - skacze")
+
+
+if __name__ == "__main__":
+    for name, fn in (("stoi", pose_stand), ("biegnie", pose_run), ("skacze", pose_jump)):
+        with open(os.path.join(OUT, f"{name}.svg"), "w", encoding="utf-8") as f:
+            f.write(fn())
+        print("zapisano", name + ".svg")
