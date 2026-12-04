@@ -24,7 +24,7 @@ export const CITIES = [
   {
     slug: 'miedzyrzec-podlaski', name: 'Międzyrzec Podlaski', voiv: 'lubelskie',
     otodomPath: 'lubelskie/bialski/gmina-miejska--miedzyrzec-podlaski/miedzyrzec-podlaski',
-    adresowo: 'miedzyrzec-podlaski-t',
+    adresowo: 'miedzyrzec-podlaski-g',
   },
   {
     slug: 'radzyn-podlaski', name: 'Radzyń Podlaski', voiv: 'lubelskie',
