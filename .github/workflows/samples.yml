@@ -1,11 +1,13 @@
-# Narzędzie diagnostyczne: pobiera przykładowe strony serwisów (do poprawiania odczytu ofert).
+# Narzędzie diagnostyczne: pobiera przykładowe strony serwisów (do poprawiania odczytu ofert)
+# i zapisuje je na gałęzi "probki".
 name: Próbki stron
 on:
   workflow_dispatch:
   push:
-    paths: ['server/tools/sample.js']
+    branches: [main]
+    paths: ['server/tools/sample.js', '.github/workflows/samples.yml']
 permissions:
-  contents: read
+  contents: write
 jobs:
   sample:
     runs-on: ubuntu-latest
@@ -14,10 +16,12 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - run: node --no-warnings tools/sample.js ../samples
+      - run: node --no-warnings tools/sample.js ../../probki-out
         working-directory: server
-      - uses: actions/upload-artifact@v4
-        with:
-          name: probki
-          path: samples
-          retention-days: 3
+      - name: Zapisz na gałęzi probki
+        run: |
+          cd ../probki-out
+          git init -q -b probki
+          git add -A
+          git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Próbki stron"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" probki
