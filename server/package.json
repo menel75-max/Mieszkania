@@ -1,0 +1,19 @@
+{
+  "name": "mieszkania-server",
+  "version": "1.0.0",
+  "description": "Agregator ofert sprzedaży mieszkań z polskich serwisów z deduplikacją",
+  "type": "module",
+  "main": "src/api.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --no-warnings src/api.js",
+    "ingest": "node --no-warnings src/ingest.js",
+    "export": "node --no-warnings src/export.js",
+    "web": "node --no-warnings src/serve.js",
+    "demo": "node --no-warnings src/ingest.js --all --mock && node --no-warnings src/api.js --mock",
+    "web-demo": "node --no-warnings src/serve.js --mock",
+    "test": "node --no-warnings --test test/*.test.js"
+  }
+}

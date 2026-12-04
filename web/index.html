@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mieszkania</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0b5d63">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: shipped consumer app (PWA), calm and practical
+   IDEA: a property-search app in your hand — the working list is the picture
+   PICTURE: the app itself, cards with drawn building facades
+   COLOUR and TYPE: warm paper ground, deep teal accent, Inter
+   LAYOUT: one phone-width column, full-height; detail and city picker slide over */
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ec,#12100e);--card:light-dark(#fff,#1d1a17);--ink:light-dark(#1d1b18,#f1ede6);--mut:light-dark(#6f6a62,#a39d93);--line:light-dark(#e3ded5,#2e2a25);--acc:light-dark(#0b5d63,#5cc2c6);--accs:light-dark(#d9ecec,#183235);--onacc:light-dark(#fff,#0b1a1b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+.app{max-width:520px;margin:0 auto;min-height:100vh;position:relative}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(14px + env(safe-area-inset-top)) 16px 0}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.citybtn{background:none;border:0;padding:0;text-align:left;cursor:pointer;min-height:44px}
+.citybtn small{display:block;font-size:13px;color:var(--mut)}
+.citybtn b{font-size:32px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
+.citybtn b::after{content:" ▾";font-size:18px;color:var(--acc)}
+.total{font-size:13px;color:var(--mut);text-align:right;padding-bottom:6px}
+.sorts{display:flex;gap:6px;overflow-x:auto;padding:10px 0 12px;scrollbar-width:none}
+.sorts button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:20px;padding:0 14px;height:38px;font-size:14px;cursor:pointer;white-space:nowrap}
+.sorts button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--onacc);font-weight:600}
+button:focus-visible,input:focus-visible,.card:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.note{font-size:13px;color:var(--mut);padding:0 16px 10px}
+.list{padding:0 12px 40px;display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;cursor:pointer;text-align:left;padding:0;width:100%;display:block}
+.pic{height:150px;display:block;width:100%}
+.body{padding:12px 14px 14px}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.price{font-size:21px;font-weight:800;white-space:nowrap}
+.ppm{font-size:13px;color:var(--mut);white-space:nowrap}
+.meta{font-weight:600;font-size:15px}
+.place,.ttl{font-size:13px;color:var(--mut)}
+.ttl{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px}
+.badges{display:flex;flex-wrap:wrap;gap:4px}
+.badge{background:var(--accs);color:var(--acc);font-size:13px;font-weight:600;border-radius:6px;padding:2px 7px}
+.date{font-size:13px;color:var(--mut);white-space:nowrap}
+.more{text-align:center;color:var(--mut);font-size:13px;padding:8px}
+.sheet{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;flex-direction:column;max-width:520px;margin:0 auto;animation:up .22s ease-out}
+.sheet.open{display:flex}
+@keyframes up{from{transform:translateY(24px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}}
+.shead{display:flex;justify-content:space-between;align-items:center;padding:14px 16px}
+.shead h2{margin:0;font-size:22px}
+.link{background:none;border:0;color:var(--acc);font-weight:600;cursor:pointer;min-height:44px;padding:0 4px;font-size:16px}
+.search{margin:0 16px 8px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:16px}
+.cities{overflow-y:auto;flex:1}
+.cities button{display:flex;justify-content:space-between;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:14px 16px;min-height:52px;cursor:pointer;font-size:16px}
+.cities button[aria-current=true] span:first-child{color:var(--acc);font-weight:700}
+.cities span+span{color:var(--mut);font-size:13px}
+.detail{overflow-y:auto;flex:1;padding-bottom:40px}
+.dpic{height:220px;width:100%;display:block}
+.sec{padding:16px 16px 0}
+.big{font-size:32px;font-weight:800;line-height:1.05}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;padding:16px}
+.facts small{display:block;color:var(--mut);font-size:13px}
+.facts b{font-size:16px}
+h3{font-size:18px;margin:0 0 10px}
+.src{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:8px}
+.src b{display:block}.src small{color:var(--acc);font-size:13px}
+.src span{color:var(--acc);font-weight:700;white-space:nowrap}
+.desc{font-size:15px;line-height:1.6}
+.hbtns{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.fbtn{border:1px solid var(--acc);color:var(--acc);background:none;border-radius:20px;height:40px;padding:0 16px;font-weight:700;cursor:pointer;font-size:15px}
+.fbtn.on{background:var(--acc);color:var(--onacc)}
+.card{cursor:default}
+.ob{display:block;width:100%;background:none;border:0;padding:0;text-align:left;cursor:pointer}
+.links{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px}
+.links a,.src a{color:var(--acc);font-weight:600;text-decoration:none}
+.links a{background:var(--accs);border-radius:8px;padding:0 10px;min-height:36px;display:inline-flex;align-items:center;font-size:14px}
+.links a:hover,.src a:hover{text-decoration:underline}
+.cfoot{display:flex;justify-content:space-between;align-items:center;padding:10px 14px 14px;gap:8px}
+.cmp{border:1px solid var(--acc);color:var(--acc);background:none;border-radius:8px;min-height:38px;padding:0 12px;font-weight:600;font-size:14px;cursor:pointer}
+.card.sel{border:2px solid var(--acc)}.card.sel .cmp{background:var(--acc);color:var(--onacc)}
+.bar{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;width:min(496px,calc(100% - 24px));z-index:10;display:none;align-items:center;gap:12px;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 12px 10px 16px;box-shadow:0 8px 24px #0004}
+.bar.show{display:flex}.bar span{flex:1;font-size:14px}
+.bar .link{color:var(--bg);opacity:.75;font-weight:500}
+.bar .go{background:var(--acc);color:var(--onacc);border:0;border-radius:10px;min-height:44px;padding:0 16px;font-weight:700;cursor:pointer}
+.bar .go:disabled{opacity:.4;cursor:default}
+.fbody{overflow-y:auto;flex:1;padding:0 16px 16px}
+.fbody h3{font-size:16px;margin:20px 0 8px}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center}
+.prow input{padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:16px;width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-width:52px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--onacc);font-weight:600}
+.hint{font-size:13px;color:var(--mut);margin:8px 0 0}
+.apply{margin:12px 16px 16px;min-height:52px;border:0;border-radius:12px;background:var(--acc);color:var(--onacc);font-weight:700;font-size:16px;cursor:pointer}
+.ctab{width:calc(100% - 24px);margin:0 12px;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:14px;table-layout:fixed}
+.ctab th,.ctab td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left;overflow-wrap:anywhere}
+.ctab th{font-weight:500;color:var(--mut);font-size:13px;width:86px}
+.ctab td.win{color:var(--acc);font-weight:800}
+.ctab .tag{font-weight:800;color:var(--acc);font-size:13px}
+.ctab a{color:var(--acc);text-decoration:none;font-weight:600;display:block;background:var(--accs);border-radius:8px;padding:6px 8px;margin-bottom:6px;font-size:13px}
+.ctab a small{display:block;color:var(--mut);font-weight:400}
+.sum{padding:0 16px 12px;margin:0}
+.status{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 16px 10px;font-size:13px;color:var(--mut)}
+.status button{background:none;border:0;color:var(--acc);font-weight:600;font-size:13px;min-height:36px;cursor:pointer;padding:0 4px}
+.new{background:#c2410c;color:#fff;font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;margin-right:6px;vertical-align:2px}
+.photo{width:100%;height:150px;object-fit:cover;display:block;background:var(--line)}
+.dphoto{width:100%;height:220px;object-fit:cover;display:block;background:var(--line)}
+.stab{width:calc(100% - 32px);margin:0 16px;border-collapse:collapse;font-size:14px}
+.stab td{padding:10px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.stab td:nth-child(2){text-align:right;white-space:nowrap}
+.err{color:#c2410c;font-size:13px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="top">
+      <button class="citybtn" id="cityBtn" aria-label="Zmień miasto"><small>Miasto</small><b id="cityName">Warszawa</b></button>
+      <div class="hbtns"><button class="fbtn" id="fBtn">Filtry</button><div class="total" id="total">Wczytywanie…</div></div>
+    </div>
+    <div class="sorts" id="sorts" role="group" aria-label="Sortowanie"></div>
+  </header>
+  <div class="status"><span id="upd">Wczytywanie…</span><span><button id="reload" aria-label="Odśwież dane">↻ Odśwież</button><button id="stBtn">Status</button></span></div>
+  <main class="list" id="list"></main>
+  <div class="more" id="more"></div>
+</div>
+
+<div class="bar" id="bar"><span id="barText"></span><button class="link" id="barClear">Wyczyść</button><button class="go" id="barGo">Porównaj</button></div>
+
+<section class="sheet" id="filters" aria-label="Filtry">
+  <div class="shead"><button class="link" id="fCancel">Anuluj</button><h2>Filtry</h2><button class="link" id="fClear">Wyczyść</button></div>
+  <div class="fbody">
+    <h3>Cena (zł)</h3>
+    <div class="prow"><input id="pMin" inputmode="numeric" placeholder="od" aria-label="Cena od"><span>–</span><input id="pMax" inputmode="numeric" placeholder="do" aria-label="Cena do"></div>
+    <p class="hint">Szybko: cena do</p><div class="chips" id="cPrice"></div>
+    <h3>Liczba pokoi</h3><div class="chips" id="cRooms"></div>
+    <h3>Piętro</h3><div class="chips" id="cFloors"></div>
+    <p class="hint">Oferty bez podanego piętra są ukrywane, gdy ten filtr jest włączony.</p>
+    <h3>Dodane</h3><div class="chips" id="cDays"></div>
+  </div>
+  <button class="apply" id="fApply">Pokaż oferty</button>
+</section>
+
+<section class="sheet" id="cmpSheet" aria-label="Porównanie">
+  <div class="shead"><button class="link" id="cmpBack">‹ Wróć</button></div>
+  <div class="detail" id="cmpBody"></div>
+</section>
+
+<section class="sheet" id="stSheet" aria-label="Status danych">
+  <div class="shead"><button class="link" id="stBack">‹ Wróć</button></div>
+  <div class="detail" id="stBody"></div>
+</section>
+
+<section class="sheet" id="picker" aria-label="Wybór miasta">
+  <div class="shead"><h2>Wybierz miasto</h2><button class="link" id="closePicker">Zamknij</button></div>
+  <input class="search" id="q" placeholder="Szukaj miasta…" autocomplete="off">
+  <div class="cities" id="cities"></div>
+</section>
+
+<section class="sheet" id="detailSheet" aria-label="Szczegóły oferty">
+  <div class="shead"><button class="link" id="back">‹ Wróć</button></div>
+  <div class="detail" id="detail"></div>
+</section>
+
+<script>
+{
+const SORTS=[['newest','Najnowsze'],['price_asc','Cena ↑'],['price_desc','Cena ↓'],['ppm_asc','Cena/m² ↑'],['ppm_desc','Cena/m² ↓'],['area_desc','Metraż ↓'],['area_asc','Metraż ↑']];
+const CMP={newest:(a,b)=>b.at.localeCompare(a.at),price_asc:(a,b)=>a.p-b.p,price_desc:(a,b)=>b.p-a.p,ppm_asc:(a,b)=>a.ppm-b.ppm,ppm_desc:(a,b)=>b.ppm-a.ppm,area_asc:(a,b)=>a.a-b.a,area_desc:(a,b)=>b.a-a.a};
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=new Intl.NumberFormat('pl-PL',{maximumFractionDigits:0});
+const zl=v=>fmt.format(v)+' zł';
+const m2=v=>String(v).replace('.',',')+' m²';
+const rooms=r=>r==null?'':r===1?'1 pokój':r<5?r+' pokoje':r+' pokoi';
+const floor=f=>f==null?'':f===0?'parter':f+' piętro';
+const ago=d=>{if(!d)return '';const n=Math.floor((Date.now()-new Date(d))/864e5);return n<=0?'dzisiaj':n===1?'wczoraj':n+' dni temu'};
+const agoH=d=>{const m=Math.round((Date.now()-new Date(d))/6e4);return m<60?m+' min temu':m<1440?Math.round(m/60)+' godz. temu':ago(d)};
+const isNew=l=>l.n&&(prevVisit[city]?new Date(l.n)>new Date(prevVisit[city]):Date.now()-new Date(l.n)<864e5);
+const plural=(n,one,few,many)=>n===1?one:(n%10>=2&&n%10<=4&&(n%100<12||n%100>14))?few:many;
+const fold=s=>s.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[̀-ͯ]/g,'');
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+
+const EMPTY={min:'',max:'',rooms:[],floors:[],days:null};
+const ROOMS=[[1,'1'],[2,'2'],[3,'3'],[4,'4+']],FLOORS=[[0,'Parter'],[1,'1'],[2,'2'],[3,'3'],[4,'4'],[5,'5+']],DAYS=[[null,'Dowolnie'],[1,'24 h'],[3,'3 dni'],[7,'7 dni'],[30,'30 dni']],PRICES=[400000,600000,800000,1000000,1500000];
+const cache={};let META=null,CITY_LIST=[];
+const lastVisit={};try{Object.assign(lastVisit,JSON.parse(store.get('visits')||'{}'))}catch{}
+const prevVisit={};
+let DATA=null,city=store.get('city')||'warszawa',sort=store.get('sort')||'newest',view=[],shown=0,cmp=[];
+let F;try{F={...EMPTY,...JSON.parse(store.get('filters')||'{}')}}catch{F={...EMPTY}}
+let draft={...F};
+const digits=v=>String(v||'').replace(/\D/g,'');
+const group=v=>digits(v).replace(/\B(?=(\d{3})+(?!\d))/g,'\u00a0');
+const nF=f=>(f.min||f.max?1:0)+(f.rooms.length?1:0)+(f.floors.length?1:0)+(f.days?1:0);
+const multi=(sel,v,plus)=>!sel.length||(v!=null&&(sel.includes(v)||(sel.includes(plus)&&v>plus)));
+function pass(l){
+  const mn=+digits(F.min),mx=+digits(F.max);
+  if(mn&&l.p<mn)return false; if(mx&&l.p>mx)return false;
+  if(!multi(F.rooms,l.r,4)||!multi(F.floors,l.f,5))return false;
+  if(F.days&&(Date.now()-new Date(l.at))/864e5>F.days)return false;
+  return true;
+}
+
+function facade(id,h){
+  let s=0;for(const ch of id)s=(s*31+ch.charCodeAt(0))>>>0;
+  const hue=[18,32,190,200,140,355,45][s%7],fl=3+s%5,cols=4+(s>>3)%3,w=360,bw=200,bx=80,fh=(h-40)/fl;
+  let win='';for(let y=0;y<fl;y++)for(let x=0;x<cols;x++){const lit=((s>>(x+y))&3)===0;win+=`<rect x="${bx+14+x*(bw-28)/cols}" y="${30+y*fh+fh*.25}" width="${(bw-28)/cols-10}" height="${fh*.5}" rx="2" fill="${lit?'#ffe7a8':'#24404a'}" opacity="${lit?.95:.55}"/>`}
+  return `<svg class="${h>180?'dpic':'pic'}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g${s}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${hue} 55% 82%)"/><stop offset="1" stop-color="hsl(${hue} 45% 68%)"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#g${s})"/><rect x="${bx+8}" y="22" width="${bw}" height="${h}" fill="#000" opacity=".12"/><rect x="${bx}" y="16" width="${bw}" height="${h}" fill="hsl(${hue} 25% 94%)"/><rect x="${bx}" y="16" width="${bw}" height="8" fill="hsl(${hue} 30% 40%)"/>${win}<rect x="0" y="${h-14}" width="${w}" height="14" fill="hsl(${hue} 25% 35%)" opacity=".5"/></svg>`;
+}
+
+function pic(l,h){return l.img?`<img class="${h>180?'dphoto':'photo'}" src="${esc(l.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML=this.dataset.f" data-f="${esc(facade(l.id,h))}">`:facade(l.id,h)}
+function linksHtml(l){return l.src.map(s=>`<a href="${esc(s[2])}" target="_blank" rel="noopener">${esc(s[0])} ↗</a>`).join('')}
+function card(l){
+  const meta=[m2(l.a),rooms(l.r),floor(l.f)].filter(Boolean).join(' · ');
+  const place=[l.ds,l.s].filter(Boolean).join(', ');
+  const sel=cmp.includes(l.id);
+  return `<article class="card${sel?' sel':''}" data-id="${esc(l.id)}"><button class="ob" aria-label="Szczegóły: ${esc(l.t)}">${pic(l,150)}<div class="body"><div class="row"><span class="price">${isNew(l)?'<span class="new">NOWE</span>':''}${zl(l.p)}</span><span class="ppm">${zl(l.ppm)}/m²</span></div><div class="meta">${esc(meta)}</div>${place?`<div class="place">${esc(place)}</div>`:''}<div class="ttl">${esc(l.t)}</div></div></button><div class="links">${linksHtml(l)}</div><div class="cfoot"><button class="cmp" aria-pressed="${sel}">${sel?'✓ Do porównania':'+ Porównaj'}</button><span class="date">${ago(l.at)}</span></div></article>`;
+}
+
+function renderSorts(){$('sorts').innerHTML=SORTS.map(([k,v])=>`<button data-sort="${k}" aria-pressed="${k===sort}">${v}</button>`).join('')}
+
+async function load(force){
+  if(!CITY_LIST.length)return;
+  const c=CITY_LIST.find(x=>x.slug===city)||CITY_LIST[0];city=c.slug;$('cityName').textContent=c.name;
+  if(force||!cache[city]){
+    $('total').textContent='Wczytywanie…';
+    try{const r=await fetch(`data/${city}.json`,{cache:'no-cache'});cache[city]=await r.json()}
+    catch{if(!cache[city]){$('total').textContent='Brak danych';return}}
+  }
+  if(!(city in prevVisit)){prevVisit[city]=lastVisit[city]||null;lastVisit[city]=new Date().toISOString();store.set('visits',JSON.stringify(lastVisit))}
+  DATA=cache[city].items;
+  $('upd').textContent='Zaktualizowano '+agoH(cache[city].updatedAt);
+  refresh();
+}
+function refresh(){
+  if(!DATA)return;
+  const c=CITY_LIST.find(x=>x.slug===city);
+  $('cityName').textContent=c.name;
+  const n=nF(F);$('fBtn').textContent=n?`Filtry (${n})`:'Filtry';$('fBtn').classList.toggle('on',n>0);
+  view=DATA.filter(pass).sort((a,b)=>CMP[sort](a,b)||a.id.localeCompare(b.id));
+  const raw=view.reduce((n,l)=>n+l.src.length,0);
+  const nNew=view.filter(isNew).length;
+  $('total').innerHTML=`<b>${view.length}</b> ${plural(view.length,'mieszkanie','mieszkania','mieszkań')}<br>${nNew?`<span style="color:#c2410c;font-weight:600">${nNew} ${plural(nNew,'nowe','nowe','nowych')}</span>`:`z ${raw} ${plural(raw,'ogłoszenia','ogłoszeń','ogłoszeń')}`}`;
+  shown=0;$('list').innerHTML='';more();window.scrollTo(0,0);
+}
+function more(){
+  const next=view.slice(shown,shown+20);shown+=next.length;
+  $('list').insertAdjacentHTML('beforeend',next.map(card).join(''));
+  $('more').textContent=shown<view.length?'Przewiń, by zobaczyć więcej…':view.length?'To wszystkie oferty.':nF(F)?'Brak ofert spełniających filtry.':'Brak ofert w tym mieście.';
+}
+
+function renderCities(){
+  const q=fold($('q').value),counts=Object.fromEntries(CITY_LIST.map(c=>[c.slug,c.count]));
+  $('cities').innerHTML=CITY_LIST.filter(c=>fold(c.name).includes(q)).map(c=>`<button data-city="${c.slug}" aria-current="${c.slug===city}"><span>${esc(c.name)}</span><span>${counts[c.slug]||0} ofert</span></button>`).join('')||'<p class="note" style="padding:16px">Nie znaleziono miasta.</p>';
+}
+
+function openDetail(id){
+  const l=DATA.find(x=>x.id===id);if(!l)return;
+  const facts=[['Metraż',m2(l.a)],['Pokoje',rooms(l.r)],['Piętro',floor(l.f)],['Cena za m²',zl(l.ppm)],['Dzielnica',l.ds],['Ulica',l.s],['Dodano',ago(l.at)]].filter(f=>f[1]);
+  const n=l.src.length;
+  $('detail').innerHTML=pic(l,220)+`<div class="sec"><div class="big">${zl(l.p)}</div>${l.pm!==l.p?`<div class="place">W innych serwisach do ${zl(l.pm)}</div>`:''}<p style="margin:8px 0 0">${esc(l.t)}</p></div>
+  <div class="facts">${facts.map(f=>`<div><small>${f[0]}</small><b>${esc(f[1])}</b></div>`).join('')}</div>
+  <div class="sec"><h3>Dostępne w ${n} ${n===1?'serwisie':'serwisach'}</h3>${l.src.map((s,i)=>`<div class="src"><div><a href="${esc(s[2])}" target="_blank" rel="noopener"><b>${esc(s[0])} ↗</b></a>${i===0&&n>1?'<small>najniższa cena</small>':''}</div><span>${zl(s[1])}</span></div>`).join('')}</div>
+  <div class="sec"><h3>Opis</h3><p class="desc">${esc(l.d)}</p></div>`;
+  $('detailSheet').classList.add('open');$('detail').scrollTop=0;
+}
+
+$('sorts').addEventListener('click',e=>{const b=e.target.closest('[data-sort]');if(!b)return;sort=b.dataset.sort;store.set('sort',sort);renderSorts();refresh()});
+$('cityBtn').addEventListener('click',()=>{$('q').value='';renderCities();$('picker').classList.add('open');$('q').focus()});
+$('closePicker').addEventListener('click',()=>$('picker').classList.remove('open'));
+$('q').addEventListener('input',renderCities);
+$('cities').addEventListener('click',e=>{const b=e.target.closest('[data-city]');if(!b)return;city=b.dataset.city;store.set('city',city);cmp=[];renderBar();$('picker').classList.remove('open');load()});
+$('list').addEventListener('click',e=>{
+  const c=e.target.closest('.card');if(!c)return;const id=c.dataset.id;
+  if(e.target.closest('.cmp')){
+    cmp=cmp.includes(id)?cmp.filter(x=>x!==id):[...cmp,id].slice(-2);
+    for(const el of document.querySelectorAll('.card')){const on=cmp.includes(el.dataset.id);el.classList.toggle('sel',on);const b=el.querySelector('.cmp');b.setAttribute('aria-pressed',on);b.textContent=on?'✓ Do porównania':'+ Porównaj'}
+    renderBar();return;
+  }
+  if(e.target.closest('.ob'))openDetail(id);
+});
+function renderBar(){
+  $('bar').classList.toggle('show',cmp.length>0);
+  $('barText').textContent=cmp.length===1?'Wybierz jeszcze jedną ofertę':'2 oferty wybrane';
+  $('barGo').disabled=cmp.length<2;$('list').style.paddingBottom=cmp.length?'90px':'';
+}
+$('barClear').addEventListener('click',()=>{cmp=[];refresh();renderBar()});
+$('barGo').addEventListener('click',openCompare);
+$('cmpBack').addEventListener('click',()=>$('cmpSheet').classList.remove('open'));
+function openCompare(){
+  const [a,b]=cmp.map(id=>DATA.find(x=>x.id===id));if(!a||!b)return;
+  const rows=[['Cena',l=>l.p,zl,'low'],['Cena za m²',l=>l.ppm,zl,'low'],['Metraż',l=>l.a,m2,'high'],['Pokoje',l=>l.r,rooms,'high'],['Piętro',l=>l.f,floor,null],['Dzielnica',l=>l.ds,v=>v,null],['Ulica',l=>l.s,v=>v,null],['Dodano',l=>l.at,ago,null],['Serwisy',l=>l.src.length,String,null]];
+  const d=a.p-b.p;
+  const sum=d?`Oferta ${d<0?'A':'B'} jest tańsza o ${zl(Math.abs(d))} (różnica ${zl(Math.abs(a.ppm-b.ppm))}/m²).`:'Obie oferty mają tę samą cenę.';
+  const tr=rows.map(([k,g,f,better])=>{const va=g(a),vb=g(b);const win=better&&va!=null&&vb!=null&&va!==vb?((better==='low')===(va<vb)?0:1):-1;
+    return `<tr><th>${k}</th>${[va,vb].map((v,i)=>`<td class="${win===i?'win':''}">${v==null||v===''?'—':esc(f(v))}</td>`).join('')}</tr>`}).join('');
+  const links=l=>l.src.map(s=>`<a href="${esc(s[2])}" target="_blank" rel="noopener">${esc(s[0])} ↗<small>${zl(s[1])}</small></a>`).join('');
+  $('cmpBody').innerHTML=`<div class="sec" style="padding-top:0"><div class="big">Porównanie</div></div><p class="sum place" style="font-size:15px;margin-top:8px">${sum}</p>
+  <table class="ctab"><tr><th></th>${[a,b].map((l,i)=>`<td><div class="tag">${i?'B':'A'}</div>${esc(l.t)}</td>`).join('')}</tr>${tr}<tr><th>Ogłoszenia</th><td>${links(a)}</td><td>${links(b)}</td></tr></table>
+  <p class="note" style="padding-top:8px">Pogrubione: korzystniejsza wartość.</p>`;
+  $('cmpSheet').classList.add('open');$('cmpBody').scrollTop=0;
+}
+
+function chips(id,opts,sel,multiSel){
+  $(id).innerHTML=opts.map(([v,lab])=>`<button data-v="${v}" aria-pressed="${multiSel?sel.includes(v):sel===v}">${lab}</button>`).join('');
+}
+function renderFilters(){
+  $('pMin').value=group(draft.min);$('pMax').value=group(draft.max);
+  chips('cPrice',PRICES.map(v=>[v,v>=1e6?String(v/1e6).replace('.',',')+' mln':v/1000+' tys.']),+digits(draft.max),false);
+  chips('cRooms',ROOMS,draft.rooms,true);chips('cFloors',FLOORS,draft.floors,true);chips('cDays',DAYS,draft.days,false);
+}
+const tog=(arr,v)=>arr.includes(v)?arr.filter(x=>x!==v):[...arr,v].sort((a,b)=>a-b);
+$('fBtn').addEventListener('click',()=>{draft={...F,rooms:[...F.rooms],floors:[...F.floors]};renderFilters();$('filters').classList.add('open')});
+$('fCancel').addEventListener('click',()=>$('filters').classList.remove('open'));
+$('fClear').addEventListener('click',()=>{draft={...EMPTY,rooms:[],floors:[]};renderFilters()});
+$('pMin').addEventListener('input',e=>{draft.min=digits(e.target.value)});
+$('pMax').addEventListener('input',e=>{draft.max=digits(e.target.value);chips('cPrice',PRICES.map(v=>[v,v>=1e6?String(v/1e6).replace('.',',')+' mln':v/1000+' tys.']),+draft.max,false)});
+for(const el of [$('pMin'),$('pMax')])el.addEventListener('blur',()=>{el.value=group(el.value)});
+$('cPrice').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;draft.max=+digits(draft.max)===+b.dataset.v?'':b.dataset.v;renderFilters()});
+$('cRooms').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){draft.rooms=tog(draft.rooms,+b.dataset.v);renderFilters()}});
+$('cFloors').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){draft.floors=tog(draft.floors,+b.dataset.v);renderFilters()}});
+$('cDays').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){draft.days=b.dataset.v==='null'?null:+b.dataset.v;renderFilters()}});
+$('fApply').addEventListener('click',()=>{F={...draft};store.set('filters',JSON.stringify(F));$('filters').classList.remove('open');refresh()});
+$('back').addEventListener('click',()=>$('detailSheet').classList.remove('open'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){for(const id of ['picker','detailSheet','filters','cmpSheet','stSheet'])$(id).classList.remove('open')}});
+const io=new IntersectionObserver(es=>{if(es[0].isIntersecting&&DATA&&shown<view.length)more()},{rootMargin:'400px'});io.observe($('more'));
+
+async function boot(force){
+  try{
+    const [c,m]=await Promise.all([fetch('data/cities.json',{cache:'no-cache'}).then(r=>r.json()),fetch('data/meta.json',{cache:'no-cache'}).then(r=>r.json()).catch(()=>null)]);
+    CITY_LIST=c;META=m;
+    if(!CITY_LIST.length){$('total').textContent='Brak danych';$('upd').textContent='Import jeszcze nie zebrał ofert – sprawdź Status.';return}
+    await load(force);
+  }catch{$('total').textContent='Brak połączenia';$('upd').textContent='Nie udało się wczytać danych.'}
+}
+$('reload').addEventListener('click',()=>{for(const k in cache)delete cache[k];boot(true)});
+$('stBtn').addEventListener('click',()=>{
+  const rows=(META?.sources||[]).map(s=>`<tr><td><b>${esc(s.source)}</b>${s.errors?`<div class="err">${esc(s.errors)}</div>`:''}</td><td>${esc(s.fetched)} ogł.<br><small class="place">${s.at?agoH(s.at):''}</small></td></tr>`).join('');
+  $('stBody').innerHTML=`<div class="sec" style="padding-top:0"><div class="big">Status danych</div><p class="place">Ostatni eksport: ${META?esc(agoH(META.updatedAt)):'brak'}. Liczba ogłoszeń pobranych z każdego serwisu w ostatnim imporcie (suma dla wszystkich miast). 0 oznacza, że serwis zablokował pobieranie albo zmienił budowę strony.</p></div><table class="stab">${rows||'<tr><td>Brak informacji</td></tr>'}</table>`;
+  $('stSheet').classList.add('open');
+});
+$('stBack').addEventListener('click',()=>$('stSheet').classList.remove('open'));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cache[city]&&Date.now()-new Date(cache[city].updatedAt)>3*36e5)$('reload').click()});
+
+renderSorts();
+boot();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

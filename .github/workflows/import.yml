@@ -1,0 +1,79 @@
+# Co 3 godziny pobiera oferty, usuwa duplikaty i publikuje stronę na GitHub Pages.
+# Miasta ustawiasz w: Settings → Secrets and variables → Actions → Variables → CITIES
+# (np. "warszawa krakow"). Można też uruchomić ręcznie: Actions → Import ofert → Run workflow.
+name: Import ofert
+
+on:
+  schedule:
+    - cron: '17 */3 * * *'   # co 3 godziny (czas UTC)
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      demo:
+        description: 'Użyj danych testowych (sprawdzenie, czy strona działa)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: import-ofert
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      # Baza z poprzednich importów (pamięta, kiedy oferta pojawiła się pierwszy raz → znacznik „NOWE").
+      - name: Przywróć bazę
+        uses: actions/cache/restore@v4
+        with:
+          path: server/data
+          key: baza-${{ github.run_id }}
+          restore-keys: baza-
+
+      - name: Pobierz oferty
+        working-directory: server
+        env:
+          MAX_PAGES: ${{ vars.MAX_PAGES || '3' }}
+          SOURCES: ${{ inputs.demo && 'mock' || vars.SOURCES || 'otodom,olx,morizon,gratka,nieruchomosci-online,domiporta,adresowo' }}
+          REFRESH_MINUTES: '0'
+        run: node --no-warnings src/ingest.js ${{ vars.CITIES || 'miedzyrzec-podlaski radzyn-podlaski' }}
+
+      - name: Zapisz dane dla strony
+        working-directory: server
+        run: node --no-warnings src/export.js ../web/data
+
+      - name: Zachowaj bazę
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: server/data
+          key: baza-${{ github.run_id }}
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
