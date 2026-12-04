@@ -186,8 +186,8 @@ def fotograf():
 
 
 # ---------------------------------------------------------------- ZASŁUŻONY
-def zasluzony():
-    with open(os.path.join(OUT, "stoi.svg"), encoding="utf-8") as f:
+def zasluzony(src="stoi.svg"):
+    with open(os.path.join(OUT, src), encoding="utf-8") as f:
         stoi = f.read()
     inner = re.sub(r"^.*?<title>.*?</title>", "", stoi, flags=re.S).rsplit("</svg>", 1)[0]
     inner = re.sub(r'<ellipse[^>]*fill="#000" opacity="\.12"/>', "", inner)
@@ -224,3 +224,22 @@ if __name__ == "__main__":
     with open(os.path.join(OUT, "..", "tlo", "zasluzony.svg"), "w", encoding="utf-8") as f:
         f.write(zasluzony())
     print("zapisano ../tlo/zasluzony.svg")
+
+    POSES = {"stoi": g.pose_stand, "biegnie": g.pose_run, "biegnie2": g.pose_run2, "skacze": g.pose_jump,
+             "pali": lambda: g.pose_treat("pali"), "pije": lambda: g.pose_treat("pije"),
+             "myje": g.pose_wash, "spi": g.pose_sleep}
+    # operatorka: blond kucyk, bez zarostu i bez czerwonego nochala
+    g.FEMALE, g.HAIR = True, "#b8902e"
+    for name, fn in POSES.items():
+        with open(os.path.join(OUT, f"k_{name}.svg"), "w", encoding="utf-8") as f:
+            f.write(fn().replace("Operator CNC", "Operatorka CNC"))
+    with open(os.path.join(OUT, "..", "tlo", "zasluzona.svg"), "w", encoding="utf-8") as f:
+        f.write(zasluzony("k_stoi.svg").replace("ZASŁUŻONY", "ZASŁUŻONA"))
+    print("zapisano k_*.svg i ../tlo/zasluzona.svg")
+    # kolega z drugiej zmiany: rudy, z wąsem, w niebieskim kombinezonie
+    g.FEMALE, g.MUSTACHE, g.HAIR = False, True, "#a8582c"
+    g.SHIRT, g.PANTS, g.NOSE = "#5b8fd6", "#3a5f9e", "#e88a70"
+    for name in ("biegnie", "biegnie2", "skacze"):
+        with open(os.path.join(OUT, f"kolega_{name}.svg"), "w", encoding="utf-8") as f:
+            f.write(POSES[name]().replace("Operator CNC", "Kolega z drugiej zmiany"))
+    print("zapisano kolega_*.svg")

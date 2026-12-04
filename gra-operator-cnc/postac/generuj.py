@@ -26,6 +26,10 @@ HAIR = "#3e3127"
 STUBBLE = "#5b4a3c"
 BAGS = "#8d6a86"
 W = 6                  # grubość konturu
+FEMALE = False         # operatorka (blond kucyk, bez zarostu)
+MUSTACHE = False       # wąsy (kolega z drugiej zmiany)
+FHAIR = "#e6c35c"      # blond
+FHAIR_D = "#b8902e"
 
 
 def pts(points):
@@ -198,8 +202,15 @@ def stubble_dots():
 def head(center, rot, mood):
     x, y = center
     s = f'<g transform="translate({x:.1f},{y:.1f}) rotate({rot:.1f})">'
+    if FEMALE:
+        # kucyk z tyłu, z gumką
+        s += (f'<path d="M -46,-52 C -96,-46 -112,10 -96,62 C -90,80 -76,84 -74,70 C -86,30 -78,-6 -48,-20 Z" '
+              f'fill="{FHAIR}" stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
+              f'<path d="M -88,0 C -92,24 -90,44 -84,62 M -78,-14 C -86,10 -84,34 -80,52" fill="none" stroke="{FHAIR_D}" stroke-width="3"/>'
+              f'<ellipse cx="-56" cy="-38" rx="9" ry="13" fill="#e1302b" stroke="{INK}" stroke-width="4" transform="rotate(-30 -56 -38)"/>')
     # włosy z tyłu głowy (pod czaszką)
-    s += (f'<path d="M -50,-62 C -70,-60 -76,-36 -70,-24 C -80,-18 -76,0 -66,4 '
+    if not FEMALE:
+        s += (f'<path d="M -50,-62 C -70,-60 -76,-36 -70,-24 C -80,-18 -76,0 -66,4 '
           f'C -72,14 -64,28 -52,26 L -40,-40 Z" fill="{HAIR}" stroke="{INK}" '
           f'stroke-width="{W-1}" stroke-linejoin="round"/>')
     # czaszka - jajowata, duża
@@ -207,20 +218,28 @@ def head(center, rot, mood):
           f'C 56,66 20,80 -10,74 C -42,68 -62,42 -64,2 C -64,-24 -62,-40 -56,-56 Z" '
           f'fill="{SKIN}" stroke="{INK}" stroke-width="{W}" stroke-linejoin="round"/>')
     # zarost - cień + kropki
-    s += (f'<path d="M -46,18 C -20,32 26,30 66,14 L 64,34 C 56,66 20,80 -10,74 '
+    if not FEMALE:
+      s += (f'<path d="M -46,18 C -20,32 26,30 66,14 L 64,34 C 56,66 20,80 -10,74 '
           f'C -36,68 -52,46 -46,18 Z" fill="{STUBBLE}" opacity=".22"/>')
-    s += stubble_dots()
+      s += stubble_dots()
     # ucho
     s += (f'<ellipse cx="-50" cy="2" rx="13" ry="19" fill="{SKIN}" stroke="{INK}" stroke-width="{W-1}"/>'
           f'<path d="M -46,-8 C -54,-6 -54,10 -46,12" fill="none" stroke="{INK}" stroke-width="2.5"/>')
+    if FEMALE:
+        s += (f'<path d="M -62,-20 C -70,-100 22,-130 64,-66 C 68,-58 68,-50 66,-44 C 46,-70 10,-74 -20,-66 '
+              f'C -38,-58 -52,-44 -56,-10 Z" fill="{FHAIR}" stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
+              f'<path d="M -30,-96 C -10,-84 20,-80 50,-74 M -40,-80 C -30,-70 -10,-64 10,-64" fill="none" stroke="{FHAIR_D}" stroke-width="3" stroke-linecap="round"/>'
+              f'<circle cx="-50" cy="26" r="6" fill="#f2c230" stroke="{INK}" stroke-width="3"/>')
     # rzadkie włosy na czubku (zaczesanie "na pożyczkę")
-    s += (f'<path d="M -40,-80 C -20,-104 10,-104 22,-94 M -34,-88 C -16,-108 0,-112 14,-108 '
+    if not FEMALE:
+      s += (f'<path d="M -40,-80 C -20,-104 10,-104 22,-94 M -34,-88 C -16,-108 0,-112 14,-108 '
           f'M -44,-70 C -40,-90 -30,-96 -22,-98" fill="none" stroke="{HAIR}" stroke-width="5" '
           f'stroke-linecap="round"/>')
-    s += (f'<path d="M -30,-104 C -26,-114 -18,-112 -14,-118 M 0,-110 C 6,-118 14,-114 16,-122" '
+      s += (f'<path d="M -30,-104 C -26,-114 -18,-112 -14,-118 M 0,-110 C 6,-118 14,-114 16,-122" '
           f'fill="none" stroke="{HAIR}" stroke-width="3" stroke-linecap="round"/>')
     # plamy na łysinie
-    s += (f'<ellipse cx="4" cy="-86" rx="7" ry="4" fill="{SKIN_DARK}" opacity=".55"/>'
+    if not FEMALE:
+      s += (f'<ellipse cx="4" cy="-86" rx="7" ry="4" fill="{SKIN_DARK}" opacity=".55"/>'
           f'<ellipse cx="22" cy="-76" rx="4" ry="3" fill="{SKIN_DARK}" opacity=".55"/>')
 
     # ---- oczy
@@ -263,6 +282,9 @@ def head(center, rot, mood):
     # bruzda nosowo-wargowa i kurze łapki
     s += (f'<path d="M 42,30 Q 34,42 40,56 M -6,-22 l -8,-4 M -6,-14 l -9,0 M -6,-6 l -8,4" fill="none" '
           f'stroke="{SKIN_DARK}" stroke-width="2.6" stroke-linecap="round"/>')
+    if FEMALE:   # rzęsy
+        s += (f'<path d="M 4,-30 l -6,-6 M 10,-33 l -3,-7 M 34,-28 l -5,-6 M 40,-30 l -2,-7" stroke="{INK}" '
+              f'stroke-width="2.6" stroke-linecap="round"/>')
     # wory pod oczami
     s += (f'<path d="M 4,-2 Q 16,8 28,-2 M 36,0 Q 46,8 54,0" fill="none" stroke="{BAGS}" '
           f'stroke-width="3.5" stroke-linecap="round" opacity=".85"/>')
@@ -298,6 +320,13 @@ def head(center, rot, mood):
               f'<path d="M 22,34 L 46,33 L 45,40 L 23,41 Z" fill="#f3eccf" stroke="{INK}" stroke-width="2"/>'
               f'<path d="M 20,68 C 26,56 44,56 48,68 C 42,74 26,74 20,68 Z" fill="#d45a5a"/>')
 
+    if FEMALE and mood == "bored":   # szminka
+        s += f'<path d="M 14,46 C 24,40 40,40 52,46" fill="none" stroke="#c8322c" stroke-width="5" stroke-linecap="round"/>'
+    if FEMALE:
+        s += (f'<path d="M 50,-6 C 58,-14 76,-8 78,6 C 80,20 70,26 60,24 C 50,22 46,10 50,-6 Z" fill="#f0a08a" '
+              f'stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
+              f'<ellipse cx="0" cy="20" rx="12" ry="7" fill="#e2675a" opacity=".35"/>')
+        return s + "</g>"
     # ---- nos: wielki, czerwony kartofel (rysowany na końcu, wystaje za twarz)
     s += (f'<path d="M 48,-10 C 56,-20 86,-16 92,4 C 98,24 88,36 72,36 '
           f'C 60,38 48,32 44,22 C 40,12 42,-2 48,-10 Z" fill="{NOSE}" stroke="{INK}" '
@@ -308,6 +337,9 @@ def head(center, rot, mood):
           f'<path d="M 60,8 l 5,3 l 3,-2 M 76,18 l 4,2" fill="none" stroke="#a8322b" stroke-width="1.6"/>')
     # rumieniec na policzku
     s += f'<ellipse cx="0" cy="20" rx="12" ry="7" fill="{NOSE}" opacity=".35"/>'
+    if MUSTACHE:   # sumiaste wąsy pod nochalem
+        s += (f'<path d="M 6,40 C 14,26 44,24 60,34 C 70,28 84,30 90,40 C 80,52 66,46 58,42 C 46,50 18,54 6,40 Z" fill="{HAIR}" '
+              f'stroke="{INK}" stroke-width="4" stroke-linejoin="round"/>')
     return s + "</g>"
 
 

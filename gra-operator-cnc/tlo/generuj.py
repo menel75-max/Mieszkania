@@ -74,9 +74,7 @@ def clock(x, y):
         a = math.radians(i * 30)
         s += path(f"M {x + 34*math.cos(a):.1f},{y + 34*math.sin(a):.1f} L {x + 40*math.cos(a):.1f},"
                   f"{y + 40*math.sin(a):.1f}", sw=3)
-    # zawsze za pięć szósta - do fajrantu daleko
-    s += path(f"M {x},{y} L {x},{y+26} M {x},{y} L {x-8},{y-30}", sw=5)
-    s += f'<circle cx="{x}" cy="{y}" r="4" fill="{INK}"/>'
+    # wskazówki rysuje gra (zegar naprawdę chodzi)
     s += path(f"M {x-30},{y-22} L {x+12},{y+30}", sw=0, extra='stroke="#9aa0a6" stroke-width="2"')  # pęknięta szybka
     return s
 

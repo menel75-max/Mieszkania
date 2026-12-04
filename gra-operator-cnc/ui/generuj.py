@@ -190,3 +190,35 @@ if __name__ == "__main__":
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
             f.write(content)
         print("zapisano", name)
+
+
+def paczek():
+    """Pączek z lukrem i skórką pomarańczową."""
+    s = f'<ellipse cx="60" cy="58" rx="52" ry="44" fill="#d9903e" stroke="{INK}" stroke-width="{W}"/>'
+    s += f'<path d="M 12,60 C 14,96 106,96 108,60" fill="none" stroke="#f1d6a0" stroke-width="10"/>'
+    s += f'<path d="M 12,60 C 14,96 106,96 108,60" fill="none" stroke="{INK}" stroke-width="3"/>'
+    s += path("M 14,50 C 16,16 104,16 106,50 C 98,56 94,46 86,54 C 78,62 72,50 62,56 C 52,62 46,50 36,56 C 28,62 22,50 14,50 Z", "#fff6ef", 4)
+    for x, y in ((40, 34), (60, 28), (78, 36), (52, 44), (70, 46)):
+        s += f'<rect x="{x}" y="{y}" width="9" height="5" rx="2" fill="#f08a24" stroke="{INK}" stroke-width="1.5" transform="rotate({x % 50 - 20} {x} {y})"/>'
+    return svg(120, 110, s, "Pączek")
+
+
+def koperta():
+    """Koperta z premią."""
+    s = rect(8, 26, 144, 92, "#f4ecd8", W, rx=4)
+    s += path("M 8,30 L 80,80 L 152,30", "none", 4)
+    s += path("M 8,116 L 64,70 M 152,116 L 96,70", "none", 3)
+    s += f'<circle cx="80" cy="80" r="14" fill="#c8322c" stroke="{INK}" stroke-width="4"/>'
+    s += text(80, 85, "zł", 13, "#fff")
+    # banknoty wystające z góry
+    s += rect(30, 6, 60, 30, "#8fcf8f", 4, rx=2) + text(60, 27, "500", 14, "#2e6b2e")
+    s += rect(72, 12, 56, 26, "#9fd8a6", 4, rx=2)
+    s += rect(40, 96, 80, 18, INK, 0, rx=2) + text(80, 110, "PREMIA", 14, "#f2c230")
+    return svg(160, 124, s, "Koperta z premią")
+
+
+if __name__ == "__main__":
+    for name, content in (("paczek.svg", paczek()), ("koperta.svg", koperta())):
+        with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
+            f.write(content)
+        print("zapisano", name)
