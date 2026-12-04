@@ -211,7 +211,7 @@
   setInterval(() => {
     const ac = AC; if (!ac || ac.state !== 'running') return;
     if (!musicGain) { musicGain = ac.createGain(); musicGain.connect(ac.destination); }
-    musicGain.gain.value = musicOn ? 1 : 0;
+    musicGain.gain.value = musicOn ? 1.15 : 0;          // +15%
     const playing = state === 'play' && !(pauseT > 0 && pauseKind === 'spi');
     if (!playing) { nextNoteT = ac.currentTime + 0.1; return; }
     while (nextNoteT < ac.currentTime + 0.25) {
@@ -231,8 +231,9 @@
     over: () => { tone('square', 400, 90, 0.9, 0.07); },
     miss: () => { tone('square', 200, 120, 0.25, 0.06); },
     whistle: () => {                // gwizd "fiu-fiuuu"
-      tone('sine', 900, 2300, 0.2, 0.09);
-      setTimeout(() => { tone('sine', 1000, 2700, 0.16, 0.09); setTimeout(() => tone('sine', 2700, 700, 0.42, 0.09), 160); }, 300);
+      const v = 0.1125;             // +25%
+      tone('sine', 900, 2300, 0.2, v);
+      setTimeout(() => { tone('sine', 1000, 2700, 0.16, v); setTimeout(() => tone('sine', 2700, 700, 0.42, v), 160); }, 300);
     },
     coffee: () => { noise(0.35, 0.3, 700); tone('sine', 300, 180, 0.12, 0.08); setTimeout(() => tone('sine', 300, 160, 0.12, 0.08), 260); },
     exhale: () => noise(0.7, 0.35, 900),
@@ -242,10 +243,10 @@
   };
 
   // ------------------------------------------------------------ stan gry
-  let state = 'start';          // start | play | dying | over
+  let state = 'title';          // title (obrazek) | start (instrukcja) | play | dying | over
   let P, machines, obstacles, particles, texts, items, photos, smoke, flying;
   let started = 0, boost = 0, coffees = 0, nextItem = 0, nextPhoto = 0, pauseT = 0, pauseKind = '', pauseFx = 0;
-  let specials = [], queued = [], water = [], nextWashAt = 0, night = false, nightA = 0, stopWater = null, snoreT = 0;
+  let specials = [], queued = [], water = [], nextWashAt = 0, nextSleepAt = 0, passed = 0, due = '', dimUntil = 0, night = false, nightA = 0, stopWater = null, snoreT = 0;
   let speed, time, score, lives, wallX, floorX, nextObs, best = 0, overT = 0, newBest = false, recordShown = false, startBest = 0;
   let shakeT = 0, shakeDur = 1, shakeAmp = 0, dyingT = 0, recordFlash = 0, counterFlash = 0;
   try { best = +localStorage.getItem('operatorCNC_rekord') || 0; } catch (e) { /* brak dostępu */ }
@@ -256,7 +257,7 @@
     speed = SPEED0; time = 0; score = 0; lives = LIVES; wallX = 0; floorX = 0; shakeT = 0; dyingT = 0;
     items = []; photos = [{ x: rnd(700, 1100), rot: rnd(-5, 3) }]; smoke = []; flying = [];
     started = 0; boost = 0; coffees = 0; nextItem = rnd(2, 5); nextPhoto = rnd(8, 15); pauseT = 0; pauseKind = '';
-    specials = []; queued = []; water = []; nextWashAt = rint(20, 30); night = false; nightA = 0;
+    specials = []; queued = []; water = []; nextWashAt = rint(20, 30); nextSleepAt = NIGHT_AT; passed = 0; due = ''; dimUntil = 0; night = false; nightA = 0;
     if (stopWater) { stopWater(); stopWater = null; }
     nextObs = rnd(600, 1000); newBest = false; recordShown = false; startBest = best;
     let x = rnd(700, 1000);
@@ -314,11 +315,15 @@
       if (pauseKind === 'myje' && DUR.myje - pauseT > 0.5) pauseT = Math.min(pauseT, 0.001);   // dość mycia
       return;
     }
+    if (state === 'title') { state = 'start'; return; }
     if (state === 'start') { state = 'play'; reset(); return; }
+    if (state === 'play' && locked()) return;      // widać Karczer / materac: operator sam do niego biegnie
     if (state === 'dying') return;
     if (state === 'over') { if (overT > 0.6) { state = 'play'; reset(); } return; }
     if (!P.air) doJump(); else P.buf = 0.14;   // bufor: skok tuż przed lądowaniem
   }
+  // blokada skoku od pojawienia się Karczera / materaca do dobiegnięcia
+  const locked = () => specials.some(sp => !sp.done);
   function doJump() { P.vy = -JUMP_V; P.air = true; P.buf = 0; sfx.jump(); }
 
   function burst(x, y, n, colors, spread, up) {
@@ -333,7 +338,7 @@
 
   // ------------------------------------------------------------ logika
   function update(dt) {
-    const nTarget = state === 'start' ? 0 : (pauseT > 0 && pauseKind === 'spi') ? 0.62 : night ? 0.28 : 0;
+    const nTarget = state !== 'play' && state !== 'dying' ? 0 : (pauseT > 0 && pauseKind === 'spi') ? 0.62 : night ? 0.28 : 0;
     nightA += (nTarget - nightA) * Math.min(1, dt * 1.5);
     shakeT = Math.max(0, shakeT - dt);
     recordFlash = Math.max(0, recordFlash - dt);
@@ -360,7 +365,7 @@
         P.y = FEET_Y; P.vy = 0; P.air = false;
         if (P.treat) { startPause(P.treat); P.treat = null; P.buf = 0; return; }   // złapał w skoku: przerwa po wylądowaniu
         if (queued.length) { startPause(queued.shift()); P.buf = 0; return; }
-        if (P.buf > 0) doJump();
+        if (P.buf > 0 && !locked()) doJump();
       }
     }
     P.buf = Math.max(0, P.buf - dt);
@@ -372,7 +377,7 @@
       const z0 = m.x + m.def.zone[0] * m.w, z1 = m.x + m.def.zone[1] * m.w;
       if (!m.running && P.air && P.x > z0 && P.x < z1) {
         if (m.boss >= 0 && m.boss < BOSS_TIME - 0.3) m.boss = BOSS_TIME - 0.3;   // jednak włączył: chowa się
-        m.running = true; score++; started++; sfx.machine();
+        m.running = true; score++; started++; passed++; sfx.machine();
         // rekord padł w trakcie zmiany
         if (!recordShown && startBest > 0 && score > startBest) {
           recordShown = true; recordFlash = 2.2; sfx.record();
@@ -383,7 +388,8 @@
       }
       // kara: okno maszyny minęło operatora, a ona dalej stoi otwarta
       if (!m.running && !m.missed && z1 < P.x - 50 && state === 'play') {
-        m.missed = true;
+        m.missed = true; passed++;
+        if (locked()) { m.free = true; continue; }   // nie dało się skoczyć - bez kary
         bossOut(m);
         // kara: minus punkt (licznik nie schodzi poniżej zera)
         if (score > 0) { score--; say('-1', W - 160, 150, '#e1302b'); }
@@ -396,7 +402,7 @@
     if (nextMachineX < W + 1800) nextMachineX = addMachine(Math.max(nextMachineX, W + 60));
 
     // przeszkody
-    nextObs -= dx;
+    if (!due && !specials.length) nextObs -= dx;     // przed Karczerem / materacem droga musi być pusta
     if (nextObs <= 0) {
       const delay = tryObstacle();
       if (delay > 0) nextObs = delay;                // przesuń za strefę lądowania
@@ -423,22 +429,24 @@
     nextPhoto -= dt;
     if (nextPhoto <= 0) { photos.push({ x: W + 40, rot: rnd(-6, 4) }); nextPhoto = rnd(10, 18); }
 
-    // Karczer co 20-30 maszyn, materac (nocna zmiana) po 50
-    const freeAhead = !obstacles.some(o => o.x > W - 500) && !specials.length;
+    // co 20-30 maszyn Karczer, co 50 materac (liczą się wszystkie maszyny, włączone czy nie)
+    if (!due && !specials.length) {
+      if (passed >= nextSleepAt) due = 'spi';
+      else if (passed >= nextWashAt) due = 'myje';
+    }
+    // pojawia się dopiero, gdy przed operatorem nie ma już żadnej przeszkody (potem nie da się skakać)
+    const roadClear = !obstacles.some(o => o.x + o.def.hb[1] * o.w > P.x - 60);
     // myjka staje tak, żeby tuż przed nią była maszyna do umycia
     const washTarget = machines.some(m => { const b0 = m.x + m.def.body[0] * m.w; return b0 > W + 560 && b0 < W + 1100; });
-    if (started >= nextWashAt && freeAhead && washTarget) {
-      const a = IMG['ui/karczer'];
-      specials.push({ kind: 'myje', key: 'ui/karczer', x: W + 60, w: a.w * S, h: a.h * S });
-      nextWashAt = started + rint(20, 30);
-      nextObs = Math.max(nextObs, 900);
-    } else if (!night && started >= NIGHT_AT && freeAhead) {
-      night = true;
-      const a = IMG['ui/materac'];
-      specials.push({ kind: 'spi', key: 'ui/materac', x: W + 60, w: a.w * S, h: a.h * S });
-      say('ŚWIATŁA GASNĄ...', W / 2, 260, '#bcd0ff');
-      nextObs = Math.max(nextObs, 900);
+    if (due && roadClear && (due === 'spi' || washTarget)) {
+      const key = due === 'spi' ? 'ui/materac' : 'ui/karczer', a = IMG[key];
+      specials.push({ kind: due, key, x: W + 60, w: a.w * S, h: a.h * S });
+      if (due === 'spi') { night = true; nextSleepAt += NIGHT_AT; say('ŚWIATŁA GASNĄ...', W / 2, 260, '#bcd0ff'); }
+      else { nextWashAt = passed + rint(20, 30); say('KARCZER!', W / 2, 260, '#f2c230'); }
+      if (nextWashAt <= nextSleepAt && nextWashAt > nextSleepAt - 8) nextWashAt = nextSleepAt + rint(8, 14);   // nie tuż przed materacem
+      due = ''; nextObs = 0;
     }
+    if (night && !specials.some(sp => sp.kind === 'spi') && !(pauseT > 0 && pauseKind === 'spi') && passed >= dimUntil) night = false;   // jasno po 10 maszynach
     for (const sp of specials) {
       sp.x -= dx;
       // Karczer: wbiegł na niego (myjka zostaje tuż za plecami); materac: doszedł do poduszki
@@ -528,7 +536,7 @@
     if (pauseT <= 0) {
       pauseT = 0;
       if (pauseKind === 'myje') { if (stopWater) stopWater(); stopWater = null; say('LŚNI!', P.x + 300, P.y - 330, '#5aa9d6'); }
-      if (pauseKind === 'spi') say('POBUDKA!', P.x + 60, P.y - 330, '#f2c230');
+      if (pauseKind === 'spi') { say('POBUDKA!', P.x + 60, P.y - 330, '#f2c230'); dimUntil = passed + 10; }
       if (queued.length) { startPause(queued.shift()); return; }
       if (pauseKind === 'kawa') {
         coffees++; boost = Math.min(COFFEE_MAX, coffees) * COFFEE_BOOST;
@@ -651,7 +659,7 @@
       const key = 'maszyny/' + m.def.id + (m.running ? '_pracuje' : '_otwarta');
       const jig = m.running ? Math.sin(t * 70 + m.x) * 1.6 : 0;
       draw(key, m.x + jig, MACH_BASE_Y - m.h, MK);
-      if (m.missed) {
+      if (m.missed && !m.free) {
         // czerwony, migający znak "PRZESTÓJ" nad maszyną
         const cx = m.x + m.w / 2, cy = MACH_BASE_Y - m.h * 0.62;
         if (Math.floor(t * 4) % 2 === 0) {
@@ -799,11 +807,17 @@
   const INFO = [
     [['ui/paczka_papierosow'], 'Od 20 maszyn: łap w skoku FAJKI', 'chwila przerwy na dymka'],
     [['ui/kawa'], 'Od 30 maszyn: łap w skoku KAWĘ', 'po kawie operator ma TURBO'],
-    [['ui/karczer'], 'Co 20–30 maszyn: KARCZER', 'wbiegasz i myjesz maszynę (do 3 s, dotknij = koniec)'],
-    [['ui/materac'], 'Po 50 maszynach: NOCNA ZMIANA', 'gasną światła, 5 s drzemki na materacu'],
+    [['ui/karczer'], 'Co 20–30 maszyn: KARCZER', 'nie skaczesz, dobiegasz i myjesz (do 3 s, dotknij = koniec)'],
+    [['ui/materac'], 'Co 50 maszyn: NOCNA ZMIANA', 'nie skaczesz, 5 s drzemki; potem 10 maszyn po ciemku'],
     [['przeszkody/waz_myjacy', 'przeszkody/skrzynka'], 'Nowe przeszkody: WĄŻ i SKRZYNKI', 'przeskakuj je jak resztę'],
     [[], 'Muzyka: głośnik u góry albo klawisz M', ''],
   ];
+  function drawTitle(t) {
+    draw('tlo/ekran_tytulowy', 0, 0, 1);
+    const p = 1 + Math.sin(t * 5) * 0.06;
+    ctx.fillStyle = 'rgba(27,23,20,0.55)'; ctx.fillRect(0, 790, W, 110);
+    outlined('KLIKNIJ TUTAJ', W / 2, 845, 64 * p, '#f2c230');
+  }
   function drawStart(t) {
     panel(30, 840, 0.86);
     outlined('OPERATOR CNC', W / 2, 105, 96, '#f2c230');
@@ -851,6 +865,7 @@
     const sx = (Math.random() - 0.5) * k, sy = (Math.random() - 0.5) * k * 0.7;
     ctx.setTransform(Q, 0, 0, Q, OX + sx * Q, OY + sy * Q);
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    if (state === 'title') { drawTitle(clock); ctx.restore(); requestAnimationFrame(frame); return; }
     drawWorld(clock);
     drawHUD();
     if (recordFlash > 0 && state === 'play') {
@@ -871,7 +886,7 @@
   window.addEventListener('pointerdown', e => {
     e.preventDefault();
     const dpr = cv.width / innerWidth, gx = (e.clientX * dpr - OX) / Q, gy = (e.clientY * dpr - OY) / Q;
-    if (gx > SPK.x - 10 && gx < SPK.x + SPK.w + 10 && gy > SPK.y - 10 && gy < SPK.y + SPK.h + 10) { audio(); toggleMusic(); return; }
+    if (state !== 'title' && gx > SPK.x - 10 && gx < SPK.x + SPK.w + 10 && gy > SPK.y - 10 && gy < SPK.y + SPK.h + 10) { audio(); toggleMusic(); return; }
     jump();
   }, { passive: false });
   window.addEventListener('keydown', e => {
@@ -886,7 +901,7 @@
     get player() { return P; }, get obstacles() { return obstacles; }, get machines() { return machines; }, jump,
     get items() { return items; }, get started() { return started; }, set started(v) { started = v; },
     get pause() { return pauseT; }, get speed() { return speed; }, get boost() { return boost; }, get photos() { return photos; },
-    get specials() { return specials; }, get pauseKind() { return pauseKind; }, get night() { return nightA; } };
+    get specials() { return specials; }, get pauseKind() { return pauseKind; }, get night() { return nightA; }, get passed() { return passed; }, set passed(v) { passed = v; }, get locked() { return locked(); } };
 
   resize();
   loadAssets().then(() => {
