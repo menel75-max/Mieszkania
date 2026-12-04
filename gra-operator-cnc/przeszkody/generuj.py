@@ -236,9 +236,61 @@ def kubek():
     return svg(240, 214, f'<g transform="translate(34,0)">{s}</g>', "Kubek kierownika")
 
 
+def waz():
+    """Wąż do mycia maszyn: zwinięty smętnie zwisa z haka na ścianie i ciągnie się po podłodze."""
+    HC = "#f08a24"
+    def hose(d, w=14):
+        return (f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="{w+12}" stroke-linecap="round" stroke-linejoin="round"/>'
+                f'<path d="{d}" fill="none" stroke="{HC}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>')
+    s = ""
+    # uchwyt na ścianie
+    s += rect(62, 30, 90, 46, "#9aa0a8", 5, rx=6)
+    for x in (76, 138):
+        s += f'<circle cx="{x}" cy="53" r="5" fill="#d5d9de" stroke="{INK}" stroke-width="2.5"/>'
+    s += path("M 107,70 L 107,96 C 107,110 124,110 126,98", sw=9)
+    # zwoje (smętnie zwisają, każdy trochę inaczej)
+    for i, (dx, rx, ry, rot) in enumerate(((0, 58, 96, -6), (8, 64, 104, 4), (-6, 54, 92, -14), (4, 60, 100, 10))):
+        s += hose(f"M {107+dx-rx},{196} a {rx},{ry} 0 1 0 {2*rx},0 a {rx},{ry} 0 1 0 {-2*rx},0", 12).replace(
+            '<path', f'<path transform="rotate({rot} 107 196)"', 2)
+    # z dołu zwojów schodzi po ścianie na podłogę i ciągnie się w prawo
+    s += hose("M 118,294 C 124,350 104,400 126,450 C 146,500 150,540 200,552 C 250,564 280,548 330,556 "
+              "C 380,564 410,548 460,556 L 500,556")
+    # końcówka (pistolet)
+    s += rect(496, 544, 30, 24, "#c9a040", 5, rx=4)
+    s += rect(522, 548, 14, 16, "#7a7f86", 4, rx=2)
+    # kapiąca woda i mała kałuża
+    s += f'<ellipse cx="548" cy="574" rx="26" ry="7" fill="#bfe3f2" stroke="{INK}" stroke-width="3"/>'
+    s += path("M 544,566 l 0,4", sw=3, extra='stroke="#5aa9d6"')
+    return svg(580, 600, s, "Wąż do mycia maszyn")
+
+
+def skrzynka():
+    """Pojedyncza drewniana skrzynka na szkło."""
+    WD, WD2 = "#c89a5c", "#a97c43"
+    s = ""
+    s += poly([(20, 50), (50, 22), (214, 22), (186, 50)], "#d9b27a")          # wieko
+    s += poly([(186, 50), (214, 22), (214, 156), (186, 186)], WD2)           # bok
+    s += rect(20, 50, 166, 136, WD, W)                                         # front
+    for y in (84, 118, 152):
+        s += path(f"M 20,{y} L 186,{y}", sw=3)
+    s += path("M 26,56 L 180,180 M 180,56 L 26,180", sw=4, extra='stroke="#8a6232"')   # zastrzały
+    s += rect(52, 92, 102, 52, "#f4ecd8", 4)
+    s += text(103, 112, "SZKŁO!", 18, "#d6312b")
+    s += text(103, 134, "NIE RZUCAĆ", 11, INK)
+    # ikonka kieliszka
+    s += path("M 162,100 l 14,0 l -3,14 c -1,5 -7,5 -8,0 Z M 169,116 l 0,12 M 163,128 l 12,0", "#fff", 3)
+    # gwoździe, drzazga i pęknięcie
+    for x, y in ((28, 58), (178, 58), (28, 178), (178, 178)):
+        s += f'<circle cx="{x}" cy="{y}" r="3" fill="{INK}"/>'
+    s += path("M 186,96 l 18,-10 l -2,8 Z", WD, 3)
+    s += path("M 60,186 l 10,-20 l -6,-8", sw=3)
+    return svg(230, 196, s, "Skrzynka")
+
+
 if __name__ == "__main__":
     for name, fn in (("kaluza_poleru", kaluza), ("golab_kontroler", golab), ("slimak_soczewka", slimak),
-                     ("segregatory_iso", segregatory), ("kret_bhp", kret), ("kubek_kierownika", kubek)):
+                     ("segregatory_iso", segregatory), ("kret_bhp", kret), ("kubek_kierownika", kubek),
+                     ("waz_myjacy", waz), ("skrzynka", skrzynka)):
         with open(os.path.join(OUT, f"{name}.svg"), "w", encoding="utf-8") as f:
             f.write(fn())
         print("zapisano", name + ".svg")

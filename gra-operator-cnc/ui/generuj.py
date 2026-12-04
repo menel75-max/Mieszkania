@@ -137,3 +137,56 @@ if __name__ == "__main__":
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
             f.write(content)
         print("zapisano", name)
+
+
+def karczer():
+    """Myjka ciśnieniowa (żółta, na kółkach)."""
+    Y = "#f2c230"
+    s = ""
+    # rączka
+    s += path("M 70,150 L 70,30 L 160,30", sw=0, extra=f'stroke="{INK}" stroke-width="22" fill="none"')
+    s += path("M 70,150 L 70,30 L 160,30", sw=0, extra='stroke="#2b2b2b" stroke-width="10" fill="none"')
+    # zwinięty wąż na boku
+    s += f'<circle cx="70" cy="128" r="40" fill="none" stroke="{INK}" stroke-width="20"/>'
+    s += f'<circle cx="70" cy="128" r="40" fill="none" stroke="#2b2b2b" stroke-width="10"/>'
+    s += f'<circle cx="70" cy="128" r="26" fill="none" stroke="#3a3a3a" stroke-width="6"/>'
+    # korpus
+    s += path("M 40,170 C 40,120 80,104 140,104 C 200,104 226,128 226,176 L 226,246 C 226,262 214,270 198,270 "
+              "L 62,270 C 48,270 40,262 40,248 Z", Y)
+    s += path("M 92,104 C 110,86 180,86 206,112", "#2b2b2b", W)
+    s += rect(64, 176, 148, 40, INK, 0, rx=6)
+    s += text(138, 203, "KARCZER", 22, Y)
+    s += f'<circle cx="196" cy="140" r="12" fill="#e1302b" stroke="{INK}" stroke-width="4"/>'   # włącznik
+    s += path("M 226,232 L 246,232", sw=0, extra=f'stroke="{INK}" stroke-width="14"')            # wylot
+    # kółka
+    for cx in (84, 190):
+        s += f'<circle cx="{cx}" cy="270" r="26" fill="#2b2b2b" stroke="{INK}" stroke-width="{W}"/>'
+        s += f'<circle cx="{cx}" cy="270" r="9" fill="#9aa0a8" stroke="{INK}" stroke-width="3"/>'
+    s += dirt_drips(110, 270, 4, 2, 10)
+    return svg(256, 300, s, "Myjka ciśnieniowa")
+
+
+def materac():
+    """Stary materac z poduszką - do drzemki na nocnej zmianie."""
+    s = ""
+    s += path("M 14,70 C 14,46 30,40 60,40 L 680,40 C 706,40 712,50 712,72 L 712,118 C 712,138 700,144 680,144 "
+              "L 44,144 C 22,144 14,136 14,118 Z", "#cfe0ec")
+    for x in range(80, 700, 70):
+        s += path(f"M {x},44 L {x-10},140", sw=0, extra='stroke="#a9c3d6" stroke-width="12"')
+    s += path("M 14,92 L 712,92", sw=3)
+    for x in range(70, 700, 90):
+        s += f'<circle cx="{x}" cy="66" r="4" fill="{INK}"/>'
+    # plamy (lepiej nie pytać)
+    s += f'<ellipse cx="420" cy="70" rx="46" ry="14" fill="#d9cc9c" opacity=".8"/>'
+    s += f'<ellipse cx="560" cy="118" rx="30" ry="10" fill="#d9cc9c" opacity=".8"/>'
+    # poduszka
+    s += path("M 26,34 C 20,14 40,6 80,8 L 170,10 C 206,12 210,30 204,44 C 198,58 180,60 150,58 L 60,58 C 36,58 30,50 26,34 Z", "#ffffff")
+    s += path("M 60,22 c 20,6 50,6 80,0", sw=3)
+    return svg(726, 150, s, "Materac")
+
+
+if __name__ == "__main__":
+    for name, content in (("karczer.svg", karczer()), ("materac.svg", materac())):
+        with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
+            f.write(content)
+        print("zapisano", name)

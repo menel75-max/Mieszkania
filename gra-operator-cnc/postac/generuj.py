@@ -443,9 +443,54 @@ def pose_jump():
     return svg(b, "Operator CNC - skacze")
 
 
+def pose_wash():
+    """Myje maszynę z myjki ciśnieniowej: oburącz trzyma lancę wycelowaną w prawo-w górę."""
+    hip, rot, hr = (186, 392), -2, 4
+    SB, SF = tf(hip, rot, (-18, -116)), tf(hip, rot, (34, -112))
+    grip = (262, 318)
+    b = shadow(205, 90)
+    # wąż od pistoletu do myjki (za postacią, schodzi w lewo w dół)
+    b += (f'<path d="M {grip[0]-6},{grip[1]+30} C 230,420 120,470 120,540 S 60,600 8,600" fill="none" '
+          f'stroke="{INK}" stroke-width="16" stroke-linecap="round"/>'
+          f'<path d="M {grip[0]-6},{grip[1]+30} C 230,420 120,470 120,540 S 60,600 8,600" fill="none" '
+          f'stroke="#2b2b2b" stroke-width="8" stroke-linecap="round"/>')
+    b += arm(SB, (SB[0]+40, SB[1]+70), (grip[0]+30, grip[1]-8), "fist")
+    b += leg((178, 410), (150, 482), (138, 548), -6)
+    b += torso(hip, rot)
+    b += leg((214, 410), (240, 480), (252, 548), 4)
+    b += neck_collar(hip, rot)
+    b += head(head_on_neck(hip, rot, hr), hr, "bored")
+    # pistolet + lanca
+    b += (f'<g transform="translate({grip[0]},{grip[1]}) rotate(-14)">'
+          f'<path d="M -10,0 L 40,0 L 40,-18 L -16,-18 Z" fill="#f2c230" stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
+          f'<path d="M -6,0 L -14,34 L 4,34 L 10,0 Z" fill="#2b2b2b" stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
+          f'<rect x="38" y="-13" width="90" height="8" fill="#9aa0a8" stroke="{INK}" stroke-width="4"/>'
+          f'<rect x="122" y="-17" width="16" height="16" fill="#2b2b2b" stroke="{INK}" stroke-width="4"/>'
+          f'</g>')
+    b += arm(SF, (SF[0]+50, SF[1]+56), (grip[0]+4, grip[1]+4), "fist")
+    return svg(b, "Operator CNC - myje maszynę")
+
+
+def pose_sleep():
+    """Śpi na plecach (materac rysuje gra). Głowa po lewej, stopy po prawej."""
+    hip, rot, hr = (190, 392), 0, 0
+    SB, SF = tf(hip, rot, (-18, -116)), tf(hip, rot, (34, -112))
+    b = arm(SB, (SB[0]-10, SB[1]+66), (SB[0]-6, SB[1]+128), "limp")
+    b += leg((178, 410), (174, 482), (172, 548), 0)
+    b += torso(hip, rot)
+    b += leg((214, 410), (224, 482), (230, 548), 0)
+    b += neck_collar(hip, rot)
+    b += head(head_on_neck(hip, rot, hr), hr, "bliss")
+    b += arm(SF, (SF[0]+40, SF[1]+50), (SF[0]+20, SF[1]+104), "limp")   # ręka na brzuchu
+    g = f'<g transform="translate(626,158) rotate(-90) translate(-205,-574)">{b}</g>'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 250" width="660" height="250">'
+            f'<title>Operator CNC - śpi</title>{g}</svg>\n')
+
+
 if __name__ == "__main__":
     for name, fn in (("stoi", pose_stand), ("biegnie", pose_run), ("biegnie2", pose_run2), ("skacze", pose_jump),
-                     ("pali", lambda: pose_treat("pali")), ("pije", lambda: pose_treat("pije"))):
+                     ("pali", lambda: pose_treat("pali")), ("pije", lambda: pose_treat("pije")),
+                     ("myje", pose_wash), ("spi", pose_sleep)):
         with open(os.path.join(OUT, f"{name}.svg"), "w", encoding="utf-8") as f:
             f.write(fn())
         print("zapisano", name + ".svg")
