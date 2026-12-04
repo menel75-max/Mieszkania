@@ -52,7 +52,7 @@
   const DJ_TIME = 8;                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const RANKS = [[0, 'PRAKTYKANT'], [50, 'OPERATOR'], [150, 'BRYGADZISTA'], [300, 'MISTRZ POLERKI'], [500, 'LEGENDA ZAKŁADU']];
+  const RANKS = [[0, 'PRAKTYKANT'], [30, 'OPERATOR'], [80, 'BRYGADZISTA'], [120, 'MISTRZ POLERKI'], [200, 'LEGENDA ZAKŁADU']];
   const rankOf = s => RANKS.filter(r => s >= r[0]).pop()[1];
   // krótkie komunikaty radiowęzła (czytane w przerwach, kiedy gra stoi)
   const RADIO_TEXTS = [
@@ -740,14 +740,17 @@
     plVoice = vs.find(v => v.localService) || vs[0] || null;
   }
   if (hasTts) { pickVoice(); speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', pickVoice); }
-  function speak(str) {
+  // boss = głos kierownika: niższy, szybszy, wrzaskliwy; queue = nie przerywa poprzedniej kwestii
+  function speak(str, boss, queue) {
     if (!hasTts || !lektor || !musicOn || paused || state !== 'play') return;
     if (!plVoice) pickVoice();
     if (!plVoice) return;
+    // napisy są WIELKIMI literami - syntezator mógłby je literować, więc czyta zwykłe zdanie
+    if (str === str.toUpperCase()) str = str.charAt(0) + str.slice(1).toLowerCase();
     try {
-      speechSynthesis.cancel();
+      if (!queue) speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(str);
-      u.voice = plVoice; u.lang = plVoice.lang; u.rate = 1.05; u.pitch = 0.8; u.volume = 1;
+      u.voice = plVoice; u.lang = plVoice.lang; u.rate = boss ? 1.2 : 1.05; u.pitch = boss ? 0.45 : 0.8; u.volume = 1;
       speechSynthesis.speak(u);
     } catch (e) { /* */ }
   }
@@ -821,6 +824,7 @@
     duet.t += dt;
     if (duet.i < DUET.length && duet.t > 0.25 + duet.i * 0.55) {
       const [who, str] = DUET[duet.i], up = (duet.i >> 1) * 56;
+      if (who === 'k') speak(str, true, duet.i > 0);
       if (who === 'g') say(str, Math.max(260, duet.a.x + duet.a.def.body[1] * duet.a.w + 30), MACH_BASE_Y - 430 - up, '#ffd84d', true);
       else say(str, Math.min(W - 260, duet.b.x + duet.b.def.body[0] * duet.b.w - 30), MACH_BASE_Y - 400 - up, '#e1302b', true);
       duet.i++;
@@ -974,7 +978,7 @@
       if (el >= 0.1 && pauseFx === 0) { pauseFx = 1; fanfare(true); }
       if (el >= 2.0 && pauseFx === 1) { pauseFx = 2; hasMedal = true; sfx.medal(); say('MEDAL!', P.x + 40, P.y - 330, '#f2c230');
         burst(P.x + 10, P.y - 150, 20, ['#f2c94c', '#ffffff', '#e1302b'], 380, 160); }
-      if (el >= 2.9 && pauseFx === 2) { pauseFx = 3; sfx.pat(); say('DOBRA ROBOTA!', P.x - 140, P.y - 380, '#ffffff'); }
+      if (el >= 2.9 && pauseFx === 2) { pauseFx = 3; sfx.pat(); say('DOBRA ROBOTA!', P.x - 140, P.y - 380, '#ffffff'); speak('Dobra robota!', true); }
     }
     if (pauseKind === 'spi') {
       snoreT -= dt;
@@ -1008,7 +1012,7 @@
       }
       if (pauseKind === 'pali') { slowT = SLOW_TIME; chain = 0; say('WOLNIEJ...', P.x + 60, P.y - 330, '#9aa0a6'); }
       if (pauseKind === 'foto') { fotoEnd(); }
-      if (pauseKind === 'medal') say('DO ROBOTY!', P.x + 80, P.y - 330, '#4cc35a');
+      if (pauseKind === 'medal') { say('DO ROBOTY!', P.x + 80, P.y - 330, '#4cc35a'); speak('Do roboty!', true); }
       if (queued.length) { startPause(queued.shift()); return; }
       if (pauseKind === 'kawa') {
         coffees++; chain++; coffeeMul *= COFFEE_MUL; boost = Math.round((coffeeMul - 1) * 100);
@@ -1045,6 +1049,7 @@
   // twarzą do niego. Gdy takiej nie widać - zza prawej krawędzi ominiętej maszyny.
   function bossOut(missed) {
     const txt = MISS_TEXTS[Math.floor(Math.random() * MISS_TEXTS.length)];
+    speak(txt, true);
     // najdalsza widoczna maszyna przed operatorem - kierownika widać wtedy najdłużej
     const ahead = machines.filter(n => n !== missed && n.boss < 0 && !n.duet && n.x + n.def.body[0] * n.w > P.x + 300
       && n.x + n.def.body[0] * n.w < W - 160).pop();
