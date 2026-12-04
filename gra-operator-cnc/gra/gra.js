@@ -6,6 +6,10 @@
  * Ominięcie otwartej maszyny bez uruchomienia = kara: -1 punkt na liczniku.
  * Pobicie rekordu = 'OPERATOR ROKU KU**A!'.
  * Maszyny i przeszkody pojawiają się losowo, w losowych odstępach.
+ * Przeszkoda nigdy nie stoi tam, gdzie operator ląduje po skoku do maszyny
+ * (nie może 'wyskoczyć' zza krawędzi ekranu w trakcie skoku).
+ * Po ominięciu maszyny kierownik wychyla się zza maszyny przed operatorem
+ * (albo zza ominiętej, gdy przed nim nic nie ma) i się drze.
  *
  * Świat ma stałe wymiary 1600 x 900 jednostek, skalowane do ekranu.
  */
@@ -16,16 +20,22 @@
   const MACH_BASE_Y = 754;     // linia, na której stoją maszyny
   const S = 0.54;              // skala postaci i przeszkód
   const MK = 0.66;             // skala maszyn
-  const GRAV = 3300;
-  const JUMP_V = 1330;
+  const GRAV = 3600;
+  const JUMP_V = 1420;
+  const AIR = 2 * JUMP_V / GRAV;  // czas lotu (s)
+  const SPEED0 = 560, SPEED_MAX = 1180, ACCEL = 20;   // tempo: start, max, przyrost na sekundę
+  const REACTION = 0.45;         // s na reakcję po wylądowaniu
+  const GLOW_PAD = 22;           // poświata przeszkód
+  const BOSS_TIME = 2.6;         // ile sekund kierownik wystaje zza maszyny
   const LIVES = 3;
   const PLAYER_X = 380;
 
-  // strefa okna maszyny (ułamek szerokości), w której skok ją uruchamia
+  // zone: strefa okna maszyny (ułamek szerokości), w której skok ją uruchamia
+  // body: lewa/prawa krawędź obudowy w obrazku (plik SVG ma puste marginesy)
   const MACHINES = [
-    { id: 'slp120', zone: [0.28, 0.66] },
-    { id: 'spm140', zone: [0.18, 0.82] },
-    { id: 'sm80',   zone: [0.36, 0.70] },
+    { id: 'slp120', zone: [0.28, 0.66], body: [0.075, 0.744] },
+    { id: 'spm140', zone: [0.18, 0.82], body: [0.16, 0.84] },
+    { id: 'sm80',   zone: [0.36, 0.70], body: [0.085, 0.847] },
   ];
   // hitbox przeszkód: [x0, x1, góra] jako ułamki obrazka; ground = gdzie stoi
   const OBSTACLES = [
@@ -72,6 +82,22 @@
       c.width = Math.max(1, Math.round(a.w * k * Q));
       c.height = Math.max(1, Math.round(a.h * k * Q));
       c.getContext('2d').drawImage(a.img, 0, 0, c.width, c.height);
+      cache.set(ck, c);
+    }
+    return c;
+  }
+
+  // sama poświata (miękki żółty blask) wokół sprite'a - liczona raz, potem tylko rysowana
+  function glow(key, k) {
+    const ck = key + '@' + k + '@glow';
+    let c = cache.get(ck);
+    if (!c) {
+      const a = IMG[key], src = sprite(key, k), pad = GLOW_PAD * Q, off = 10000;
+      c = document.createElement('canvas');
+      c.width = src.width + pad * 2; c.height = src.height + pad * 2;
+      const g = c.getContext('2d');
+      g.shadowColor = 'rgba(255, 214, 64, 1)'; g.shadowBlur = pad * 0.7; g.shadowOffsetX = off;
+      for (let i = 0; i < 2; i++) g.drawImage(src, pad - off, pad);
       cache.set(ck, c);
     }
     return c;
@@ -137,10 +163,10 @@
   function reset() {
     P = { x: PLAYER_X, y: FEET_Y, vy: 0, air: false, inv: 0, buf: 0, anim: 0 };
     machines = []; obstacles = []; particles = []; texts = [];
-    speed = 440; time = 0; score = 0; lives = LIVES; wallX = 0; floorX = 0; shakeT = 0; dyingT = 0;
+    speed = SPEED0; time = 0; score = 0; lives = LIVES; wallX = 0; floorX = 0; shakeT = 0; dyingT = 0;
     nextObs = rnd(800, 1400); newBest = false; recordShown = false; startBest = best;
-    let x = rnd(600, 900);
-    while (x < W + 400) x = addMachine(x);
+    let x = rnd(700, 1000);
+    while (x < W + 1800) x = addMachine(x);
     nextMachineX = x;
   }
 
@@ -148,20 +174,32 @@
   function addMachine(x) {
     const def = MACHINES[Math.floor(Math.random() * MACHINES.length)];
     const a = IMG['maszyny/' + def.id + '_otwarta'];
-    machines.push({ def, x, w: a.w * MK, h: a.h * MK, running: false, missed: false, t: 0 });
+    machines.push({ def, x, w: a.w * MK, h: a.h * MK, running: false, missed: false, t: 0, boss: -1, bossSide: 1 });
     const r = Math.random();
-    const gap = r < 0.25 ? rnd(20, 120)          // ciasno, dwie pod rząd
+    const gap = r < 0.25 ? rnd(160, 260)         // ciasno, dwie pod rząd (kierownik się zmieści)
       : r < 0.75 ? rnd(250, 900)                // zwykła przerwa
       : rnd(1000, 2200);                        // długo nic
     return x + a.w * MK + gap;
   }
   let nextMachineX = 0;
 
-  function addObstacle() {
+  // Próbuje postawić przeszkodę za prawą krawędzią ekranu. Zwraca 0, jeśli się udało,
+  // albo o ile trzeba ją przesunąć, żeby nie stała w miejscu lądowania po skoku do maszyny.
+  function tryObstacle() {
     const def = OBSTACLES[Math.floor(Math.random() * OBSTACLES.length)];
     const a = IMG['przeszkody/' + def.id];
-    const w = a.w * S, h = a.h * S;
-    obstacles.push({ def, x: W + 40, w, h, y: FEET_Y - h * def.ground, bob: Math.random() * 6 });
+    const w = a.w * S, h = a.h * S, x = W + 40;
+    const hx0 = x + def.hb[0] * w, hx1 = x + def.hb[1] * w;
+    const v = Math.min(SPEED_MAX, speed * 1.1);
+    const land = v * AIR, react = v * REACTION;
+    for (const m of machines) {
+      if (m.running || m.missed) continue;
+      const z0 = m.x + m.def.zone[0] * m.w, z1 = m.x + m.def.zone[1] * m.w;
+      if (hx0 >= z0 + 10 && hx1 <= z1 - 10) continue;     // stoi w oknie maszyny: jeden skok załatwia oba
+      if (hx1 > z0 - 60 && hx0 < z1 + land + react) return (z1 + land + react) - hx0 + 20;
+    }
+    obstacles.push({ def, x, w, h, y: FEET_Y - h * def.ground, bob: Math.random() * 6 });
+    return 0;
   }
 
   function jump() {
@@ -180,7 +218,8 @@
         c: colors[i % colors.length], life: 0.6 + Math.random() * 0.5, t: 0 });
     }
   }
-  function say(str, x, y, color) { texts.push({ str, x, y, color, t: 0 }); }
+  // lock = napis przyklejony do świata (jedzie razem z maszynami)
+  function say(str, x, y, color, lock) { texts.push({ str, x, y, color, t: 0, lock: !!lock }); }
 
   // ------------------------------------------------------------ logika
   function update(dt) {
@@ -194,13 +233,13 @@
     }
     if (state !== 'play') { overT += dt; return; }
     time += dt;
-    speed = Math.min(980, 440 + time * 9);
+    speed = Math.min(SPEED_MAX, SPEED0 + time * ACCEL);
     const dx = speed * dt;
     wallX = (wallX - dx * 0.45) % W;
     floorX = (floorX - dx) % W;
 
     // gracz
-    P.anim += dt * speed / 440;
+    P.anim += dt * speed / 480;
     if (P.air) {
       P.vy += GRAV * dt; P.y += P.vy * dt;
       if (P.y >= FEET_Y) { P.y = FEET_Y; P.vy = 0; P.air = false; if (P.buf > 0) doJump(); }
@@ -212,8 +251,10 @@
     for (const m of machines) {
       m.x -= dx;
       if (m.running) m.t += dt;
+      if (m.boss >= 0) m.boss += dt;
       const z0 = m.x + m.def.zone[0] * m.w, z1 = m.x + m.def.zone[1] * m.w;
       if (!m.running && P.air && P.x > z0 && P.x < z1) {
+        if (m.boss >= 0 && m.boss < BOSS_TIME - 0.3) m.boss = BOSS_TIME - 0.3;   // jednak włączył: chowa się
         m.running = true; score++; sfx.machine();
         // rekord padł w trakcie zmiany
         if (!recordShown && startBest > 0 && score > startBest) {
@@ -226,7 +267,7 @@
       // kara: okno maszyny minęło operatora, a ona dalej stoi otwarta
       if (!m.running && !m.missed && z1 < P.x - 50 && state === 'play') {
         m.missed = true;
-        say(MISS_TEXTS[Math.floor(Math.random() * MISS_TEXTS.length)], m.x + m.w / 2 + 120, MACH_BASE_Y - m.h - 20, '#e1302b');
+        bossOut(m);
         // kara: minus punkt (licznik nie schodzi poniżej zera)
         if (score > 0) { score--; say('-1', W - 160, 150, '#e1302b'); }
         counterFlash = 0.6; sfx.miss(); shake(0.2, 10);
@@ -234,17 +275,20 @@
     }
     while (machines.length && machines[0].x + machines[0].w < -50) machines.shift();
     nextMachineX -= dx;
-    if (nextMachineX < W + 400) nextMachineX = addMachine(Math.max(nextMachineX, W + 60));
+    // maszyny planujemy daleko za ekranem, żeby przeszkody wiedziały, gdzie trzeba będzie skakać
+    if (nextMachineX < W + 1800) nextMachineX = addMachine(Math.max(nextMachineX, W + 60));
 
     // przeszkody
     nextObs -= dx;
     if (nextObs <= 0) {
-      addObstacle();
-      const air = 2 * JUMP_V / GRAV;                 // czas lotu
-      const minGap = speed * air + 260;              // da się wylądować i odbić
-      const r = Math.random();
-      const sec = r < 0.3 ? rnd(0.8, 1.3) : r < 0.8 ? rnd(1.3, 2.6) : rnd(2.6, 4.5);   // losowe odstępy
-      nextObs = Math.max(minGap, speed * sec * Math.max(0.7, 1 - time / 300));
+      const delay = tryObstacle();
+      if (delay > 0) nextObs = delay;                // przesuń za strefę lądowania
+      else {
+        const minGap = speed * (AIR + REACTION) + 120;   // da się wylądować, zobaczyć i odbić
+        const r = Math.random();
+        const sec = r < 0.35 ? rnd(0.7, 1.2) : r < 0.85 ? rnd(1.2, 2.2) : rnd(2.2, 3.8);   // losowe odstępy
+        nextObs = Math.max(minGap, speed * sec * Math.max(0.55, 1 - time / 90));
+      }
     }
     const pb = playerBox();
     for (const o of obstacles) {
@@ -262,12 +306,28 @@
   function updateFx(dt, dx) {
     for (const p of particles) { p.t += dt; p.vy += 1400 * dt; p.x += p.vx * dt - dx * 0.5; p.y += p.vy * dt; }
     particles = particles.filter(p => p.t < p.life);
-    for (const t of texts) { t.t += dt; t.y -= 60 * dt; t.x -= dx * 0.3; }
-    texts = texts.filter(t => t.t < 1.2);
+    for (const t of texts) { t.t += dt; t.y -= (t.lock ? 25 : 60) * dt; t.x -= dx * (t.lock ? 1 : 0.3); }
+    texts = texts.filter(t => t.t < (t.lock ? 2.2 : 1.2));
   }
 
   function playerBox() {
     return { x0: P.x - 46, x1: P.x + 52, y0: P.y - 250, y1: P.y - (P.air ? 46 : 10) };
+  }
+
+  // Kierownik: najlepiej wychyla się zza lewej krawędzi następnej maszyny przed operatorem,
+  // twarzą do niego. Gdy takiej nie widać - zza prawej krawędzi ominiętej maszyny.
+  function bossOut(missed) {
+    const txt = MISS_TEXTS[Math.floor(Math.random() * MISS_TEXTS.length)];
+    // najdalsza widoczna maszyna przed operatorem - kierownika widać wtedy najdłużej
+    const ahead = machines.filter(n => n !== missed && n.boss < 0 && n.x + n.def.body[0] * n.w > P.x + 300
+      && n.x + n.def.body[0] * n.w < W - 160).pop();
+    if (ahead) {
+      ahead.boss = 0; ahead.bossSide = -1;
+      say(txt, ahead.x + ahead.def.body[0] * ahead.w - 40, MACH_BASE_Y - 430, '#e1302b', true);
+    } else {
+      missed.boss = 0; missed.bossSide = 1;
+      say(txt, missed.x + missed.def.body[1] * missed.w + 120, MACH_BASE_Y - 430, '#e1302b', true);
+    }
   }
 
   function shake(dur, amp) { shakeT = dur; shakeDur = dur; shakeAmp = amp; }
@@ -289,6 +349,8 @@
   }
 
   // ------------------------------------------------------------ rysowanie
+  const easeOut = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+
   function outlined(str, x, y, size, fill, align) {
     ctx.font = `900 ${size}px "Arial Black", Impact, "Helvetica Neue", Arial, sans-serif`;
     ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
@@ -300,6 +362,23 @@
     // ściana (wolniej - paralaksa) i podłoga
     for (let i = 0; i < 2; i++) draw('tlo/hala_sciana', Math.floor(wallX + i * W) - i * 0.5, 0, 1);
     for (let i = 0; i < 2; i++) draw('tlo/hala_podloga', Math.floor(floorX + i * W) - i * 0.5, 740, 1);
+
+    // kierownik wychyla się zza prawej krawędzi ominiętej maszyny (rysowany ZA maszynami)
+    for (const m of machines) {
+      if (m.boss < 0 || m.boss > BOSS_TIME) continue;
+      const tt = m.boss;
+      const p = tt < 0.25 ? easeOut(tt / 0.25) : tt > BOSS_TIME - 0.3 ? 1 - easeOut((tt - BOSS_TIME + 0.3) / 0.3) : 1;
+      const wob = p * Math.sin(tt * 14) * 2.5;          // trzęsie się ze złości
+      const right = m.bossSide > 0;
+      const key = right ? 'postac/kierownik' : 'postac/kierownik_lewo', a = IMG[key];
+      ctx.save();
+      // stopy schowane za obudową (trochę wyżej, żeby nie wystawały między nóżkami maszyny)
+      if (right) ctx.translate(m.x + m.def.body[1] * m.w - 70 + p * 40, MACH_BASE_Y - 40);
+      else ctx.translate(m.x + m.def.body[0] * m.w + 70 - p * 40, MACH_BASE_Y - 40);
+      ctx.rotate((right ? 1 : -1) * (p * 28 + wob) * Math.PI / 180);
+      ctx.drawImage(sprite(key, S), -(right ? 205 : 235) * S, -590 * S, a.w * S, a.h * S);
+      ctx.restore();
+    }
 
     for (const m of machines) {
       if (m.x > W + 20 || m.x + m.w < -20) continue;
@@ -322,7 +401,12 @@
     for (const o of obstacles) {
       const bob = o.def.id === 'kret_bhp' ? Math.abs(Math.sin(t * 4 + o.bob)) * -8
         : o.def.id === 'golab_kontroler' ? Math.abs(Math.sin(t * 9 + o.bob)) * -5 : 0;
-      draw('przeszkody/' + o.def.id, o.x, o.y + bob, S);
+      // delikatna, pulsująca poświata - przeszkody od razu rzucają się w oczy
+      const key = 'przeszkody/' + o.def.id, g = glow(key, S);
+      ctx.globalAlpha = 0.55 + 0.25 * Math.sin(t * 5 + o.bob);
+      ctx.drawImage(g, o.x - GLOW_PAD, o.y + bob - GLOW_PAD, g.width / Q, g.height / Q);
+      ctx.globalAlpha = 1;
+      draw(key, o.x, o.y + bob, S);
     }
 
     // cień operatora
@@ -349,7 +433,7 @@
     }
     ctx.globalAlpha = 1;
     for (const tx of texts) {
-      ctx.globalAlpha = Math.max(0, 1 - tx.t / 1.2);
+      ctx.globalAlpha = Math.max(0, 1 - tx.t / (tx.lock ? 2.2 : 1.2));
       outlined(tx.str, tx.x, tx.y, 40, tx.color);
     }
     ctx.globalAlpha = 1;
