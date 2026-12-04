@@ -3,7 +3,8 @@
  * Operator biegnie w prawo. Dotknięcie ekranu (spacja / klik) = skok.
  * Skok przed otwartą maszyną zamyka drzwiczki i ją uruchamia (+1 na liczniku).
  * Zderzenie z przeszkodą = stłuczona soczewka (życie). 3 soczewki.
- * Ominięcie otwartej maszyny bez uruchomienia = kara: też stłuczona soczewka.
+ * Ominięcie otwartej maszyny bez uruchomienia = kara: -1 punkt na liczniku.
+ * Pobicie rekordu = 'OPERATOR ROKU KU**A!'.
  * Maszyny i przeszkody pojawiają się losowo, w losowych odstępach.
  *
  * Świat ma stałe wymiary 1600 x 900 jednostek, skalowane do ekranu.
@@ -38,6 +39,7 @@
   const HIT_TEXTS = ['AUĆ!', 'NO ŻESZ...', 'KTO TO TU POSTAWIŁ?!', 'MOJE KOLANO!', 'ZNOWU?!'];
   const START_TEXTS = ['CHODZI!', 'JEDZIE!', 'POLERUJE!', 'JAZDA!'];
   const MISS_TEXTS = ['MASZYNA STOI!', 'PRZESTÓJ!', 'KIEROWNIK WIDZIAŁ!', 'A KTO TO WŁĄCZY?!'];
+  const RECORD_TEXT = 'OPERATOR ROKU KU**A!';
   const DEATH_SHAKE = 3;        // sekundy trzęsienia po utracie ostatniej soczewki
   const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -121,20 +123,22 @@
     machine: () => { tone('sawtooth', 70, 140, 0.5, 0.07); noise(0.45, 0.25, 2500); tone('sine', 880, 880, 0.12, 0.05); },
     hit: () => { noise(0.25, 0.5, 4000); tone('triangle', 1800, 300, 0.2, 0.08); },
     over: () => { tone('square', 400, 90, 0.9, 0.07); },
+    miss: () => { tone('square', 200, 120, 0.25, 0.06); },
+    record: () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone('square', f, f, 0.16, 0.06), i * 110)); },
   };
 
   // ------------------------------------------------------------ stan gry
   let state = 'start';          // start | play | dying | over
   let P, machines, obstacles, particles, texts;
-  let speed, time, score, lives, wallX, floorX, nextObs, best = 0, overT = 0, newBest = false;
-  let shakeT = 0, shakeDur = 1, shakeAmp = 0, dyingT = 0;
+  let speed, time, score, lives, wallX, floorX, nextObs, best = 0, overT = 0, newBest = false, recordShown = false, startBest = 0;
+  let shakeT = 0, shakeDur = 1, shakeAmp = 0, dyingT = 0, recordFlash = 0, counterFlash = 0;
   try { best = +localStorage.getItem('operatorCNC_rekord') || 0; } catch (e) { /* brak dostępu */ }
 
   function reset() {
     P = { x: PLAYER_X, y: FEET_Y, vy: 0, air: false, inv: 0, buf: 0, anim: 0 };
     machines = []; obstacles = []; particles = []; texts = [];
     speed = 440; time = 0; score = 0; lives = LIVES; wallX = 0; floorX = 0; shakeT = 0; dyingT = 0;
-    nextObs = rnd(800, 1400); newBest = false;
+    nextObs = rnd(800, 1400); newBest = false; recordShown = false; startBest = best;
     let x = rnd(600, 900);
     while (x < W + 400) x = addMachine(x);
     nextMachineX = x;
@@ -181,6 +185,8 @@
   // ------------------------------------------------------------ logika
   function update(dt) {
     shakeT = Math.max(0, shakeT - dt);
+    recordFlash = Math.max(0, recordFlash - dt);
+    counterFlash = Math.max(0, counterFlash - dt);
     if (state === 'dying') {
       dyingT += dt; updateFx(dt, 0);
       if (dyingT >= DEATH_SHAKE) { state = 'over'; overT = 0; }
@@ -209,6 +215,10 @@
       const z0 = m.x + m.def.zone[0] * m.w, z1 = m.x + m.def.zone[1] * m.w;
       if (!m.running && P.air && P.x > z0 && P.x < z1) {
         m.running = true; score++; sfx.machine();
+        // rekord padł w trakcie zmiany
+        if (!recordShown && startBest > 0 && score > startBest) {
+          recordShown = true; recordFlash = 2.2; sfx.record();
+        }
         const wx = m.x + (m.def.zone[0] + m.def.zone[1]) / 2 * m.w;
         burst(wx, MACH_BASE_Y - m.h * 0.55, 26, ['#ffffff', '#f4f3ee', '#cfe3ee'], 420, 120);
         say(START_TEXTS[Math.floor(Math.random() * START_TEXTS.length)], wx, MACH_BASE_Y - m.h - 20, '#4cc35a');
@@ -217,7 +227,9 @@
       if (!m.running && !m.missed && z1 < P.x - 50 && state === 'play') {
         m.missed = true;
         say(MISS_TEXTS[Math.floor(Math.random() * MISS_TEXTS.length)], m.x + m.w / 2 + 120, MACH_BASE_Y - m.h - 20, '#e1302b');
-        loseLens(0.25);
+        // kara: minus punkt (licznik nie schodzi poniżej zera)
+        if (score > 0) { score--; say('-1', W - 160, 150, '#e1302b'); }
+        counterFlash = 0.6; sfx.miss(); shake(0.2, 10);
       }
     }
     while (machines.length && machines[0].x + machines[0].w < -50) machines.shift();
@@ -351,7 +363,8 @@
     draw('ui/licznik_maszyn', cx, cy, 1);
     ctx.font = 'bold 34px "Courier New", monospace';
     ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#3dff6a'; ctx.shadowColor = '#3dff6a'; ctx.shadowBlur = 8;
+    const dc = counterFlash > 0 && Math.floor(counterFlash * 10) % 2 === 0 ? '#ff3b30' : '#3dff6a';  // miga na czerwono po karze
+    ctx.fillStyle = dc; ctx.shadowColor = dc; ctx.shadowBlur = 8;
     ctx.fillText(String(score).padStart(3, '0'), cx + 246, cy + 77);
     ctx.shadowBlur = 0;
   }
@@ -368,7 +381,7 @@
     ctx.font = 'bold 30px Arial, sans-serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
     ctx.fillText('Dotknij ekranu (albo spacja) = skok.', W / 2, 410);
     ctx.fillText('Skacz przy maszynach z otwartymi drzwiczkami, żeby je uruchomić.', W / 2, 452);
-    ctx.fillText('Przeskakuj przeszkody. Masz 3 soczewki.', W / 2, 494);
+    ctx.fillText('Przeskakuj przeszkody (masz 3 soczewki). Ominięta maszyna = minus punkt.', W / 2, 494);
     if (Math.floor(t * 2) % 2 === 0) outlined('DOTKNIJ, ABY ZACZĄĆ ZMIANĘ', W / 2, 545, 40, '#4cc35a');
     if (best > 0) outlined('REKORD: ' + best, W / 2, 610, 30, '#ffffff');
     if (innerHeight > innerWidth) outlined('Obróć telefon poziomo', W / 2, 100, 40, '#e1302b');
@@ -378,7 +391,10 @@
     panel(170, 380);
     outlined('KONIEC ZMIANY!', W / 2, 260, 100, '#e1302b');
     outlined('Uruchomione maszyny: ' + score, W / 2, 360, 48, '#ffffff');
-    outlined(newBest ? 'NOWY REKORD!' : 'Rekord: ' + best, W / 2, 425, 38, newBest ? '#f2c230' : '#ffffff');
+    if (newBest) {
+      const pulse = 1 + Math.sin(t * 8) * 0.05;
+      outlined(RECORD_TEXT, W / 2, 428, 52 * pulse, '#f2c230');
+    } else outlined('Rekord: ' + best, W / 2, 425, 38, '#ffffff');
     if (overT > 0.6 && Math.floor(t * 2) % 2 === 0) outlined('DOTKNIJ, ABY WZIĄĆ NADGODZINY', W / 2, 500, 38, '#4cc35a');
   }
 
@@ -396,6 +412,10 @@
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
     drawWorld(clock);
     drawHUD();
+    if (recordFlash > 0 && state === 'play') {
+      const a = Math.min(1, recordFlash / 0.4), sc = 1 + Math.max(0, recordFlash - 1.8) * 1.5;
+      ctx.globalAlpha = a; outlined(RECORD_TEXT, W / 2, 200, 76 * sc, '#f2c230'); ctx.globalAlpha = 1;
+    }
     if (state === 'start') drawStart(clock);
     if (state === 'over') drawOver(clock);
     ctx.restore();
