@@ -740,17 +740,20 @@
     plVoice = vs.find(v => v.localService) || vs[0] || null;
   }
   if (hasTts) { pickVoice(); speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', pickVoice); }
-  // boss = głos kierownika: niższy, szybszy, wrzaskliwy; queue = nie przerywa poprzedniej kwestii
-  function speak(str, boss, queue) {
+  // who: '' radiowęzeł, 'boss' kierownik (nisko, wrzaskliwie), 'gz' Grażyna (wysoko), 'mietek' (szybko, z werwą)
+  // queue = nie przerywa poprzedniej kwestii
+  const VOICES = { '': [1.05, 0.8], boss: [1.2, 0.45], gz: [1.1, 1.6], mietek: [1.3, 0.7] };
+  function speak(str, who, queue) {
     if (!hasTts || !lektor || !musicOn || paused || state !== 'play') return;
     if (!plVoice) pickVoice();
     if (!plVoice) return;
     // napisy są WIELKIMI literami - syntezator mógłby je literować, więc czyta zwykłe zdanie
     if (str === str.toUpperCase()) str = str.charAt(0) + str.slice(1).toLowerCase();
+    str = str.replace(/\bbhp\b/gi, 'BHP').replace(/\biso\b/gi, 'ISO');
     try {
       if (!queue) speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(str);
-      u.voice = plVoice; u.lang = plVoice.lang; u.rate = boss ? 1.2 : 1.05; u.pitch = boss ? 0.45 : 0.8; u.volume = 1;
+      u.voice = plVoice; u.lang = plVoice.lang; const vc = VOICES[who || ''] || VOICES['']; u.rate = vc[0]; u.pitch = vc[1]; u.volume = 1;
       speechSynthesis.speak(u);
     } catch (e) { /* */ }
   }
@@ -769,7 +772,7 @@
     if (gz) { gzSay(str, '#ffd84d'); return; }
     const sp = duet ? null : grazynaSpot();
     if (sp) { gz = { ...sp, t: 0, caught: false, nice: false, msg: str }; lastGz = passed; }
-    else say(str, W / 2, 300, '#ffd84d');
+    else { say(str, W / 2, 300, '#ffd84d'); speak(str, 'gz'); }
   }
 
   // Mietek z drugiej zmiany: dobiega, biegnie obok, włącza (albo podbiera) maszynę i ucieka
@@ -778,6 +781,7 @@
       mietek = { x: -140, y: FEET_Y, vy: 0, air: false, phase: 'in', t: 0, anim: 0, help: lr() < 0.6, target: null };
       nextMietekAt = passed + lrint(55, 85);
       say('MIETEK Z DRUGIEJ ZMIANY!', W / 2, 240, '#7fb3ff');
+      speak('Mam poler w żyłach!', 'mietek');
     }
     const M = mietek; if (!M) return;
     M.t += dt; M.anim += dt * speed / 480;
@@ -824,7 +828,8 @@
     duet.t += dt;
     if (duet.i < DUET.length && duet.t > 0.25 + duet.i * 0.55) {
       const [who, str] = DUET[duet.i], up = (duet.i >> 1) * 56;
-      if (who === 'k') speak(str, true, duet.i > 0);
+      if (who === 'k') speak(str, 'boss', duet.i > 0);
+      else speak(str, 'gz', true);
       if (who === 'g') say(str, Math.max(260, duet.a.x + duet.a.def.body[1] * duet.a.w + 30), MACH_BASE_Y - 430 - up, '#ffd84d', true);
       else say(str, Math.min(W - 260, duet.b.x + duet.b.def.body[0] * duet.b.w - 30), MACH_BASE_Y - 400 - up, '#e1302b', true);
       duet.i++;
@@ -978,7 +983,7 @@
       if (el >= 0.1 && pauseFx === 0) { pauseFx = 1; fanfare(true); }
       if (el >= 2.0 && pauseFx === 1) { pauseFx = 2; hasMedal = true; sfx.medal(); say('MEDAL!', P.x + 40, P.y - 330, '#f2c230');
         burst(P.x + 10, P.y - 150, 20, ['#f2c94c', '#ffffff', '#e1302b'], 380, 160); }
-      if (el >= 2.9 && pauseFx === 2) { pauseFx = 3; sfx.pat(); say('DOBRA ROBOTA!', P.x - 140, P.y - 380, '#ffffff'); speak('Dobra robota!', true); }
+      if (el >= 2.9 && pauseFx === 2) { pauseFx = 3; sfx.pat(); say('DOBRA ROBOTA!', P.x - 140, P.y - 380, '#ffffff'); speak('Dobra robota!', 'boss'); }
     }
     if (pauseKind === 'spi') {
       snoreT -= dt;
@@ -1012,7 +1017,7 @@
       }
       if (pauseKind === 'pali') { slowT = SLOW_TIME; chain = 0; say('WOLNIEJ...', P.x + 60, P.y - 330, '#9aa0a6'); }
       if (pauseKind === 'foto') { fotoEnd(); }
-      if (pauseKind === 'medal') { say('DO ROBOTY!', P.x + 80, P.y - 330, '#4cc35a'); speak('Do roboty!', true); }
+      if (pauseKind === 'medal') { say('DO ROBOTY!', P.x + 80, P.y - 330, '#4cc35a'); speak('Do roboty!', 'boss'); }
       if (queued.length) { startPause(queued.shift()); return; }
       if (pauseKind === 'kawa') {
         coffees++; chain++; coffeeMul *= COFFEE_MUL; boost = Math.round((coffeeMul - 1) * 100);
@@ -1049,7 +1054,7 @@
   // twarzą do niego. Gdy takiej nie widać - zza prawej krawędzi ominiętej maszyny.
   function bossOut(missed) {
     const txt = MISS_TEXTS[Math.floor(Math.random() * MISS_TEXTS.length)];
-    speak(txt, true);
+    speak(txt, 'boss');
     // najdalsza widoczna maszyna przed operatorem - kierownika widać wtedy najdłużej
     const ahead = machines.filter(n => n !== missed && n.boss < 0 && !n.duet && n.x + n.def.body[0] * n.w > P.x + 300
       && n.x + n.def.body[0] * n.w < W - 160).pop();
@@ -1108,6 +1113,7 @@
   function gzSay(str, c) {
     const x = gz.mode === 'okno' ? gz.wx + 160 : gz.m.x + gz.m.def.body[0] * gz.m.w - 40;
     say(str, Math.max(300, Math.min(W - 300, x)), gz.mode === 'okno' ? 380 : MACH_BASE_Y - 430, c, true);
+    speak(str, 'gz');
   }
 
   // ------------------------------------------------------------ fotograf
@@ -1383,7 +1389,11 @@
       const lf = Math.min(1, (FEET_Y - M.y) / 260);
       ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.beginPath(); ctx.ellipse(M.x + 20, FEET_Y + 4, 62 * (1 - lf * 0.5), 10 * (1 - lf * 0.5), 0, 0, Math.PI * 2); ctx.fill();
       draw(mk, M.x - 205 * S, M.y - 574 * S + (M.air ? 0 : Math.abs(Math.sin(M.anim * 11)) * -5), S);
-      if (M.t < 2.2) outlined('MIETEK', M.x + 10, M.y - 350, 28, '#7fb3ff');
+      if (M.t < 2.6) {          // wbiega z okrzykiem
+        const sx = Math.max(220, Math.min(W - 220, M.x + 10)), sc = 1 + Math.max(0, 0.3 - M.t) * 1.5;
+        outlined('MAM POLER W ŻYŁACH!', sx, M.y - 400, 36 * sc, '#ffffff');
+        outlined('MIETEK', M.x + 10, M.y - 350, 28, '#7fb3ff');
+      }
     }
 
     const sleeping = state === 'play' && pauseT > 0 && pauseKind === 'spi';
