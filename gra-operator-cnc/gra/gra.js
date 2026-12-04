@@ -54,23 +54,24 @@
   const ENVELOPE_BONUS = 10;
   const RANKS = [[0, 'PRAKTYKANT'], [15, 'OPERATOR'], [40, 'BRYGADZISTA'], [80, 'MISTRZ POLERKI'], [140, 'LEGENDA ZAKŁADU']];
   const rankOf = s => RANKS.filter(r => s >= r[0]).pop()[1];
+  // krótkie komunikaty radiowęzła (czytane w przerwach, kiedy gra stoi)
   const RADIO_TEXTS = [
-    'Uwaga, uwaga! Zgubiono klucz do szafki nr 7. Znalazca może go zatrzymać.',
-    'Przypominamy: kanapki w lodówce są wspólne tylko w teorii.',
-    'Kierownik prosi o niewłączanie maszyn myślami. Trzeba skakać.',
-    'Pani Grażyna z BHP przypomina: okulary nosi się na oczach, nie na czole.',
-    'Jutro audyt ISO. Prosimy udawać, że zawsze tak jest.',
-    'Automat z kawą przyjmuje już monety. Nie wydaje reszty. Ani kawy.',
-    'Zaginął gołąb kontroler jakości. Odpowiada na imię Zbyszek.',
-    'Wózek widłowy nr 2 prosi o niezostawianie na nim drożdżówek.',
-    'Przypominamy o zakazie polerowania soczewek rękawem.',
+    'Zgubiono klucz do szafki 7. Znalazca może zatrzymać.',
+    'Kanapki w lodówce są wspólne tylko w teorii.',
+    'Okulary nosi się na oczach, nie na czole!',
+    'Jutro audyt ISO. Udawajcie, że zawsze tak jest.',
+    'Automat z kawą nie wydaje reszty. Ani kawy.',
+    'Zaginął gołąb kontroler. Odpowiada na imię Zbyszek.',
+    'Nie polerujemy soczewek rękawem!',
     'Stołówka poleca: zupa dnia z wczoraj.',
-    'Właściciel niebieskiego Poloneza na miejscu prezesa proszony jest o modlitwę.',
-    'Ćwiczenia przeciwpożarowe odbędą się wtedy, kiedy się zapali.',
-    'Kto zostawił śrubę w maszynie nr 3, niech się przyzna. Albo niech nie.',
+    'Ćwiczenia przeciwpożarowe: jak się zapali.',
     'Prosimy nie karmić kreta z BHP.',
-    'Premia kwartalna została przesunięta o kwartał. Znowu.',
+    'Premia kwartalna przesunięta o kwartał. Znowu.',
     'Dział jakości informuje: jakość jest. Gdzieś.',
+    'Kto zostawił śrubę w maszynie, niech się przyzna.',
+    'Wózek widłowy to nie taksówka!',
+    'Kierownik prosi: nie włączać maszyn myślami.',
+    'Polonez prezesa znowu blokuje bramę.',
   ];
   const DUET = [['k', 'TO MÓJ OPERATOR!'], ['g', 'ALE MOJE BHP!'], ['k', 'NORMA SIĘ SAMA NIE ZROBI!'], ['g', 'PROTOKÓŁ PANU WYPISZĘ!']];
   // osiągnięcia: id, nazwa, opis
@@ -336,7 +337,7 @@
     const ch = big ? [[48, 0], [53, 1.15], [55, 2.2], [48, 3.1]] : [[48, 0], [55, 1.0]];
     for (const [n, d] of ch) for (const iv of [0, 4, 7]) note(n + iv, t0 + d, 1.0, 'triangle', 0.025);
   }
-  function toggleMusic() { musicOn = !musicOn; try { localStorage.setItem('operatorCNC_muzyka', musicOn ? '1' : '0'); } catch (e) { /* */ } }
+  function toggleMusic() { musicOn = !musicOn; if (!musicOn && window.speechSynthesis) try { speechSynthesis.cancel(); } catch (e) { /* */ } try { localStorage.setItem('operatorCNC_muzyka', musicOn ? '1' : '0'); } catch (e) { /* */ } }
 
   const sfx = {
     jump: () => tone('square', 220, 520, 0.16, 0.06),
@@ -380,7 +381,7 @@
   let paused = false, female = LS.get('postac', 'm') === 'k', daily = false, goal = GOALS[0], goalDone = false, goalFailed = false;
   let streak = 0, mult = 1, djT = 0, fatT = 0, donuts = [], donutAt = 0, donutT = 0, donutNext = 0, donutDone = false;
   let env = null, envAt = 0, envDone = false, mietek = null, nextMietekAt = 0, duet = null, nextDuetAt = 0;
-  let radio = null, nextRadio = 0, toasts = [], G = {}, clockMin = 360, rank = '', shareFile = null, boardPos = -1;
+  let news = null, lastNewsT = -99, donutPending = false, toasts = [], G = {}, clockMin = 360, rank = '', shareFile = null, boardPos = -1;
   let achieved = LS.get('osiagniecia', {}), board = LS.get('tablica', []);
   const PK = () => female ? 'postac/k_' : 'postac/';
   const PORTRAIT = () => female ? 'tlo/zasluzona' : 'tlo/zasluzony';
@@ -390,7 +391,7 @@
     goal = GOALS[((dayNo() % GOALS.length) + GOALS.length) % GOALS.length]; goalDone = false; goalFailed = false;
     streak = 0; mult = 1; djT = 0; fatT = 0; donuts = []; donutAt = lrint(35, 70); donutT = 0; donutDone = false;
     env = null; envAt = lrint(60, 110); envDone = false; mietek = null; nextMietekAt = lrint(25, 45); duet = null; nextDuetAt = lrint(40, 70);
-    radio = null; nextRadio = rnd(6, 10); G = { cigs: 0, sleeps: 0, caught: 0, donuts: 0, env: 0, maxStreak: 0, lost: 0 };
+    news = null; lastNewsT = -99; donutPending = false; G = { cigs: 0, sleeps: 0, caught: 0, donuts: 0, env: 0, maxStreak: 0, lost: 0 };
     clockMin = 360; rank = ''; shareFile = null; boardPos = -1;
     P = { x: PLAYER_X, y: FEET_Y, vy: 0, air: false, inv: 0, buf: 0, anim: 0, treat: null, dj: false };
     machines = []; obstacles = []; particles = []; texts = [];
@@ -560,7 +561,7 @@
     if (nextMachineX < W + 1800) nextMachineX = addMachine(Math.max(nextMachineX, W + 60));
 
     // przeszkody
-    if (!due && !specials.length) nextObs -= dx;     // przed Karczerem / materacem droga musi być pusta
+    if (!due && !specials.length && !donutPending && donutT <= 0) nextObs -= dx;   // przy pączkach podłoga wolna     // przed Karczerem / materacem droga musi być pusta
     if (nextObs <= 0) {
       const delay = tryObstacle();
       if (delay > 0) nextObs = delay;                // przesuń za strefę lądowania
@@ -656,20 +657,19 @@
     // zegar na ścianie: 6:00 rano + 7,2 minuty na każdą miniętą maszynę
     clockMin += (360 + passed * 7.2 - clockMin) * Math.min(1, dt * 2);
 
-    // radiowęzeł
-    nextRadio -= dt;
-    if (!radio && nextRadio <= 0) radioSay(RADIO_TEXTS[Math.floor(Math.random() * RADIO_TEXTS.length)]);
-    if (radio) { radio.t += dt; if (radio.t > 1.3) radio.x -= 240 * dt; if (radio.w && radio.x + radio.w < 250) { radio = null; nextRadio = rnd(22, 38); } }
-
     const free = !specials.length && !due && !locked();
-    // pączkowy czwartek (raz na zmianę)
-    if (!donutDone && passed >= donutAt && free) {
-      donutDone = true; donutT = 7; donutNext = 0.3;
-      radioSay('PĄCZKOWY CZWARTEK! Pączki latają po hali. Łapcie w skoku, smacznego!');
-      say('PĄCZKOWY CZWARTEK!', W / 2, 200, '#ff9ec7');
+    // pączkowy czwartek (raz na zmianę): najpierw przestają się pojawiać przeszkody,
+    // a pączki lecą dopiero, gdy na podłodze przed operatorem nic już nie stoi
+    if (!donutDone && !donutPending && passed >= donutAt && free) {
+      donutPending = true;
+      announce('PĄCZKOWY CZWARTEK!', 'ui/paczek', 'Pączkowy czwartek! Łapcie pączki!');
+    }
+    if (donutPending && !obstacles.some(o => o.x + o.def.hb[1] * o.w > P.x - 60)) {
+      donutPending = false; donutDone = true; donutT = 7; donutNext = 0.2;
     }
     if (donutT > 0) {
       donutT -= dt; donutNext -= dt;
+      if (donutT <= 0) nextObs = Math.max(nextObs, speed * 0.8);       // po pączkach chwila oddechu
       if (donutNext <= 0) { donutNext = rnd(0.45, 0.8); const a = IMG['ui/paczek'];
         donuts.push({ x: W + 60, y: rnd(320, 410), w: a.w * ITEM_S, h: a.h * ITEM_S, ph: Math.random() * 6, rot: Math.random() * 6 }); }
     }
@@ -689,7 +689,7 @@
     if (!envDone && passed >= envAt && free && !items.length) {
       envDone = true; const a = IMG['ui/koperta'];
       env = { x: W + 60, y: ITEM_Y - 14, w: a.w * ITEM_S, h: a.h * ITEM_S, ph: 0 };
-      radioSay('Dziś wypłata! Koperta z premią przelatuje przez halę. Łapać!');
+      announce('WYPŁATA! ŁAP KOPERTĘ!', 'ui/koperta', 'Wypłata! Łapcie kopertę z premią!');
     }
     if (env) {
       env.x -= dx; env.ph += dt;
@@ -721,7 +721,38 @@
     if (started >= 200) unlock('dwiescie');
   }
 
-  function radioSay(str) { radio = { str, x: W - 40, t: 0, w: 0 }; sfx.chime(); }
+  // ważny komunikat: duży baner z obrazkiem; zwykły: dymek z głośnika (tylko w przerwach)
+  function announce(str, icon, spoken) { news = { str, icon, big: true, t: 0, dur: 3 }; sfx.chime(); speak(spoken || str); }
+  function radioChatter(kind) {
+    if (news || time - lastNewsT < 10) return;
+    lastNewsT = time;
+    const str = RADIO_TEXTS[Math.floor(Math.random() * RADIO_TEXTS.length)];
+    news = { str, big: false, t: 0, dur: Math.max(DUR[kind], 3.8) }; sfx.chime();
+    setTimeout(() => speak(str), 900);         // najpierw ding-dong, potem głos
+  }
+
+  // lektor: przeglądarka czyta komunikaty po polsku (jeśli ma polski głos)
+  let lektor = LS.get('lektor', true), plVoice = null;
+  const hasTts = 'speechSynthesis' in window;
+  function pickVoice() {
+    if (!hasTts) return;
+    const vs = speechSynthesis.getVoices().filter(v => /^pl/i.test(v.lang));
+    plVoice = vs.find(v => v.localService) || vs[0] || null;
+  }
+  if (hasTts) { pickVoice(); speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', pickVoice); }
+  function speak(str) {
+    if (!hasTts || !lektor || !musicOn || paused || state !== 'play') return;
+    if (!plVoice) pickVoice();
+    if (!plVoice) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(str);
+      u.voice = plVoice; u.lang = plVoice.lang; u.rate = 1.05; u.pitch = 0.8; u.volume = 1;
+      speechSynthesis.speak(u);
+    } catch (e) { /* */ }
+  }
+  function hush() { if (hasTts) try { speechSynthesis.cancel(); } catch (e) { /* */ } }
+  function toggleLektor() { lektor = !lektor; LS.set('lektor', lektor); if (!lektor) hush(); else speak('Lektor włączony.'); }
 
   function unlock(id) {
     if (achieved[id]) return;
@@ -896,7 +927,7 @@
     if (v && state !== 'play' && state !== 'dying') return;
     if (v === paused) return;
     paused = v;
-    if (v) { try { if (AC) AC.suspend(); } catch (e) { /* */ } }
+    if (v) { hush(); try { if (AC) AC.suspend(); } catch (e) { /* */ } }
     else { last = performance.now(); audio(); }
   }
 
@@ -912,6 +943,7 @@
   function startPause(kind) {
     if (kind === 'pali' && Math.random() < 0.7) grazynaOut(true);
     pauseT = DUR[kind]; pauseKind = kind; pauseFx = 0; P.buf = 0;
+    if (kind === 'pali' || kind === 'kawa' || kind === 'myje' || kind === 'spi') radioChatter(kind);
     if (kind === 'myje') { stopWater = waterSound(); say('MYCIE MASZYNY!', P.x + 120, P.y - 340, '#5aa9d6'); }
     if (kind === 'foto') foto = { wx: 0 };
     if (kind === 'spi') { snoreT = 0.4; }
@@ -1092,7 +1124,7 @@
     lives--; G.lost++; sfx.hit(); shake(shakeDurSec, 18);
     burst(P.x + 40, P.y - 140, 18, ['#cfe3ee', '#ffffff', '#a9c6d6'], 380, 200);
     if (lives <= 0) {
-      lives = 0; state = 'dying'; dyingT = 0; sfx.over();
+      lives = 0; state = 'dying'; dyingT = 0; sfx.over(); hush();
       if (stopWater) { stopWater(); stopWater = null; }
       shake(DEATH_SHAKE, 30);                        // trzęsie się 3 s, potem ekran końca
       if (score > best) { best = score; newBest = true; try { localStorage.setItem('operatorCNC_rekord', best); } catch (e) { /* */ } }
@@ -1534,18 +1566,52 @@
     });
     ctx.textAlign = 'center';
   }
-  function drawRadio() {
-    if (!radio || (state !== 'play' && state !== 'dying')) return;
-    const a = Math.min(1, radio.t / 0.3);
-    ctx.globalAlpha = a; ctx.fillStyle = 'rgba(20,18,16,0.85)'; ctx.fillRect(0, 860, W, 40);
-    ctx.font = 'bold 26px Arial, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    if (!radio.w) radio.w = ctx.measureText(radio.str).width;
-    ctx.save(); ctx.beginPath(); ctx.rect(250, 860, W - 250, 40); ctx.clip();
-    ctx.fillStyle = '#ffe27a'; ctx.fillText(radio.str, radio.x, 881);
+  // głośnik radiowęzła (tuba)
+  function horn(x, y, k, off) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+    ctx.fillStyle = '#d8d4cc'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(-18, -9); ctx.lineTo(-6, -9); ctx.lineTo(16, -22); ctx.lineTo(16, 22); ctx.lineTo(-6, 9); ctx.lineTo(-18, 9); ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (off) { ctx.strokeStyle = '#e1302b'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-22, -24); ctx.lineTo(24, 24); ctx.stroke(); }
+    else { ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+      for (const r of [9, 17]) { ctx.beginPath(); ctx.arc(18, 0, r, -0.8, 0.8); ctx.stroke(); } }
     ctx.restore();
-    ctx.fillStyle = '#e1302b'; ctx.fillRect(0, 860, 240, 40);
-    ctx.font = '900 22px Arial, sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText('📢 RADIOWĘZEŁ', 14, 881);
-    ctx.globalAlpha = 1;
+  }
+  // podział tekstu na linie o zadanej szerokości
+  function wrap(str, maxW) {
+    const out = []; let line = '';
+    for (const w of str.split(' ')) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; }
+    if (line) out.push(line); return out;
+  }
+  function drawNews(dt) {
+    if (!news || (state !== 'play' && state !== 'dying')) { if (state !== 'play' && state !== 'dying') news = null; return; }
+    news.t += dt;
+    const n = news, a = Math.max(0, Math.min(1, n.t / 0.25, (n.dur - n.t) / 0.35));
+    if (n.t > n.dur) { news = null; return; }
+    ctx.save(); ctx.globalAlpha = a;
+    if (n.big) {
+      // duży, migający baner w górnej połowie ekranu, z obrazkiem po obu stronach
+      const pop = 1 + Math.max(0, 0.35 - n.t) * 1.2, on = Math.floor(n.t * 6) % 2 === 0;
+      ctx.fillStyle = 'rgba(27,23,20,0.62)'; ctx.fillRect(0, 165, W, 150);
+      ctx.fillStyle = on ? '#e1302b' : '#f2c230'; ctx.fillRect(0, 165, W, 8); ctx.fillRect(0, 307, W, 8);
+      outlined(n.str, W / 2, 242, 78 * pop, on ? '#ffd84d' : '#ffffff');
+      const ia = IMG[n.icon], k = 110 / Math.max(ia.w, ia.h), bob = Math.sin(n.t * 9) * 8;
+      ctx.font = `900 ${78 * pop}px "Arial Black", Impact, Arial, sans-serif`;
+      const half = ctx.measureText(n.str).width / 2;
+      for (const sx of [-1, 1]) draw(n.icon, W / 2 + sx * (half + 90) - ia.w * k / 2, 242 - ia.h * k / 2 + bob * sx, k);
+    } else {
+      // dymek z tuby radiowęzła, nieruchomy, u góry na środku
+      ctx.font = 'bold 34px Arial, sans-serif';
+      const lines = wrap(n.str, 760), bw = Math.max(...lines.map(l => ctx.measureText(l).width)) + 70, bh = 62 + lines.length * 42;
+      const bx = W / 2 - bw / 2 + 40, by = 100;
+      horn(bx - 50, by + bh / 2, 1.5 + Math.sin(n.t * 20) * 0.05);
+      ctx.fillStyle = '#fffbea'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, bw, bh, 18) : ctx.rect(bx, by, bw, bh); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e1302b'; ctx.font = '900 20px Arial, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText('RADIOWĘZEŁ:', bx + 30, by + 24);
+      ctx.fillStyle = '#1b1714'; ctx.font = 'bold 34px Arial, sans-serif'; ctx.textAlign = 'center';
+      lines.forEach((l, i) => ctx.fillText(l, bx + bw / 2, by + 62 + i * 42));
+    }
+    ctx.restore();
   }
   function drawToasts(dt) {
     const tt = toasts[0]; if (!tt) return;
@@ -1566,6 +1632,12 @@
     ctx.beginPath(); ctx.roundRect ? ctx.roundRect(PAU.x, PAU.y, PAU.w, PAU.h, 10) : ctx.rect(PAU.x, PAU.y, PAU.w, PAU.h); ctx.fill();
     ctx.globalAlpha = 0.95; ctx.fillStyle = '#fff'; ctx.fillRect(PAU.x + 20, PAU.y + 15, 9, 30); ctx.fillRect(PAU.x + 36, PAU.y + 15, 9, 30);
     ctx.restore();
+  }
+  const LEK = { x: 828, y: 22, w: 64, h: 60 };
+  function drawLekBtn() {
+    ctx.save(); ctx.globalAlpha = 0.6; ctx.fillStyle = '#1b1714';
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(LEK.x, LEK.y, LEK.w, LEK.h, 10) : ctx.rect(LEK.x, LEK.y, LEK.w, LEK.h); ctx.fill();
+    ctx.globalAlpha = 0.95; horn(LEK.x + 28, LEK.y + 30, 0.95, !lektor || !musicOn); ctx.restore();
   }
   function drawPaused(t) {
     ctx.fillStyle = 'rgba(27,23,20,0.7)'; ctx.fillRect(0, 0, W, H);
@@ -1593,7 +1665,7 @@
     ctx.shadowBlur = 0;
     drawSpeaker(SPK.x, SPK.y);
     if (state === 'menu') return;
-    if (state === 'play') drawPauseBtn();
+    if (state === 'play') { drawPauseBtn(); drawLekBtn(); }
     // godzina i zmiana (pod soczewkami)
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.font = 'bold 30px "Courier New", monospace'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 5;
@@ -1641,7 +1713,7 @@
     [['przeszkody/waz_myjacy', 'przeszkody/skrzynka'], 'Nowe przeszkody: WĄŻ i SKRZYNKI', 'przeskakuj je jak resztę'],
     [['postac/grazyna'], 'GRAŻYNA z BHP zagląda znienacka', 'przyłapie na fajce = −5 maszyn'],
     [['tlo/zasluzony'], '90 maszyn: zdjęcie ZASŁUŻONY', '140 maszyn: medal od kierownika'],
-    [['ui/paczek', 'ui/koperta'], 'SERIA bez ominięcia: ×2 (10), ×3 (25)', 'po kawie 8 s podwójnego skoku • P = pauza • M = muzyka'],
+    [['ui/paczek', 'ui/koperta'], 'SERIA bez ominięcia: ×2 (10), ×3 (25)', 'po kawie 8 s podwójnego skoku • P pauza • M muzyka • L lektor'],
   ];
   function drawTitle(t) {
     draw('tlo/ekran_tytulowy', 0, 0, 1);
@@ -1706,7 +1778,7 @@
     if (state === 'title') { drawTitle(clock); drawFsButton(); ctx.restore(); requestAnimationFrame(frame); return; }
     drawWorld(clock);
     if (state !== 'start' && state !== 'menu') drawHUD();
-    drawRadio();
+    drawNews(dt);
     if (recordFlash > 0 && state === 'play') {
       const a = Math.min(1, recordFlash / 0.4), sc = 1 + Math.max(0, recordFlash - 1.8) * 1.5;
       ctx.globalAlpha = a; outlined(RECORD_TEXT, W / 2, 200, 76 * sc, '#f2c230'); ctx.globalAlpha = 1;
@@ -1800,7 +1872,8 @@
     if (inFs(gx, gy)) { audio(); if (e.pointerType === 'mouse') toggleFullscreen(); else fsDown = true; return; }
     if (paused) { setPause(false); return; }
     if (state !== 'title' && state !== 'start' && state !== 'menu' && gx > SPK.x - 10 && gx < SPK.x + SPK.w + 10 && gy > SPK.y - 10 && gy < SPK.y + SPK.h + 10) { audio(); toggleMusic(); return; }
-    if (state === 'play' && gx > PAU.x - 8 && gx < PAU.x + PAU.w + 8 && gy > PAU.y - 8 && gy < PAU.y + PAU.h + 8) { setPause(true); return; }
+    if (state === 'play' && gx > PAU.x - 6 && gx < PAU.x + PAU.w + 5 && gy > PAU.y - 8 && gy < PAU.y + PAU.h + 8) { setPause(true); return; }
+    if (state === 'play' && gx > LEK.x - 5 && gx < LEK.x + LEK.w + 8 && gy > LEK.y - 8 && gy < LEK.y + LEK.h + 8) { toggleLektor(); return; }
     if (state === 'menu' || state === 'over') {
       const b = hitBtn(gx, gy);
       if (b) { btnDown = b.id; return; }
@@ -1811,6 +1884,7 @@
   window.addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return;
     if (e.code === 'KeyM') { audio(); toggleMusic(); return; }
+    if (e.code === 'KeyL') { toggleLektor(); return; }
     if (e.code === 'KeyF') { toggleFullscreen(); return; }
     if (e.code === 'KeyP' || e.code === 'Escape') { if (paused) setPause(false); else setPause(true); return; }
     if (state === 'menu' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { pressBtn(female ? 'm' : 'k'); return; }
@@ -1834,7 +1908,7 @@
     get gz() { return gz; }, get started2() { return started; }, set score(v) { score = v; }, get hasMedal() { return hasMedal; }, get halfLens() { return halfLens; }, set lives(v) { lives = v; },
     get streak() { return streak; }, get mult() { return mult; }, get djT() { return djT; }, set djT(v) { djT = v; },
     get donuts() { return donuts; }, get env() { return env; }, get mietek() { return mietek; }, get duet() { return duet; },
-    get radio() { return radio; }, get paused() { return paused; }, get clockMin() { return clockMin; }, get rank() { return rank; },
+    get news() { return news; }, get donutPending() { return donutPending; }, get donutT() { return donutT; }, get paused() { return paused; }, get clockMin() { return clockMin; }, get rank() { return rank; },
     get female() { return female; }, get daily() { return daily; }, get G() { return G; }, get toasts() { return toasts; },
     get shareFile() { return shareFile; }, get nameOpen() { return nameOpen; }, get board() { return board; }, get goalDone() { return goalDone; },
     set nextMietekAt(v) { nextMietekAt = v; }, set nextDuetAt(v) { nextDuetAt = v; }, set donutAt(v) { donutAt = v; }, set envAt(v) { envAt = v; },
