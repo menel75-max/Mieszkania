@@ -52,7 +52,7 @@
   const DJ_TIME = 8;                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const RANKS = [[0, 'PRAKTYKANT'], [15, 'OPERATOR'], [40, 'BRYGADZISTA'], [80, 'MISTRZ POLERKI'], [140, 'LEGENDA ZAKŁADU']];
+  const RANKS = [[0, 'PRAKTYKANT'], [50, 'OPERATOR'], [150, 'BRYGADZISTA'], [300, 'MISTRZ POLERKI'], [500, 'LEGENDA ZAKŁADU']];
   const rankOf = s => RANKS.filter(r => s >= r[0]).pop()[1];
   // krótkie komunikaty radiowęzła (czytane w przerwach, kiedy gra stoi)
   const RADIO_TEXTS = [

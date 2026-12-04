@@ -295,8 +295,9 @@ def head(center, rot, mood):
               f'stroke-linecap="round"/>'
               f'<path d="M 18,52 q 10,4 22,1" fill="none" stroke="{SKIN_DARK}" stroke-width="2.5" '
               f'stroke-linecap="round"/>')
-        # pet w kąciku ust
-        s += (f'<g transform="translate(48,44) rotate(14)">'
+        # pet w kąciku ust (operatorka bez peta - pali tylko na przerwie)
+        if not FEMALE:
+          s += (f'<g transform="translate(48,44) rotate(14)">'
               f'<rect x="0" y="-3.5" width="26" height="7" fill="#fff" stroke="{INK}" stroke-width="2.5"/>'
               f'<rect x="0" y="-3.5" width="8" height="7" fill="#d98b3a" stroke="{INK}" stroke-width="2.5"/>'
               f'<rect x="24" y="-3.5" width="4" height="7" fill="#e05a2a" stroke="{INK}" stroke-width="2.5"/>'
