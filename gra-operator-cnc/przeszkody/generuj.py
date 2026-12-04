@@ -287,10 +287,47 @@ def skrzynka():
     return svg(230, 196, s, "Skrzynka")
 
 
+def wozek():
+    """Wózek z soczewkami - sam jedzie na operatora (rączka z tyłu, po prawej)."""
+    ST, ST2 = "#b7bec6", "#8a939c"
+    s = ""
+    # rączka
+    s += path("M 262,150 L 262,40 C 262,22 284,22 284,40 L 284,64", "none", 0, extra=f'stroke="{INK}" stroke-width="13"')
+    s += path("M 262,150 L 262,40 C 262,22 284,22 284,40 L 284,64", "none", 0, extra=f'stroke="{ST}" stroke-width="6"')
+    # słupki
+    for x in (34, 252):
+        s += rect(x - 6, 52, 12, 136, ST2, 4)
+    # półki (tace) z soczewkami
+    for y, n in ((64, 5), (128, 5)):
+        s += rect(20, y, 248, 16, ST, W, rx=3)
+        for i in range(n):
+            cx = 52 + i * 46
+            s += f'<ellipse cx="{cx}" cy="{y-6}" rx="20" ry="9" fill="#bfe3f2" stroke="{INK}" stroke-width="3.5"/>'
+            s += f'<ellipse cx="{cx-6}" cy="{y-9}" rx="6" ry="2.5" fill="#fff"/>'
+    # jedna soczewka podskakuje i zaraz wypadnie
+    s += f'<g transform="rotate(-20 46 30)"><ellipse cx="46" cy="30" rx="20" ry="9" fill="#bfe3f2" stroke="{INK}" stroke-width="3.5"/>' \
+         f'<ellipse cx="40" cy="27" rx="6" ry="2.5" fill="#fff"/></g>'
+    s += path("M 20,40 l -10,-6 M 26,22 l -8,-10 M 72,18 l 4,-10", sw=3)
+    # dolna półka z naklejką
+    s += rect(20, 182, 248, 16, ST, W, rx=3)
+    s += rect(80, 146, 128, 28, "#fff", 4)
+    s += text(144, 165, "OSTROŻNIE!", 15, "#d6312b")
+    # kółka (jedno krzywe)
+    for x, r in ((42, 0), (128, 0), (226, 18)):
+        s += path(f"M {x},198 l 0,10", sw=5)
+        s += f'<g transform="rotate({r} {x} 214)"><circle cx="{x}" cy="214" r="12" fill="#2b2b2b" stroke="{INK}" stroke-width="4"/>' \
+             f'<circle cx="{x}" cy="214" r="4" fill="{ST}"/></g>'
+    # linie pędu (jedzie w lewo)
+    s += path("M 292,96 l 0,0 M 292,110 l 0,0", sw=0)
+    for y in (80, 110, 140):
+        s += path(f"M 300,{y} l 0,0", sw=0)
+    return svg(300, 230, s, "Wózek z soczewkami")
+
+
 if __name__ == "__main__":
     for name, fn in (("kaluza_poleru", kaluza), ("golab_kontroler", golab), ("slimak_soczewka", slimak),
                      ("segregatory_iso", segregatory), ("kret_bhp", kret), ("kubek_kierownika", kubek),
-                     ("waz_myjacy", waz), ("skrzynka", skrzynka)):
+                     ("waz_myjacy", waz), ("skrzynka", skrzynka), ("wozek_soczewki", wozek)):
         with open(os.path.join(OUT, f"{name}.svg"), "w", encoding="utf-8") as f:
             f.write(fn())
         print("zapisano", name + ".svg")

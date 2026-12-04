@@ -211,11 +211,62 @@ def zasluzony(src="stoi.svg"):
     return svg(s, "Portret: ZASŁUŻONY", 300, 392)
 
 
+# ---------------------------------------------------------------- audytor ISO
+def audytor():
+    SUIT, SUIT_D, SHIRT = "#5d6470", "#454b55", "#f4f4f0"
+    b = ""
+    def shoe(x, y):
+        return path_(f"M {x-18},{y+2} C {x-18},{y-12} {x+30},{y-10} {x+44},{y+6} L {x+44},{y+18} L {x-18},{y+18} Z", "#1c1c1c", W - 1)
+    b += g.limb([(176, 410), (168, 488), (164, 552)], SUIT_D, 36) + shoe(164, 552)
+    b += g.limb([(220, 410), (236, 488), (244, 552)], SUIT, 36) + shoe(244, 552)
+    # teczka w tylnej ręce
+    b += path_("M 108,388 L 176,388 L 176,440 L 108,440 Z", "#6b3e1f")
+    b += path_("M 128,388 C 128,370 156,370 156,388", "none", 5)
+    b += f'<rect x="138" y="404" width="10" height="8" fill="#d8a92c" stroke="{INK}" stroke-width="2"/>'
+    b += g.arm((160, 272), (150, 330), (150, 382), "fist").replace(g.SHIRT, SUIT_D)
+    # marynarka, koszula, krawat
+    b += path_("M 148,262 C 172,248 236,248 258,262 C 268,320 264,384 260,424 L 146,424 C 140,384 140,320 148,262 Z", SUIT)
+    b += path_("M 186,254 L 206,300 L 226,254 Z", SHIRT, W - 1)
+    b += path_("M 200,262 L 212,262 L 216,330 L 206,344 L 196,330 Z", "#b3262a", 4)
+    b += path_("M 184,254 L 206,312 L 192,326 L 168,272 Z M 228,254 L 206,312 L 220,326 L 244,272 Z", SUIT_D, W - 1)
+    for y in (350, 384):
+        b += f'<circle cx="210" cy="{y}" r="5" fill="{INK}"/>'
+    b += f'<rect x="222" y="292" width="26" height="6" fill="#fff" stroke="{INK}" stroke-width="2"/>'
+    b += f'<text x="186" y="402" font-family="Arial Black, Arial" font-size="12" font-weight="900" fill="#fff">ISO</text>'
+    # głowa: przylizany przedziałek, okulary w cienkich oprawkach, wąsik
+    hx, hy = 210, 178
+    b += path_(f"M {hx-14},{hy+58} L {hx+16},{hy+58} L {hx+18},{hy+84} L {hx-12},{hy+84} Z", g.SKIN)
+    b += path_(f"M {hx-54},{hy-34} C {hx-50},{hy-96} {hx+50},{hy-98} {hx+58},{hy-34} C {hx+64},{hy+8} "
+               f"{hx+56},{hy+56} {hx+22},{hy+72} C {hx-16},{hy+84} {hx-56},{hy+50} {hx-58},{hy} Z", g.SKIN)
+    b += path_(f"M {hx-60},{hy-8} C {hx-70},{hy-90} {hx+30},{hy-112} {hx+64},{hy-50} C {hx+40},{hy-70} {hx},{hy-72} {hx-20},{hy-62} "
+               f"C {hx-34},{hy-54} {hx-44},{hy-36} {hx-48},{hy-10} Z", "#2f2a26")
+    b += path_(f"M {hx-20},{hy-62} C {hx-6},{hy-84} {hx+20},{hy-92} {hx+40},{hy-88}", "none", 3).replace(f'stroke="{INK}"', 'stroke="#8a7e70"', 1)
+    b += f'<ellipse cx="{hx-48}" cy="{hy+4}" rx="12" ry="18" fill="{g.SKIN}" stroke="{INK}" stroke-width="{W-1}"/>'
+    b += (f'<rect x="{hx-4}" y="{hy-16}" width="28" height="20" rx="4" fill="#fff" fill-opacity=".4" stroke="{INK}" stroke-width="3.5"/>'
+          f'<rect x="{hx+32}" y="{hy-15}" width="24" height="19" rx="4" fill="#fff" fill-opacity=".4" stroke="{INK}" stroke-width="3.5"/>'
+          f'<path d="M {hx+24},{hy-8} L {hx+32},{hy-8} M {hx-4},{hy-10} L {hx-44},{hy-4}" stroke="{INK}" stroke-width="3"/>'
+          f'<circle cx="{hx+12}" cy="{hy-5}" r="3.5" fill="{INK}"/><circle cx="{hx+46}" cy="{hy-4}" r="3.2" fill="{INK}"/>'
+          f'<path d="M {hx-2},{hy-26} L {hx+24},{hy-24} M {hx+32},{hy-24} L {hx+56},{hy-28}" stroke="{INK}" stroke-width="5" stroke-linecap="round"/>')
+    b += path_(f"M {hx+34},{hy+6} C {hx+44},{hy+14} {hx+46},{hy+24} {hx+38},{hy+28}", "none", 4)
+    b += path_(f"M {hx+16},{hy+36} C {hx+26},{hy+30} {hx+44},{hy+30} {hx+52},{hy+36} C {hx+42},{hy+40} {hx+26},{hy+40} {hx+16},{hy+36} Z", "#2f2a26", 3)
+    b += path_(f"M {hx+20},{hy+48} L {hx+48},{hy+46}", "none", 4)
+    # podkładka z listą kontrolną i długopis w przedniej ręce
+    b += path_("M 262,300 L 330,292 L 340,384 L 272,392 Z", "#c8a26a")
+    b += path_("M 270,308 L 324,302 L 333,378 L 279,384 Z", "#fff", 3)
+    for i in range(4):
+        y = 322 + i * 15
+        b += f'<path d="M 280,{y} l 6,6 l 10,-12 M 300,{y-1} l 26,-3" fill="none" stroke="{INK}" stroke-width="2.5" stroke-linecap="round"/>'
+    b += path_("M 292,290 L 312,288 L 313,298 L 293,300 Z", "#9aa0a8", 3)
+    b += g.arm((250, 272), (280, 340), (300, 372), "fist").replace(g.SHIRT, SUIT)
+    return b
+
+
 if __name__ == "__main__":
     files = {
         "grazyna.svg": svg(grazyna("mila"), "Grażyna z BHP"),
         "grazyna_zla.svg": svg(grazyna("zla"), "Grażyna z BHP - zakaz palenia!"),
         "fotograf.svg": svg(fotograf(), "Fotograf"),
+        "audytor.svg": svg(audytor(), "Audytor ISO"),
     }
     for name, content in files.items():
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:

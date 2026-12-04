@@ -30,7 +30,7 @@
   const NIGHT_AT = 50, SLEEP = 5;           // nocna zmiana: drzemka na materacu (s)
   const WASH = 3;                           // mycie maszyny Karczerem (najwyżej s)
   const SMOKE = 2;                          // palenie (s)
-  const DUR = { pali: SMOKE, kawa: PAUSE, myje: WASH, spi: SLEEP, foto: 5, medal: 5 };
+  const DUR = { pali: SMOKE, kawa: PAUSE, myje: WASH, spi: SLEEP, foto: 5, medal: 5, fajrant: 5 };
   const COFFEE_MUL = 1.10, COFFEE_CHAIN = 5;  // kawa: +10% tempa, najwyżej 5 pod rząd
   const SPEED_CAP = 1500;                   // twardy limit tempa (żeby dało się grać)
   const SLOW_MUL = 0.85, SLOW_TIME = 5;     // po papierosie: 5 s wolniej o 15%
@@ -49,7 +49,38 @@
   const LIVES = 3;
   const PLAYER_X = 380;
   const COMBO = [[25, 3, 'MASZYNA LUDZKA!'], [10, 2, 'ROZPĘDZONY!']];   // od ilu pod rząd: mnożnik, okrzyk
-  const DJ_TIME = 8;                        // po kawie: podwójny skok przez 8 s
+  const DJ_TIME = 8;
+  const AUDIT_TIME = 15, AUDIT_FINE = 3, AUDIT_BONUS = 5;   // audyt ISO
+  const POWER_TIME = 3.6;                   // awaria prądu
+  const SLIP_MUL = 1.15, SLIP_TIME = 4;     // rozlane chłodziwo
+  const LENS_POINTS = 2;                    // złapana soczewka z maszyny
+  const SHIFT_LEN = 200 / 3;                // zmiana = 8 h = ok. 66,7 maszyny (7,2 min na maszynę)
+  const SHIFT_MUL = 1.05;                   // każda kolejna zmiana o 5% szybsza
+  // głowa operatora na obrazkach postaci (x, y, obrót) - do nakryć głowy z szafki
+  const HEADS = { stoi: [220.8, 185.8, 8], biegnie: [264.9, 199.4, 16], biegnie2: [258.0, 185.1, 14], skacze: [195.3, 131.9, -6],
+    pali: [213.6, 184.8, 6], pije: [196.3, 185.4, -10], myje: [197.2, 183.8, 4], spi: [236.0, 161.0, -90] };
+  // szafka: [klucz grafiki, nazwa, warunek, sprawdzenie na najlepszych wynikach]
+  const HATS = [['', 'BEZ CZAPKI', '', () => true],
+    ['ui/glowa_czapka', 'CZAPKA CNC', 'wynik 30', b => b.score >= 30],
+    ['ui/glowa_kask', 'KASK BHP', '50 maszyn na zmianie', b => b.started >= 50],
+    ['ui/glowa_gogle', 'GOGLE', 'seria 15 maszyn', b => b.streak >= 15],
+    ['ui/glowa_nauszniki', 'NAUSZNIKI', 'seria 25 maszyn', b => b.streak >= 25],
+    ['ui/glowa_korona', 'KORONA', 'wynik 200', b => b.score >= 200]];
+  // protokół powypadkowy: co się stało [on, ona]
+  const CAUSES = {
+    kaluza_poleru: ['poślizgnął się na kałuży poleru', 'poślizgnęła się na kałuży poleru'],
+    golab_kontroler: ['wdał się w dyskusję z gołębiem kontrolerem jakości', 'wdała się w dyskusję z gołębiem kontrolerem jakości'],
+    slimak_soczewka: ['nadepnął na ślimaka niosącego soczewkę', 'nadepnęła na ślimaka niosącego soczewkę'],
+    segregatory_iso: ['potknął się o segregatory ISO', 'potknęła się o segregatory ISO'],
+    kret_bhp: ['wpadł do dziury wykopanej przez kreta z BHP', 'wpadła do dziury wykopanej przez kreta z BHP'],
+    kubek_kierownika: ['kopnął kubek kierownika (z kawą)', 'kopnęła kubek kierownika (z kawą)'],
+    skrzynka: ['zahaczył o skrzynkę z napisem SZKŁO! NIE RZUCAĆ', 'zahaczyła o skrzynkę z napisem SZKŁO! NIE RZUCAĆ'],
+    waz_myjacy: ['zaplątał się w wąż do mycia', 'zaplątała się w wąż do mycia'],
+    wozek_soczewki: ['został potrącony przez wózek z soczewkami', 'została potrącona przez wózek z soczewkami'],
+  };
+  const WITNESSES = ['gołąb Zbyszek', 'kret z BHP', 'Mietek z drugiej zmiany', 'pani Grażyna', 'kierownik (spał)', 'audytor ISO', 'automat z kawą', 'ślimak'];
+  const CONCLUSIONS = ['postawić tabliczkę UWAGA PRZESZKODA.', 'przeszkolić kreta z BHP.', 'podnieść normę.', 'kupić drugi kask.',
+    'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
   const RANKS = [[0, 'PRAKTYKANT'], [30, 'OPERATOR'], [80, 'BRYGADZISTA'], [120, 'MISTRZ POLERKI'], [200, 'LEGENDA ZAKŁADU']];
@@ -132,11 +163,14 @@
     { id: 'kubek_kierownika', hb: [0.16, 0.80, 0.26], ground: 0.90 },
     { id: 'skrzynka',         hb: [0.09, 0.93, 0.12], ground: 0.95 },
     { id: 'waz_myjacy',       hb: [0.30, 0.95, 0.905], ground: 0.95, wall: 0.42, weight: 0.7 },  // wall: zwoje na ścianie (ułamek szerokości)
+    { id: 'wozek_soczewki',   hb: [0.06, 0.94, 0.12], ground: 0.97, weight: 0, move: 190 },   // sam jedzie na operatora
   ];
-  const OBS_WEIGHT = OBSTACLES.reduce((a, o) => a + (o.weight || 1), 0);
+  const CART = OBSTACLES.find(o => o.move);
+  const wt = o => o.weight === undefined ? 1 : o.weight;
+  const OBS_WEIGHT = OBSTACLES.reduce((a, o) => a + wt(o), 0);
   function pickObstacle() {
     let r = lr() * OBS_WEIGHT;
-    for (const o of OBSTACLES) { r -= o.weight || 1; if (r <= 0) return o; }
+    for (const o of OBSTACLES) { r -= wt(o); if (r <= 0 && wt(o) > 0) return o; }
     return OBSTACLES[0];
   }
   const HIT_TEXTS = ['AUĆ!', 'NO ŻESZ...', 'KTO TO TU POSTAWIŁ?!', 'MOJE KOLANO!', 'ZNOWU?!'];
@@ -289,8 +323,8 @@
     const ac = AC; if (!ac || ac.state !== 'running') return;
     if (!musicGain) { musicGain = ac.createGain(); musicGain.connect(ac.destination); }
     musicGain.gain.value = musicOn ? 1.15 : 0;          // +15%
-    const playing = state === 'play' && !paused && !(pauseT > 0 && (pauseKind === 'spi' || pauseKind === 'foto' || pauseKind === 'medal'));
-    ambience(ac, musicOn && state === 'play' && !paused && !(pauseT > 0 && pauseKind === 'spi'));
+    const playing = state === 'play' && !paused && !power && !(pauseT > 0 && (pauseKind === 'spi' || pauseKind === 'foto' || pauseKind === 'medal' || pauseKind === 'fajrant'));
+    ambience(ac, musicOn && state === 'play' && !paused && !power && !(pauseT > 0 && pauseKind === 'spi'));
     if (!playing) { nextNoteT = ac.currentTime + 0.1; return; }
     while (nextNoteT < ac.currentTime + 0.25) {
       const m = MEL[step % 32];
@@ -363,6 +397,19 @@
     djump: () => tone('square', 400, 900, 0.14, 0.05),
     munch: () => { noise(0.08, 0.35, 700); setTimeout(() => noise(0.08, 0.3, 600), 120); },
     coin: () => { [988, 1319, 1976].forEach((f, i) => setTimeout(() => tone('square', f, f, 0.12, 0.05), i * 70)); },
+    rattle: () => { for (let i = 0; i < 6; i++) setTimeout(() => tone('triangle', rnd(2400, 3600), rnd(2000, 3000), 0.06, 0.03), i * 90 + rnd(0, 40)); },
+    glass: () => { noise(0.3, 0.5, 6000); [3200, 4100, 2700].forEach((f, i) => setTimeout(() => tone('triangle', f, f * 0.8, 0.18, 0.05), i * 60)); },
+    splash: () => { noise(0.4, 0.35, 900); tone('sine', 500, 200, 0.25, 0.04); },
+    powerDown: () => { tone('sawtooth', 220, 30, 1.1, 0.07); noise(0.15, 0.4, 3000); },
+    powerUp: () => { tone('sawtooth', 40, 240, 0.7, 0.05); setTimeout(() => tone('square', 120, 120, 0.06, 0.04), 700); },
+    siren: () => { const ac = AC; if (!ac) return;              // syrena fajrantu: zawodzenie góra-dół
+      const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(300, t);
+      for (let i = 0; i < 3; i++) { o.frequency.linearRampToValueAtTime(820, t + i * 1.3 + 0.65); o.frequency.linearRampToValueAtTime(300, t + i * 1.3 + 1.3); }
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.06, t + 0.3); g.gain.setValueAtTime(0.06, t + 3.5); g.gain.exponentialRampToValueAtTime(0.0001, t + 3.95);
+      const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800;
+      o.connect(f).connect(g).connect(ac.destination); o.start(t); o.stop(t + 4); },
+    typing: () => { noise(0.03, 0.25, 2500); tone('square', 180, 120, 0.02, 0.02); },
     combo: () => { [523, 784, 1047, 1568].forEach((f, i) => setTimeout(() => tone('square', f, f, 0.1, 0.05), i * 60)); },
     ach: () => { [659, 880, 1175].forEach((f, i) => setTimeout(() => tone('triangle', f, f, 0.25, 0.07), i * 100)); },
     record: () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone('square', f, f, 0.16, 0.06), i * 110)); },
@@ -383,6 +430,9 @@
   let env = null, envAt = 0, envDone = false, mietek = null, nextMietekAt = 0, duet = null, nextDuetAt = 0;
   let news = null, lastNewsT = -99, donutPending = false, toasts = [], G = {}, clockMin = 360, rank = '', shareFile = null, boardPos = -1;
   let achieved = LS.get('osiagniecia', {}), board = LS.get('tablica', []);
+  let audit = null, auditAt = 0, power = null, powerAt = 0, puddles = [], nextPuddleAt = 0, slipT = 0, lens = null;
+  let shiftNo = 0, shiftMul = 1, shiftStart = null, lastHit = '', lastHitAt = '', protocol = [], protoNo = 0;
+  let bestEver = LS.get('najlepsze', { score: 0, started: 0, streak: 0 }), hat = LS.get('czapka', 0);
   const PK = () => female ? 'postac/k_' : 'postac/';
   const PORTRAIT = () => female ? 'tlo/zasluzona' : 'tlo/zasluzony';
 
@@ -391,8 +441,10 @@
     goal = GOALS[((dayNo() % GOALS.length) + GOALS.length) % GOALS.length]; goalDone = false; goalFailed = false;
     streak = 0; mult = 1; djT = 0; fatT = 0; donuts = []; donutAt = lrint(35, 70); donutT = 0; donutDone = false;
     env = null; envAt = lrint(60, 110); envDone = false; mietek = null; nextMietekAt = lrint(25, 45); duet = null; nextDuetAt = lrint(40, 70);
-    news = null; lastNewsT = -99; donutPending = false; G = { cigs: 0, sleeps: 0, caught: 0, donuts: 0, env: 0, maxStreak: 0, lost: 0 };
+    news = null; lastNewsT = -99; donutPending = false; G = { cigs: 0, sleeps: 0, caught: 0, donuts: 0, env: 0, maxStreak: 0, lost: 0, missed: 0 };
     clockMin = 360; rank = ''; shareFile = null; boardPos = -1;
+    audit = null; auditAt = lrint(55, 85); power = null; powerAt = lrint(28, 45); puddles = []; nextPuddleAt = lrint(18, 30); slipT = 0; lens = null;
+    shiftNo = 0; shiftMul = 1; shiftStart = { started: 0, missed: 0, streak: 0, score: 0 }; lastHit = ''; lastHitAt = ''; protocol = [];
     P = { x: PLAYER_X, y: FEET_Y, vy: 0, air: false, inv: 0, buf: 0, anim: 0, treat: null, dj: false };
     machines = []; obstacles = []; particles = []; texts = [];
     speed = SPEED0; time = 0; score = 0; lives = LIVES; halfLens = 0; wallX = 0; floorX = 0; shakeT = 0; dyingT = 0;
@@ -401,7 +453,7 @@
     fotoDone = false; medalDone = false; hasMedal = false; foto = null; wallFoto = false; nextItem = lrnd(2, 5); nextPhoto = rnd(8, 15); pauseT = 0; pauseKind = '';
     specials = []; queued = []; water = []; nextWashAt = lrint(20, 30); nextSleepAt = NIGHT_AT; passed = 0; due = ''; dimUntil = 0; night = false; nightA = 0;
     if (stopWater) { stopWater(); stopWater = null; }
-    nextObs = rnd(600, 1000); newBest = false; recordShown = false; startBest = best;
+    nextObs = lrnd(600, 1000); newBest = false; recordShown = false; startBest = best;
     let x = rnd(700, 1000);
     while (x < W + 1800) x = addMachine(x);
     nextMachineX = x;
@@ -418,7 +470,7 @@
       : lrnd(1000, 2200);                        // długo nic
     return x + a.w * MK + gap;
   }
-  let nextMachineX = 0;
+  let nextMachineX = 0, cartWanted = false;
 
   // Próbuje postawić przeszkodę za prawą krawędzią ekranu. Zwraca 0, jeśli się udało,
   // albo o ile trzeba ją przesunąć, żeby nie stała w miejscu lądowania po skoku do maszyny.
@@ -430,11 +482,22 @@
       const ww = IMG['przeszkody/' + def.id].w * S;
       return x + def.wall * ww > m.x + m.def.body[0] * m.w - 20 && x < m.x + m.def.body[1] * m.w + 20; }))
       while (def.wall) def = pickObstacle();
-    const a = IMG['przeszkody/' + def.id];
-    const w = a.w * S, h = a.h * S;
-    const hx0 = x + def.hb[0] * w, hx1 = x + def.hb[1] * w;
     const v = Math.min(SPEED_CAP, speed * 1.1);
     const land = v * AIR, react = v * REACTION;
+    // wózek z soczewkami: od 15 maszyn, czasem zamiast zwykłej przeszkody
+    if (!def.wall && passed >= 15 && (cartWanted || lr() < 0.14)) {
+      const cw = IMG['przeszkody/' + CART.id].w * S, cx0 = x + CART.hb[0] * cw;
+      const catchUp = CART.move * (cx0 - P.x) / (speed + CART.move);       // o ile dogoni przeszkodę przed sobą
+      const prev = obstacles[obstacles.length - 1];
+      const gapPrev = prev ? cx0 - (prev.x + prev.def.hb[1] * prev.w) : 1e9, need = speed * (AIR + REACTION) + 140 + catchUp;
+      if (gapPrev > need) { def = CART; cartWanted = false; }
+      else { cartWanted = true; return need - gapPrev + 10; }          // wózek pojedzie, jak zrobi się luz
+    }
+    const a = IMG['przeszkody/' + def.id];
+    const w = a.w * S, h = a.h * S;
+    // jadący wózek liczymy tam, gdzie będzie, gdy dojedzie do operatora (maszyny stoją w miejscu)
+    const shift = def.move ? def.move * (x + def.hb[0] * w - P.x) / (speed + def.move) : 0, wide = def.move ? def.move * AIR : 0;
+    const hx0 = x + def.hb[0] * w - shift - wide, hx1 = x + def.hb[1] * w - shift + wide;
     // Karczer i materac: przed nimi i za nimi luz
     for (const sp of specials) {
       if (hx1 > sp.x - 300 && hx0 < sp.x + sp.w + land * 0.5 + react + 200) return sp.x + sp.w + land * 0.5 + react + 220 - hx0;
@@ -442,12 +505,12 @@
     for (const m of machines) {
       if (m.running || m.missed) continue;
       const z0 = m.x + m.def.zone[0] * m.w, z1 = m.x + m.def.zone[1] * m.w;
-      if (hx0 >= z0 + 10 && hx1 <= z1 - 10) continue;     // stoi w oknie maszyny: jeden skok załatwia oba
+      if (!def.move && hx0 >= z0 + 10 && hx1 <= z1 - 10) continue;     // stoi w oknie maszyny: jeden skok załatwia oba
       // zakazana jest tylko strefa lądowania po skoku z okna (od najwcześniejszego do najpóźniejszego) + czas reakcji;
       // przeszkodę przed maszyną i w łuku skoku widać zawczasu, więc da się dobrać moment wybicia
       if (hx1 > z0 + land - 60 && hx0 < z1 + land + react) return (z1 + land + react) - hx0 + 20;
     }
-    obstacles.push({ def, x, w, h, y: FEET_Y - h * def.ground, bob: Math.random() * 6 });
+    obstacles.push({ def, x, w, h, y: FEET_Y - h * def.ground, bob: Math.random() * 6, v: def.move || 0 });
     return 0;
   }
 
@@ -494,7 +557,7 @@
     counterFlash = Math.max(0, counterFlash - dt);
     if (state === 'dying') {
       dyingT += dt; updateFx(dt, 0);
-      if (dyingT >= DEATH_SHAKE) { state = 'over'; overT = 0; onOver(); }
+      if (dyingT >= DEATH_SHAKE) { state = 'over'; overT = 0; typedN = 0; onOver(); }
       return;
     }
     if (state !== 'play') { overT += dt; return; }
@@ -502,8 +565,8 @@
     zakazT = Math.max(0, zakazT - dt); flashA = Math.max(0, flashA - dt * 1.8);
     if (pauseT > 0) { updateGrazyna(dt, 0); updatePause(dt); return; }     // przerwa: świat stoi
     time += dt;
-    slowT = Math.max(0, slowT - dt); djT = Math.max(0, djT - dt); fatT = Math.max(0, fatT - dt);
-    speed = Math.min(SPEED_CAP, Math.min(SPEED_MAX, SPEED0 + time * ACCEL) * coffeeMul) * (slowT > 0 ? SLOW_MUL : 1) * (fatT > 0 ? FAT_MUL : 1);
+    slowT = Math.max(0, slowT - dt); slipT = Math.max(0, slipT - dt); djT = Math.max(0, djT - dt); fatT = Math.max(0, fatT - dt);
+    speed = Math.min(SPEED_CAP, Math.min(SPEED_MAX, SPEED0 + time * ACCEL) * coffeeMul) * (slowT > 0 ? SLOW_MUL : 1) * (fatT > 0 ? FAT_MUL : 1) * (slipT > 0 ? SLIP_MUL : 1) * shiftMul;
     updateGrazyna(dt, speed * dt);
     const dx = speed * dt;
     wallX = (wallX - dx * 0.45) % W;
@@ -535,13 +598,19 @@
         const tier = COMBO.find(c => streak >= c[0]), nm = tier ? tier[1] : 1;
         if (nm > mult) { say(tier[2], W / 2, 210, '#ff8a1e'); sfx.combo(); shake(0.25, 8); }
         mult = nm; score += mult;
+        if (audit) { score += mult; if (audit.t > 1) say('AUDYT ×2', W / 2, 300, '#7fd3ff'); }
         // rekord padł w trakcie zmiany
         if (!recordShown && startBest > 0 && score > startBest) {
           recordShown = true; recordFlash = 2.2; sfx.record();
         }
         const wx = m.x + (m.def.zone[0] + m.def.zone[1]) / 2 * m.w;
         burst(wx, MACH_BASE_Y - m.h * 0.55, 26, ['#ffffff', '#f4f3ee', '#cfe3ee'], 420, 120);
-        say(mult > 1 ? '+' + mult + '!' : START_TEXTS[Math.floor(Math.random() * START_TEXTS.length)], wx, MACH_BASE_Y - m.h - 20, mult > 2 ? '#ff8a1e' : '#4cc35a');
+        const st = START_TEXTS[Math.floor(Math.random() * START_TEXTS.length)];
+        say(mult > 1 ? '+' + mult + '!' : st, wx, MACH_BASE_Y - m.h - 20, mult > 2 ? '#ff8a1e' : '#4cc35a');
+        if (Math.random() < 0.22) speak(st, OPV(), false, true);
+        // czasem z uruchomionej maszyny wyskakuje gotowa soczewka
+        if (!lens && !locked() && started > 5 && lr() < 0.18)
+          lens = { x: wx, y: MACH_BASE_Y - m.h * 0.75, vx: 340, vy: -620, rot: 0, t: 0 };
       }
       // kara: okno maszyny minęło operatora, a ona dalej stoi otwarta
       if (!m.running && !m.missed && z1 < P.x - 50 && state === 'play') {
@@ -551,7 +620,11 @@
         if (streak >= COMBO[1][0]) say('SERIA PRZERWANA!', W / 2, 250, '#9aa0a6');
         streak = 0; mult = 1;
         // kara: minus punkt (licznik nie schodzi poniżej zera)
-        if (score > 0) { score--; say('-1', W - 160, 150, '#e1302b'); }
+        G.missed = (G.missed || 0) + 1;
+        if (audit) {               // audytor wszystko notuje
+          audit.bad++; score = Math.max(0, score - AUDIT_FINE); say('-' + AUDIT_FINE + ' NIEZGODNOŚĆ!', W - 220, 150, '#e1302b');
+          setTimeout(() => speak('Odnotowano niezgodność.', 'audyt', true), 900);
+        } else if (score > 0) { score--; say('-1', W - 160, 150, '#e1302b'); }
         counterFlash = 0.6; sfx.miss(); shake(0.2, 10);
       }
     }
@@ -561,7 +634,8 @@
     if (nextMachineX < W + 1800) nextMachineX = addMachine(Math.max(nextMachineX, W + 60));
 
     // przeszkody
-    if (!due && !specials.length && !donutPending && donutT <= 0) nextObs -= dx;   // przy pączkach podłoga wolna     // przed Karczerem / materacem droga musi być pusta
+    const fajrantDue = passed >= Math.ceil((shiftNo + 1) * SHIFT_LEN);
+    if (!due && !specials.length && !donutPending && donutT <= 0 && !fajrantDue) nextObs -= dx;   // przy pączkach podłoga wolna     // przed Karczerem / materacem droga musi być pusta
     if (nextObs <= 0) {
       const delay = tryObstacle();
       if (delay > 0) nextObs = delay;                // przesuń za strefę lądowania
@@ -574,7 +648,8 @@
     }
     const pb = playerBox();
     for (const o of obstacles) {
-      o.x -= dx;
+      o.x -= dx + o.v * dt;
+      if (o.v && !o.heard && o.x < W) { o.heard = true; sfx.rattle(); }
       if (!o.hit && P.inv <= 0 && state === 'play') {
         const hx0 = o.x + o.def.hb[0] * o.w, hx1 = o.x + o.def.hb[1] * o.w, hy0 = o.y + o.def.hb[2] * o.h;
         if (pb.x1 > hx0 && pb.x0 < hx1 && pb.y1 > hy0) hit(o);
@@ -625,6 +700,12 @@
     const nearFree = !obstacles.some(o => o.x + o.w > P.x - 60 && o.x < P.x + 700) && !P.air && !specials.length;
     if (!fotoDone && started >= FOTO_AT && nearFree) { fotoDone = true; startPause('foto'); updateFx(dt, dx); return; }
     if (!medalDone && passed >= MEDAL_AT && nearFree) { medalDone = true; startPause('medal'); updateFx(dt, dx); return; }
+    // fajrant: koniec 8-godzinnej zmiany (14:00, 22:00, 6:00...)
+    if (passed >= Math.ceil((shiftNo + 1) * SHIFT_LEN) && nearFree && !audit && !power && donutT <= 0 && !donutPending) {
+      shiftNo++; startPause('fajrant');
+      announceSpeak('Fajrant! ' + shiftName2(shiftNo) + ', do roboty!');
+      updateFx(dt, dx); return;
+    }
 
     // fanty do złapania: fajki po 20 maszynach, kawa od 30
     if (started >= CIG_AT) {
@@ -704,6 +785,16 @@
 
     updateMietek(dt, dx);
     updateDuet(dt);
+    updateAudit(dt);
+    updatePower(dt, free);
+    updatePuddles(dt, dx, free);
+    updateLens(dt, pb);
+    // najlepsze wyniki (do szafki) - nowe nakrycie głowy od razu w trakcie zmiany
+    const nb = { score: Math.max(bestEver.score, score), started: Math.max(bestEver.started, started), streak: Math.max(bestEver.streak, G.maxStreak) };
+    if (nb.score !== bestEver.score || nb.started !== bestEver.started || nb.streak !== bestEver.streak) {
+      HATS.forEach(h => { if (!h[3](bestEver) && h[3](nb)) { toasts.push({ title: 'SZAFKA', str: h[1], sub: 'nowe nakrycie głowy w szafce (menu)', t: 0 }); setTimeout(sfx.ach, 200); } });
+      bestEver = nb; LS.set('najlepsze', bestEver);
+    }
 
     // wyzwanie dnia
     if (daily && !goalDone && !goalFailed) {
@@ -723,6 +814,80 @@
 
   // ważny komunikat: duży baner z obrazkiem; zwykły: dymek z głośnika (tylko w przerwach)
   function announce(str, icon, spoken) { news = { str, icon, big: true, t: 0, dur: 3 }; sfx.chime(); speak(spoken || str); }
+  function announceSpeak(str) { speak(str); }
+  const shiftName2 = n => ['Zmiana poranna', 'Zmiana popołudniowa', 'Zmiana nocna'][n % 3];
+  const SHIFT_NAMES = ['RANNA', 'POPOŁUDNIOWA', 'NOCNA'], SHIFT_GEN = ['RANNEJ', 'POPOŁUDNIOWEJ', 'NOCNEJ'];
+
+  // audyt ISO: przez 15 s audytor chodzi za operatorem; włączona maszyna x2, ominięta -3
+  function updateAudit(dt) {
+    if (!audit && passed >= auditAt && !specials.length && !due && donutT <= 0 && !donutPending && !power) {
+      audit = { t: 0, bad: 0, done: false };
+      auditAt = passed + lrint(70, 110);
+      announce('AUDYT ISO!', 'postac/audytor', 'Uwaga! Audyt ISO na hali!');
+    }
+    if (!audit) return;
+    audit.t += dt;
+    if (!audit.done && audit.t >= AUDIT_TIME) {
+      audit.done = true;
+      if (!audit.bad) { score += AUDIT_BONUS; say('CERTYFIKAT! +' + AUDIT_BONUS, W / 2, 260, '#4cc35a'); sfx.record(); speak('Certyfikat przyznany.', 'audyt'); }
+      else { say('NIEZGODNOŚCI: ' + audit.bad, W / 2, 260, '#e1302b'); speak('Niezgodności: ' + audit.bad + '. Raport idzie do prezesa.', 'audyt'); }
+    }
+    if (audit.t > AUDIT_TIME + 1.4) audit = null;
+  }
+  // awaria prądu: kilka sekund ciemności, widać tylko świecące przeszkody i okna maszyn
+  function updatePower(dt, free) {
+    if (!power && passed >= powerAt && free && donutT <= 0 && !donutPending && !audit && pauseT <= 0) {
+      power = { t: 0 }; powerAt = passed + lrint(40, 70);
+      sfx.powerDown(); speak(female ? 'Kto zgasił światło?!' : 'Kto zgasił światło?!', OPV());
+    }
+    if (!power) return;
+    power.t += dt;
+    if (power.t >= POWER_TIME && !power.up) { power.up = true; sfx.powerUp(); }
+    if (power.t >= POWER_TIME + 0.4) power = null;
+  }
+  const powerDark = () => {
+    if (!power) return 0;
+    const t = power.t, fl = (Math.sin(t * 60) > 0 ? 1 : 0.3);
+    if (t < 0.45) return 0.86 * fl;                    // mruga i gaśnie
+    if (t < POWER_TIME) return 0.86;
+    return 0.86 * (1 - (t - POWER_TIME) / 0.4) * fl;  // zapala się z mruganiem
+  };
+  // rozlane chłodziwo: wbiegnięcie = kilka sekund ślizgu (szybciej, dalsze skoki)
+  function updatePuddles(dt, dx, free) {
+    if (passed >= nextPuddleAt && free && donutT <= 0 && !donutPending && !obstacles.some(o => o.x > W - 200)) {
+      nextPuddleAt = passed + lrint(30, 50);
+      puddles.push({ x: W + 40, w: 380, ph: Math.random() * 6 });
+    }
+    for (const pd of puddles) {
+      pd.x -= dx;
+      if (!pd.used && !P.air && P.x + 30 > pd.x + 40 && P.x < pd.x + pd.w - 40) {
+        pd.used = true; slipT = SLIP_TIME; sfx.splash();
+        say('ŚLISKO!', P.x + 40, P.y - 330, '#5ad1c4'); speak(female ? 'Ojej, ślisko!' : 'Łooo, ślisko!', OPV());
+        burst(P.x + 20, FEET_Y - 4, 16, ['#8fe0d6', '#ffffff'], 300, 160);
+      }
+    }
+    puddles = puddles.filter(pd => pd.x + pd.w > -60);
+    if (slipT > 0 && !P.air && Math.random() < 0.5)
+      particles.push({ x: P.x + rnd(-30, 40), y: FEET_Y - 2, vx: rnd(-260, -80), vy: rnd(-260, -80), r: rnd(2, 4), c: '#8fe0d6', life: 0.4, t: 0 });
+  }
+  // soczewka wyskoczyła z maszyny: łuk w górę i z powrotem nad operatora - złap w skoku, bo się stłucze
+  function updateLens(dt, pb) {
+    const L = lens; if (!L) return;
+    L.t += dt; L.x += L.vx * dt; L.vx -= 400 * dt; L.vy += 700 * dt; L.y += L.vy * dt; L.rot += dt * 7;
+    if (P.air && Math.abs(L.x - P.x) < 70 && L.y > pb.y0 - 30 && L.y < pb.y1) {
+      lens = null; score += LENS_POINTS; sfx.coin();
+      say('SOCZEWKA! +' + LENS_POINTS, P.x + 40, P.y - 330, '#7fd3ff'); speak(female ? 'Mam ją!' : 'Mam ją!', OPV(), false, true);
+      burst(L.x, L.y, 12, ['#bfe3f2', '#ffffff'], 260, 60);
+      return;
+    }
+    if (L.y >= FEET_Y - 8) {
+      lens = null; sfx.glass();
+      burst(L.x, FEET_Y - 8, 22, ['#bfe3f2', '#ffffff', '#8fb3d1'], 340, 260);
+      say('TRZASK!', Math.max(140, L.x), FEET_Y - 120, '#e1302b');
+      speak('Soczewka za trzy stówy!', 'boss');
+    }
+  }
+
   function radioChatter(kind) {
     if (news || time - lastNewsT < 10) return;
     lastNewsT = time;
@@ -742,9 +907,12 @@
   if (hasTts) { pickVoice(); speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', pickVoice); }
   // who: '' radiowęzeł, 'boss' kierownik (nisko, wrzaskliwie), 'gz' Grażyna (wysoko), 'mietek' (szybko, z werwą)
   // queue = nie przerywa poprzedniej kwestii
-  const VOICES = { '': [1.05, 0.8], boss: [1.2, 0.45], gz: [1.1, 1.6], mietek: [1.3, 0.7] };
-  function speak(str, who, queue) {
+  const VOICES = { '': [1.05, 0.8], boss: [1.2, 0.45], gz: [1.1, 1.6], mietek: [1.3, 0.7], audyt: [0.9, 0.6], op: [1.15, 0.9], opk: [1.15, 1.35] };
+  const OPV = () => female ? 'opk' : 'op';
+  // low = mało ważne (okrzyk przy maszynie): nie przerywa, gdy ktoś już mówi
+  function speak(str, who, queue, low) {
     if (!hasTts || !lektor || !musicOn || paused || state !== 'play') return;
+    if (low && speechSynthesis.speaking) return;
     if (!plVoice) pickVoice();
     if (!plVoice) return;
     // napisy są WIELKIMI literami - syntezator mógłby je literować, więc czyta zwykłe zdanie
@@ -764,7 +932,7 @@
     if (achieved[id]) return;
     achieved[id] = true; LS.set('osiagniecia', achieved);
     const a = ACH.find(x => x[0] === id);
-    toasts.push({ str: a[1], sub: a[2], t: 0 }); setTimeout(sfx.ach, 200);
+    toasts.push({ title: 'OSIĄGNIĘCIE', str: a[1], sub: a[2], t: 0 }); setTimeout(sfx.ach, 200);
   }
 
   // Grażyna wychyla się z gotowym tekstem (np. przegapiona premia)
@@ -838,8 +1006,22 @@
   }
 
   // ------------------------------------------------------------ koniec zmiany: stanowisko, tablica, pochwal się
+  // protokół powypadkowy (pisany na maszynie na ekranie końca)
+  function makeProtocol() {
+    const f = female ? 1 : 0, pick = a => a[Math.floor(Math.random() * a.length)];
+    const who = (female ? 'pracownica ' : 'pracownik ') + (LS.get('imie', '') || 'N.N.');
+    const cause = (CAUSES[lastHit] || ['zmęczył się normą', 'zmęczyła się normą'])[f];
+    const w1 = pick(WITNESSES); let w2 = pick(WITNESSES); while (w2 === w1) w2 = pick(WITNESSES);
+    const g = female ? ['wypaliła', 'wypiła', 'zjadła', 'drzemała'] : ['wypalił', 'wypił', 'zjadł', 'drzemał'];
+    const extra = G.cigs >= 2 ? 'Wcześniej ' + g[0] + ' ' + G.cigs + ' papierosy.' : coffees >= 3 ? 'Wcześniej ' + g[1] + ' ' + coffees + ' kawy. Ręce się trzęsły.'
+      : G.donuts >= 3 ? 'Wcześniej ' + g[2] + ' ' + G.donuts + ' pączków.' : G.sleeps ? 'Wcześniej ' + g[3] + ' na materacu.' : 'Przyczyna: pośpiech i norma.';
+    protoNo = Math.floor(rnd(100, 9999));
+    protocol = ['Dnia ' + today() + ' o godz. ' + (lastHitAt || hhmm()) + ' ' + who + ' ' + cause + '.', 'Świadkowie: ' + w1 + ', ' + w2 + '.', extra,
+      'Wnioski: ' + pick(CONCLUSIONS), 'Sporządziła: Grażyna (BHP)'];
+  }
   function onOver() {
     rank = rankOf(score);
+    makeProtocol();
     makeShare();
     const qual = score > 0 && (board.length < 10 || score > board[board.length - 1].s);
     if (qual) showName();
@@ -899,8 +1081,14 @@
     o(rank, 560, 385, 50, '#ff8a1e');
     const got = ACH.filter(a => achieved[a[0]]).length;
     o('Osiągnięcia: ' + got + '/' + ACH.length + (hasMedal ? '   Medal: TAK' : ''), 560, 450, 30, '#ffffff');
-    if (daily) o('Wyzwanie dnia ' + today() + (goalDone ? ': ZALICZONE' : ''), 560, 500, 28, '#7fd3ff');
-    o('Pobijesz mnie?', 560, 570, 40, '#f2c230');
+    if (daily) o('Wyzwanie dnia ' + today() + (goalDone ? ': ZALICZONE' : ''), 560, 492, 26, '#7fd3ff');
+    if (lastHit && CAUSES[lastHit]) {
+      g.font = 'italic bold 24px "Courier New", monospace'; g.fillStyle = '#ffe9a8'; g.textAlign = 'left';
+      const words = ('Protokół: ' + CAUSES[lastHit][female ? 1 : 0] + '.').split(' '); let line = '', yy = 530;
+      for (const w of words) { const tt = line ? line + ' ' + w : w; if (g.measureText(tt).width > 600 && line) { g.fillText(line, 560, yy); yy += 28; line = w; } else line = tt; }
+      g.fillText(line, 560, yy);
+      o('Pobijesz mnie?', 920, 605, 30, '#f2c230');
+    } else o('Pobijesz mnie?', 560, 570, 40, '#f2c230');
     c.toBlob(b => { if (b) shareFile = new File([b], 'operator-cnc.png', { type: 'image/png' }); }, 'image/png');
   }
   const maszyn = n => n === 1 ? 'maszynę' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? 'maszyny' : 'maszyn';
@@ -985,6 +1173,7 @@
         burst(P.x + 10, P.y - 150, 20, ['#f2c94c', '#ffffff', '#e1302b'], 380, 160); }
       if (el >= 2.9 && pauseFx === 2) { pauseFx = 3; sfx.pat(); say('DOBRA ROBOTA!', P.x - 140, P.y - 380, '#ffffff'); speak('Dobra robota!', 'boss'); }
     }
+    if (pauseKind === 'fajrant' && el >= 0.05 && pauseFx === 0) { pauseFx = 1; sfx.siren(); }
     if (pauseKind === 'spi') {
       snoreT -= dt;
       if (snoreT <= 0) { snoreT = 1.7; snore(); const sl = sleepPos(); say('Z', sl.x + 110 + rnd(-10, 10), sl.y + 10, '#ffffff'); }
@@ -1017,6 +1206,10 @@
       }
       if (pauseKind === 'pali') { slowT = SLOW_TIME; chain = 0; say('WOLNIEJ...', P.x + 60, P.y - 330, '#9aa0a6'); }
       if (pauseKind === 'foto') { fotoEnd(); }
+      if (pauseKind === 'fajrant') {
+        shiftMul *= SHIFT_MUL; say('TEMPO +5%', P.x + 60, P.y - 330, '#4cc35a');
+        shiftStart = { started, missed: G.missed || 0, streak: 0, score };
+      }
       if (pauseKind === 'medal') { say('DO ROBOTY!', P.x + 80, P.y - 330, '#4cc35a'); speak('Do roboty!', 'boss'); }
       if (queued.length) { startPause(queued.shift()); return; }
       if (pauseKind === 'kawa') {
@@ -1126,8 +1319,10 @@
   function shake(dur, amp) { shakeT = dur; shakeDur = dur; shakeAmp = amp; }
 
   function hit(o) {
-    o.hit = true; P.inv = 1.6;
-    say(HIT_TEXTS[Math.floor(Math.random() * HIT_TEXTS.length)], P.x + 30, P.y - 330, '#e1302b');
+    o.hit = true; P.inv = 1.6; lastHit = o.def.id; lastHitAt = hhmm();
+    const ht = o.v ? 'MOJE SOCZEWKI!' : HIT_TEXTS[Math.floor(Math.random() * HIT_TEXTS.length)];
+    say(ht, P.x + 30, P.y - 330, '#e1302b'); speak(ht, OPV());
+    if (o.v) burst(o.x + o.w / 2, o.y + 20, 16, ['#bfe3f2', '#ffffff'], 380, 220);
     loseLens(0.35);
   }
 
@@ -1136,6 +1331,7 @@
     burst(P.x + 40, P.y - 140, 18, ['#cfe3ee', '#ffffff', '#a9c6d6'], 380, 200);
     if (lives <= 0) {
       lives = 0; state = 'dying'; dyingT = 0; sfx.over(); hush();
+      power = null; audit = null; lens = null; slipT = 0;
       if (stopWater) { stopWater(); stopWater = null; }
       shake(DEATH_SHAKE, 30);                        // trzęsie się 3 s, potem ekran końca
       if (score > best) { best = score; newBest = true; try { localStorage.setItem('operatorCNC_rekord', best); } catch (e) { /* */ } }
@@ -1327,6 +1523,17 @@
       }
     }
 
+    // rozlane chłodziwo na podłodze
+    for (const pd of puddles) {
+      if (pd.x > W + 20 || pd.x + pd.w < -20) continue;
+      const cx = pd.x + pd.w / 2, cy = FEET_Y - 2;
+      ctx.fillStyle = 'rgba(90,209,196,0.55)'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.ellipse(cx, cy, pd.w / 2, 20, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      ctx.beginPath(); ctx.ellipse(cx - pd.w * 0.18, cy - 6, pd.w * 0.12, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(cx + pd.w * 0.2, cy + 4, pd.w * 0.06, 3, 0, 0, Math.PI * 2); ctx.fill();
+      if (!pd.used) outlined('CHŁODZIWO!', cx, cy - 40 + Math.sin(t * 5 + pd.ph) * 4, 26, '#5ad1c4');
+    }
     // pora dnia: rano ciepło, po południu pomarańczowo, nocą granatowo
     const tint = dayTint();
     if (tint[3] > 0.004) { ctx.fillStyle = `rgba(${tint[0]},${tint[1]},${tint[2]},${tint[3]})`; ctx.fillRect(0, 0, W, H); }
@@ -1336,6 +1543,20 @@
       const gr = ctx.createRadialGradient(P.x + 80, FEET_Y - 120, 40, P.x + 80, FEET_Y - 120, 420);
       gr.addColorStop(0, `rgba(255,236,170,${nightA * 0.35})`); gr.addColorStop(1, 'rgba(255,236,170,0)');
       ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+    }
+    // awaria prądu: ciemno, świecą tylko przeszkody (poświata) i okienka maszyn
+    const pdk = powerDark();
+    if (pdk > 0.01) {
+      ctx.fillStyle = `rgba(4,5,10,${pdk})`; ctx.fillRect(0, 0, W, H);
+      for (const m of machines) {
+        if (m.x > W || m.x + m.w < 0) continue;
+        const z0 = m.x + m.def.zone[0] * m.w, z1 = m.x + m.def.zone[1] * m.w, top = MACH_BASE_Y - m.h * 0.86, bot = MACH_BASE_Y - m.h * 0.2;
+        ctx.strokeStyle = m.running ? `rgba(76,195,90,${pdk})` : `rgba(255,214,64,${pdk * (0.7 + 0.3 * Math.sin(t * 8))})`;
+        ctx.lineWidth = 6; ctx.setLineDash([18, 12]); ctx.strokeRect(z0, top, z1 - z0, bot - top); ctx.setLineDash([]);
+      }
+      if (power && power.t < POWER_TIME && Math.floor(t * 3) % 2 === 0) outlined('AWARIA PRĄDU!', W / 2, 250, 54, '#e1302b');
+      // czerwona lampka awaryjna
+      ctx.fillStyle = `rgba(255,40,30,${0.5 + 0.5 * Math.sin(t * 10)})`; ctx.beginPath(); ctx.arc(W / 2, 40, 16, 0, Math.PI * 2); ctx.fill();
     }
     for (const o of obstacles) if (!o.def.wall) drawObstacle(o, t);
 
@@ -1396,6 +1617,23 @@
       }
     }
 
+    // soczewka, która wyskoczyła z maszyny
+    if (lens) {
+      const g = glow('ui/soczewka_pelna', 0.5), a = IMG['ui/soczewka_pelna'];
+      ctx.globalAlpha = 0.8; ctx.drawImage(g, lens.x - a.w * 0.25 - GLOW_PAD, lens.y - a.h * 0.25 - GLOW_PAD, g.width / Q, g.height / Q); ctx.globalAlpha = 1;
+      ctx.save(); ctx.translate(lens.x, lens.y); ctx.rotate(lens.rot);
+      ctx.drawImage(sprite('ui/soczewka_pelna', 0.5), -a.w * 0.25, -a.h * 0.25, a.w * 0.5, a.h * 0.5); ctx.restore();
+    }
+    // audytor ISO chodzi krok za operatorem
+    if (audit) {
+      const el = audit.t, walk = Math.abs(Math.sin(el * 9)) * -6, spot = P.x - 250;
+      let ax = spot, flip = false;
+      if (el < 1.2) ax = lerpN(-220, spot, el / 1.2);
+      else if (el > AUDIT_TIME) { ax = lerpN(spot, -260, (el - AUDIT_TIME) / 1.2); flip = true; }
+      drawFigure('postac/audytor', ax, FEET_Y, flip, pauseT > 0 ? 0 : walk);
+      if (el > 1.2 && el < AUDIT_TIME && Math.floor(el * 1.5) % 4 === 0) outlined('*notuje*', ax + 40, FEET_Y - 345, 24, '#d8d4cc');
+    }
+
     const sleeping = state === 'play' && pauseT > 0 && pauseKind === 'spi';
     // cień operatora
     const lift = Math.min(1, (FEET_Y - P.y) / 260);
@@ -1406,7 +1644,7 @@
     let key;
     if (state === 'start' || state === 'menu') key = 'stoi';
     else if (state === 'dying' || state === 'over') key = 'skacze';
-    else if (pauseT > 0 && (pauseKind === 'foto' || pauseKind === 'medal')) key = 'stoi';
+    else if (pauseT > 0 && (pauseKind === 'foto' || pauseKind === 'medal' || pauseKind === 'fajrant')) key = 'stoi';
     else if (pauseT > 0) key = pauseKind === 'myje' ? 'myje' : pauseKind === 'spi' ? 'spi'
       : (pauseKind === 'kawa' && PAUSE - pauseT > 1.05) ? 'stoi' : pauseKind === 'kawa' ? 'pije' : 'pali';
     else if (P.air) key = 'skacze';
@@ -1420,8 +1658,12 @@
       let ox, oy;
       if (pose === 'spi') { const sl = sleepPos(); ox = sl.x; oy = sl.y + Math.sin(t * 3.7) * 2; }
       else { ox = P.x - 205 * S; oy = P.y - 574 * S + bobY; }
+      const tilt = slipT > 0 && !P.air && pauseT <= 0 && state === 'play';
+      if (tilt) { ctx.save(); ctx.translate(P.x, P.y); ctx.rotate(-0.16 + Math.sin(t * 14) * 0.04); ctx.translate(-P.x, -P.y); }
       draw(key, ox, oy, S);
+      drawHat(pose, ox, oy, S);
       if (hasMedal) drawMedal(MEDAL[pose] || MEDAL.stoi, ox, oy);
+      if (tilt) ctx.restore();
       if (djT > 0 && P.air && !P.dj && state === 'play') {     // podpowiedź: można skoczyć drugi raz
         ctx.globalAlpha = 0.5 + 0.4 * Math.sin(t * 12); outlined('↑↑', P.x + 10, P.y - 300, 34, '#7fd3ff'); ctx.globalAlpha = 1;
       }
@@ -1461,6 +1703,32 @@
     ctx.globalAlpha = 1;
   }
 
+  // nakrycie głowy z szafki (na obrazku postaci w ox,oy, skala k)
+  const hatOk = i => HATS[i] && HATS[i][3](bestEver);
+  function drawHat(pose, ox, oy, k, idx) {
+    const i = idx === undefined ? hat : idx;
+    if (!i || !hatOk(i)) return;
+    const hd = HEADS[pose] || HEADS.stoi, key = HATS[i][0];
+    ctx.save(); ctx.translate(ox + hd[0] * k, oy + hd[1] * k); ctx.rotate(hd[2] * Math.PI / 180);
+    ctx.drawImage(sprite(key, k), -130 * k, -190 * k, 260 * k, 260 * k); ctx.restore();
+  }
+  // fajrant: podsumowanie zmiany
+  function drawFajrant() {
+    const el = DUR.fajrant - pauseT, a = Math.min(1, el / 0.3, pauseT / 0.3);
+    ctx.save(); ctx.globalAlpha = Math.max(0, a);
+    ctx.fillStyle = 'rgba(27,23,20,0.82)'; ctx.fillRect(300, 120, 1000, 470);
+    ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 6; ctx.strokeRect(300, 120, 1000, 470);
+    const on = Math.floor(el * 4) % 2 === 0;
+    outlined('FAJRANT!', W / 2, 190, 90, on ? '#f2c230' : '#ffffff');
+    outlined('KONIEC ZMIANY ' + SHIFT_GEN[(shiftNo - 1) % 3], W / 2, 262, 38, '#ffffff');
+    const st = shiftStart || { started: 0, missed: 0, score: 0 };
+    const rows = [['Włączone maszyny', started - st.started], ['Ominięte maszyny', (G.missed || 0) - st.missed], ['Punkty na zmianie', score - st.score]];
+    ctx.font = 'bold 32px Arial, sans-serif'; ctx.textBaseline = 'middle';
+    rows.forEach(([l, v], i) => { ctx.textAlign = 'left'; ctx.fillStyle = '#d8d4cc'; ctx.fillText(l, 420, 330 + i * 50);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#3dff6a'; ctx.fillText(String(v), 1180, 330 + i * 50); });
+    outlined('Teraz: ZMIANA ' + SHIFT_NAMES[shiftNo % 3] + '  —  tempo +5%', W / 2, 540, 34, '#4cc35a');
+    ctx.restore();
+  }
   // zegar na ścianie naprawdę chodzi (sekundnik tyka co sekundę)
   function drawClock(x, y) {
     if (x < -60 || x > W + 60) return;
@@ -1519,7 +1787,8 @@
   function buttons() {
     if (state === 'menu') return [
       { id: 'm', x: 90, y: 150, w: 300, h: 380 }, { id: 'k', x: 420, y: 150, w: 300, h: 380 },
-      { id: 'normal', x: 90, y: 560, w: 630, h: 100 }, { id: 'daily', x: 90, y: 680, w: 630, h: 170 }];
+      { id: 'normal', x: 90, y: 560, w: 630, h: 100 }, { id: 'daily', x: 90, y: 680, w: 630, h: 170 },
+      ...HATS.map((h, i) => ({ id: 'hat' + i, x: 800 + i * 124, y: 742, w: 114, h: 112 }))];
     if (state === 'over') return [
       { id: 'again', x: 150, y: 590, w: 420, h: 92 }, { id: 'share', x: 590, y: 590, w: 420, h: 92 }, { id: 'menu', x: 1030, y: 590, w: 420, h: 92 }];
     return [];
@@ -1528,6 +1797,7 @@
   function pressBtn(id) {
     audio();
     if (id === 'm' || id === 'k') { female = id === 'k'; LS.set('postac', id); sfx.jump(); }
+    else if (id.startsWith('hat')) { const i = +id.slice(3); if (hatOk(i)) { hat = i; LS.set('czapka', i); sfx.jump(); } else sfx.miss(); }
     else if (id === 'normal') startGame(false);
     else if (id === 'daily') startGame(true);
     else if (id === 'again') { if (overT > 0.6) startGame(daily); }
@@ -1549,35 +1819,51 @@
       const sel = (b.id === 'k') === female;
       ctx.fillStyle = sel ? 'rgba(242,194,48,0.28)' : 'rgba(255,255,255,0.06)'; ctx.strokeStyle = sel ? '#f2c230' : '#6d7177'; ctx.lineWidth = sel ? 7 : 4;
       ctx.beginPath(); ctx.roundRect ? ctx.roundRect(b.x, b.y, b.w, b.h, 16) : ctx.rect(b.x, b.y, b.w, b.h); ctx.fill(); ctx.stroke();
-      const key = b.id === 'k' ? 'postac/k_stoi' : 'postac/stoi', a = IMG[key], k = 0.58;
-      draw(key, b.x + b.w / 2 - 205 * k, b.y + 300 - 574 * k + (sel ? Math.abs(Math.sin(t * 4)) * -6 : 0), k);
+      const key = b.id === 'k' ? 'postac/k_stoi' : 'postac/stoi', k = 0.58;
+      const px = b.x + b.w / 2 - 205 * k, py = b.y + 300 - 574 * k + (sel ? Math.abs(Math.sin(t * 4)) * -6 : 0);
+      draw(key, px, py, k); drawHat('stoi', px, py, k);
       outlined(b.id === 'k' ? 'OPERATORKA' : 'OPERATOR', b.x + b.w / 2, b.y + b.h - 40, 36, sel ? '#f2c230' : '#ffffff');
     }
     btn(B[2], 'ZWYKŁA ZMIANA', '#4cc35a');
     const g = GOALS[((dayNo() % GOALS.length) + GOALS.length) % GOALS.length], done = LS.get('wyzwanie', '') === today();
     btn(B[3], 'WYZWANIE DNIA', '#2a64b8', ['Ta sama trasa dla wszystkich (' + today() + ')', 'Cel: ' + g.txt + (done ? '  ✔' : '')]);
-    // tablica
-    const bx = 800, by = 40;
-    outlined('PRACOWNIK MIESIĄCA', bx + 370, by + 55, 46, '#f2c230');
-    ctx.font = 'bold 28px "Courier New", monospace'; ctx.textBaseline = 'middle';
-    if (!board.length) { ctx.fillStyle = '#9aa0a6'; ctx.textAlign = 'center'; ctx.fillText('Tablica pusta. Zapisz się pierwszy!', bx + 370, by + 130); }
-    board.slice(0, 6).forEach((e, i) => {
-      const y = by + 120 + i * 42;
+    // tablica (wspólna online, jeśli dostępna)
+    const bx = 800, by = 30, rows = board, online = false;
+    outlined('PRACOWNIK MIESIĄCA', bx + 370, by + 40, 42, '#f2c230');
+    ctx.font = 'bold 18px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = online ? '#7fd3ff' : '#9aa0a6';
+    ctx.fillText(online ? 'tablica wspólna dla wszystkich graczy' : 'tablica na tym urządzeniu', bx + 370, by + 74);
+    ctx.font = 'bold 26px "Courier New", monospace';
+    if (!rows.length) { ctx.fillStyle = '#9aa0a6'; ctx.fillText('Tablica pusta. Zapisz się pierwszy!', bx + 370, by + 120); }
+    rows.slice(0, 5).forEach((e, i) => {
+      const y = by + 110 + i * 36;
       ctx.fillStyle = i === 0 ? '#f2c230' : '#ffffff'; ctx.textAlign = 'left';
-      ctx.fillText((i + 1) + '. ' + e.n, bx + 20, y);
-      ctx.fillStyle = '#9aa0a6'; ctx.font = 'bold 20px Arial, sans-serif'; ctx.fillText(e.r || '', bx + 360, y + 2);
-      ctx.font = 'bold 28px "Courier New", monospace'; ctx.fillStyle = '#3dff6a'; ctx.textAlign = 'right'; ctx.fillText(String(e.s), bx + 730, y);
+      ctx.fillText((i + 1) + '. ' + String(e.n).slice(0, 14), bx + 20, y);
+      ctx.fillStyle = '#9aa0a6'; ctx.font = 'bold 18px Arial, sans-serif'; ctx.fillText(e.r || '', bx + 380, y + 2);
+      ctx.font = 'bold 26px "Courier New", monospace'; ctx.fillStyle = '#3dff6a'; ctx.textAlign = 'right'; ctx.fillText(String(e.s), bx + 730, y);
     });
-    // osiągnięcia
+    // osiągnięcia: 3 kolumny
     const got = ACH.filter(a => achieved[a[0]]).length;
-    outlined('OSIĄGNIĘCIA ' + got + '/' + ACH.length, bx + 370, 430, 40, '#4cc35a');
+    outlined('OSIĄGNIĘCIA ' + got + '/' + ACH.length, bx + 370, 330, 34, '#4cc35a');
     ACH.forEach(([id, name, desc], i) => {
-      const x = bx + (i % 2) * 375, y = 470 + Math.floor(i / 2) * 66, on = !!achieved[id];
-      ctx.fillStyle = on ? 'rgba(242,194,48,0.22)' : 'rgba(255,255,255,0.05)'; ctx.fillRect(x, y, 360, 58);
-      medalDisc(x + 30, y + 29, 18); if (!on) { ctx.fillStyle = 'rgba(40,40,40,0.75)'; ctx.beginPath(); ctx.arc(x + 30, y + 29, 20, 0, Math.PI * 2); ctx.fill(); }
+      const x = bx + (i % 3) * 248, y = 356 + Math.floor(i / 3) * 76, on = !!achieved[id];
+      ctx.fillStyle = on ? 'rgba(242,194,48,0.22)' : 'rgba(255,255,255,0.05)'; ctx.fillRect(x, y, 240, 70);
+      medalDisc(x + 24, y + 35, 15); if (!on) { ctx.fillStyle = 'rgba(40,40,40,0.75)'; ctx.beginPath(); ctx.arc(x + 24, y + 35, 17, 0, Math.PI * 2); ctx.fill(); }
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.font = 'bold 22px Arial, sans-serif'; ctx.fillStyle = on ? '#f2c230' : '#8a8f94'; ctx.fillText(name, x + 60, y + 18);
-      ctx.font = '18px Arial, sans-serif'; ctx.fillStyle = on ? '#ffffff' : '#7a7f84'; ctx.fillText(desc, x + 60, y + 42);
+      ctx.font = 'bold 18px Arial, sans-serif'; ctx.fillStyle = on ? '#f2c230' : '#8a8f94'; ctx.fillText(name, x + 46, y + 18);
+      ctx.font = '14px Arial, sans-serif'; ctx.fillStyle = on ? '#ffffff' : '#7a7f84';
+      wrap(desc, 186).slice(0, 2).forEach((l, k) => ctx.fillText(l, x + 46, y + 40 + k * 17));
+    });
+    // szafka
+    outlined('SZAFKA', bx + 370, 724, 30, '#f2c230');
+    B.filter(b => b.id.startsWith('hat')).forEach(b => {
+      const i = +b.id.slice(3), ok = hatOk(i), sel = hat === i;
+      ctx.fillStyle = sel ? 'rgba(242,194,48,0.3)' : 'rgba(255,255,255,0.06)'; ctx.strokeStyle = sel ? '#f2c230' : '#6d7177'; ctx.lineWidth = sel ? 5 : 3;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(b.x, b.y, b.w, b.h, 10) : ctx.rect(b.x, b.y, b.w, b.h); ctx.fill(); ctx.stroke();
+      if (i > 0) { ctx.globalAlpha = ok ? 1 : 0.25; ctx.drawImage(sprite(HATS[i][0], 0.5), 0, 0, IMG[HATS[i][0]].w * 0.5 * Q, 100 * Q, b.x + 2, b.y + 4, 110, 100 * 110 / 130); ctx.globalAlpha = 1; }
+      else outlined('—', b.x + b.w / 2, b.y + 44, 34, '#9aa0a6');
+      ctx.textAlign = 'center'; ctx.font = 'bold 13px Arial, sans-serif'; ctx.fillStyle = ok ? '#ffffff' : '#9aa0a6';
+      ctx.fillText(ok ? HATS[i][1] : HATS[i][2], b.x + b.w / 2, b.y + b.h - 13);
+      if (!ok) outlined('🔒', b.x + b.w - 20, b.y + 20, 20, '#ffffff');
     });
     ctx.textAlign = 'center';
   }
@@ -1636,7 +1922,7 @@
     ctx.fillStyle = 'rgba(27,23,20,0.9)'; ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.roundRect ? ctx.roundRect(W / 2 - 330, y - 50, 660, 100, 14) : ctx.rect(W / 2 - 330, y - 50, 660, 100); ctx.fill(); ctx.stroke();
     medalDisc(W / 2 - 280, y, 28);
-    outlined('OSIĄGNIĘCIE: ' + tt.str, W / 2 + 30, y - 16, 32, '#f2c230');
+    outlined(tt.title + ': ' + tt.str, W / 2 + 30, y - 16, 32, '#f2c230');
     ctx.font = '24px Arial, sans-serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(tt.sub, W / 2 + 30, y + 24);
     ctx.globalAlpha = 1;
     if (tt.t > 3.2) toasts.shift();
@@ -1695,7 +1981,10 @@
       ry += 40;
     }
     if (djT > 0) { outlined('PODWÓJNY SKOK ' + Math.ceil(djT) + ' s', W - 28, ry, 24, '#7fd3ff', 'right'); ry += 34; }
-    if (fatT > 0) outlined('PO PĄCZKACH ' + Math.ceil(fatT) + ' s', W - 28, ry, 24, '#ff9ec7', 'right');
+    if (fatT > 0) { outlined('PO PĄCZKACH ' + Math.ceil(fatT) + ' s', W - 28, ry, 24, '#ff9ec7', 'right'); ry += 34; }
+    if (slipT > 0) { outlined('ŚLIZG ' + Math.ceil(slipT) + ' s', W - 28, ry, 24, '#5ad1c4', 'right'); ry += 34; }
+    if (audit && audit.t < AUDIT_TIME) { outlined('AUDYT ISO ' + Math.ceil(AUDIT_TIME - audit.t) + ' s  (×2 / −3)', W - 28, ry, 26, '#7fd3ff', 'right'); ry += 36; }
+    if (shiftMul > 1) outlined('TEMPO +' + Math.round((shiftMul - 1) * 100) + '%', W - 28, ry, 20, '#d8d4cc', 'right');
   }
 
   // przycisk muzyki (obok soczewek)
@@ -1760,18 +2049,37 @@
     if (innerHeight > innerWidth) outlined('Obróć telefon poziomo', W / 2, 60, 40, '#e1302b');
   }
 
+  let typedN = 0;
   function drawOver(t) {
-    panel(110, 600);
-    outlined('KONIEC ZMIANY!', W / 2, 185, 96, '#e1302b');
-    outlined('WYNIK: ' + score + '   (uruchomione maszyny: ' + started + ')', W / 2, 275, 44, '#ffffff');
-    outlined('STANOWISKO: ' + rank, W / 2, 345, 50, '#ff8a1e');
-    if (newBest) {
-      const pulse = 1 + Math.sin(t * 8) * 0.05;
-      outlined(RECORD_TEXT, W / 2, 418, 52 * pulse, '#f2c230');
-    } else outlined('Rekord: ' + best, W / 2, 415, 36, '#ffffff');
-    let y = 478;
-    if (daily) { outlined('WYZWANIE DNIA: ' + (goalDone ? 'ZALICZONE ✔' : 'NIEZALICZONE'), W / 2, y, 32, goalDone ? '#4cc35a' : '#9aa0a6'); y += 46; }
-    if (boardPos >= 0) outlined('Jesteś #' + (boardPos + 1) + ' na tablicy PRACOWNIK MIESIĄCA!', W / 2, y, 30, '#f2c230');
+    panel(100, 610);
+    outlined('KONIEC ZMIANY!', W / 2, 160, 84, '#e1302b');
+    // protokół na kartce, pisany na maszynie
+    ctx.save(); ctx.translate(70, 225); ctx.rotate(-0.012);
+    ctx.fillStyle = '#f4efe1'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4; ctx.fillRect(0, 0, 720, 345); ctx.strokeRect(0, 0, 720, 345);
+    ctx.strokeStyle = 'rgba(80,120,200,0.25)'; ctx.lineWidth = 1.5;
+    for (let ly = 70; ly < 340; ly += 30) { ctx.beginPath(); ctx.moveTo(14, ly); ctx.lineTo(706, ly); ctx.stroke(); }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#1b1714';
+    ctx.font = 'bold 24px "Courier New", monospace'; ctx.fillText('PROTOKÓŁ POWYPADKOWY nr ' + protoNo + '/' + today().slice(0, 4), 360, 32);
+    ctx.textAlign = 'left'; ctx.font = 'bold 20px "Courier New", monospace';
+    const lines = []; protocol.forEach(p => wrap(p, 680).forEach(l => lines.push(l)));
+    const total = lines.reduce((a, l) => a + l.length, 0), want = Math.min(total, Math.floor(overT * 55));
+    if (want > typedN) { if (Math.floor(want / 3) > Math.floor(typedN / 3)) sfx.typing(); typedN = want; }
+    let left = want;
+    lines.slice(0, 10).forEach((l, i) => { if (left <= 0) return; ctx.fillText(l.slice(0, left), 20, 62 + i * 30); left -= l.length; });
+    if (want >= total) { ctx.save(); ctx.translate(600, 300); ctx.rotate(-0.25); ctx.strokeStyle = '#c8322c'; ctx.lineWidth = 4;
+      ctx.strokeRect(-80, -26, 160, 52); ctx.font = '900 22px Arial, sans-serif'; ctx.fillStyle = '#c8322c'; ctx.textAlign = 'center'; ctx.fillText('ZATWIERDZAM', 0, 2); ctx.restore(); }
+    ctx.restore();
+    // wynik po prawej
+    const cx = 1190;
+    outlined('WYNIK: ' + score, cx, 260, 56, '#ffffff');
+    outlined('włączone maszyny: ' + started, cx, 315, 28, '#d8d4cc');
+    outlined('STANOWISKO:', cx, 372, 30, '#ffffff');
+    outlined(rank, cx, 418, 44, '#ff8a1e');
+    if (newBest) { const pulse = 1 + Math.sin(t * 8) * 0.05; outlined(RECORD_TEXT, cx, 480, 34 * pulse, '#f2c230'); }
+    else outlined('Rekord: ' + best, cx, 478, 30, '#ffffff');
+    let y = 528;
+    if (daily) { outlined('WYZWANIE DNIA: ' + (goalDone ? 'ZALICZONE ✔' : 'NIEZALICZONE'), cx, y, 24, goalDone ? '#4cc35a' : '#9aa0a6'); y += 36; }
+    if (boardPos >= 0) outlined('#' + (boardPos + 1) + ' na tablicy PRACOWNIK MIESIĄCA!', cx, y, 22, '#f2c230');
     const B = buttons();
     btn(B[0], 'NADGODZINY', overT > 0.6 ? '#4cc35a' : '#5d6b5f');
     btn(B[1], 'POCHWAL SIĘ', shareFile ? '#2a64b8' : '#4a5566');
@@ -1805,6 +2113,7 @@
       ctx.fillStyle = on ? 'rgba(225,48,43,0.22)' : 'rgba(0,0,0,0)'; ctx.fillRect(0, 0, W, H);
       outlined('ZAKAZ PALENIA!', W / 2, 330, 120, on ? '#ff2b22' : '#ffffff');
     }
+    if (state === 'play' && pauseT > 0 && pauseKind === 'fajrant') drawFajrant();
     if (state === 'play' && pauseT > 0 && pauseKind === 'spi') {
       const el = SLEEP - pauseT, a = Math.min(1, el / 0.5, pauseT / 0.4);
       ctx.globalAlpha = Math.max(0, a); outlined('NOCNA ZMIANA', W / 2, 300, 110 + Math.sin(clock * 3) * 4, '#bcd0ff'); ctx.globalAlpha = 1;
@@ -1927,6 +2236,10 @@
     get female() { return female; }, get daily() { return daily; }, get G() { return G; }, get toasts() { return toasts; },
     get shareFile() { return shareFile; }, get nameOpen() { return nameOpen; }, get board() { return board; }, get goalDone() { return goalDone; },
     set nextMietekAt(v) { nextMietekAt = v; }, set nextDuetAt(v) { nextDuetAt = v; }, set donutAt(v) { donutAt = v; }, set envAt(v) { envAt = v; },
+    get audit() { return audit; }, get power() { return power; }, get puddles() { return puddles; }, get lens() { return lens; },
+    get slipT() { return slipT; }, get shiftNo() { return shiftNo; }, get shiftMul() { return shiftMul; }, get protocol() { return protocol; },
+    set auditAt(v) { auditAt = v; }, set powerAt(v) { powerAt = v; }, set nextPuddleAt(v) { nextPuddleAt = v; }, set hat(v) { hat = v; },
+    set bestEver(v) { bestEver = v; }, get bestEver() { return bestEver; }, spawnLens() { lens = { x: P.x + 30, y: 420, vx: 340, vy: -620, rot: 0, t: 0 }; },
     setPause, pressBtn, startGame, get stateObj() { return { state }; },
     dbgPause(k) { startPause(k); }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
 

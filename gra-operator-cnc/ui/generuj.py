@@ -222,3 +222,58 @@ if __name__ == "__main__":
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
             f.write(content)
         print("zapisano", name)
+
+
+# ---------------------------------------------------------------- szafka: nakrycia głowy
+# Rysowane w układzie głowy operatora (środek głowy w 0,0, czubek czaszki ok. y=-112,
+# twarz patrzy w prawo). Obrazek 260x260, środek głowy w (130,190).
+def _head_item(body, title):
+    return svg(260, 260, f'<g transform="translate(130,190)">{body}</g>', title)
+
+
+def glowa_kask():
+    s = path("M -70,-70 C -74,-150 70,-160 78,-70 Z", "#f2c230", W)
+    s += path("M -20,-140 C -10,-100 -8,-84 -8,-72 M 18,-142 C 22,-110 22,-90 20,-72", sw=4)
+    s += path("M -84,-72 C -40,-80 60,-82 116,-64 C 118,-56 112,-52 104,-52 C 60,-62 -40,-62 -84,-60 Z", "#e0ac1c", W)
+    s += rect(-24, -116, 34, 20, "#fff", 3, rx=3) + text(-7, -101, "BHP", 11, "#2e8b3a")
+    return _head_item(s, "Kask BHP")
+
+
+def glowa_czapka():
+    s = path("M -66,-66 C -70,-138 64,-146 70,-66 Z", "#d6312b", W)
+    s += path("M 60,-70 C 88,-74 116,-68 124,-58 C 112,-52 88,-53 62,-56 Z", "#b3262a", W)
+    s += f'<circle cx="0" cy="-128" r="7" fill="#b3262a" stroke="{INK}" stroke-width="3"/>'
+    s += text(6, -88, "CNC", 24, "#fff", weight="900")
+    return _head_item(s, "Czapka z daszkiem CNC")
+
+
+def glowa_gogle():
+    s = path("M -66,-66 C -30,-80 30,-84 66,-74", sw=0, extra=f'stroke="{INK}" stroke-width="16"')
+    s += path("M -66,-66 C -30,-80 30,-84 66,-74", sw=0, extra='stroke="#3a7a46" stroke-width="9"')
+    s += rect(34, -98, 50, 34, "#7fd3ff", W, rx=12)
+    s += path("M 44,-90 l 12,0", sw=0, extra='stroke="#fff" stroke-width="5"')
+    return _head_item(s, "Gogle ochronne na czole")
+
+
+def glowa_nauszniki():
+    s = path("M -56,-14 C -76,-150 70,-170 54,-50", sw=0, extra=f'stroke="{INK}" stroke-width="16"')
+    s += path("M -56,-14 C -76,-150 70,-170 54,-50", sw=0, extra='stroke="#2b2b30" stroke-width="8"')
+    s += f'<ellipse cx="-52" cy="2" rx="22" ry="30" fill="#e1302b" stroke="{INK}" stroke-width="{W}"/>'
+    s += f'<ellipse cx="-52" cy="2" rx="10" ry="16" fill="#b3262a"/>'
+    return _head_item(s, "Nauszniki")
+
+
+def glowa_korona():
+    s = path("M -60,-92 L -66,-168 L -36,-132 L -10,-182 L 14,-134 L 42,-176 L 58,-120 L 70,-160 L 66,-88 Z", "#f2c94c", W)
+    for x, y, c in ((-36, -118, "#e1302b"), (14, -120, "#2a64b8"), (50, -110, "#3fae5a")):
+        s += f'<circle cx="{x}" cy="{y}" r="7" fill="{c}" stroke="{INK}" stroke-width="3"/>'
+    s += path("M -62,-100 L 68,-96", sw=3)
+    return _head_item(s, "Papierowa korona Legendy")
+
+
+if __name__ == "__main__":
+    for name, fn in (("glowa_kask", glowa_kask), ("glowa_czapka", glowa_czapka), ("glowa_gogle", glowa_gogle),
+                     ("glowa_nauszniki", glowa_nauszniki), ("glowa_korona", glowa_korona)):
+        with open(os.path.join(OUT, name + ".svg"), "w", encoding="utf-8") as f:
+            f.write(fn())
+        print("zapisano", name + ".svg")
