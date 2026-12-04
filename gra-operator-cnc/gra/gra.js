@@ -31,11 +31,11 @@
   const WASH = 3;                           // mycie maszyny Karczerem (najwyżej s)
   const SMOKE = 2;                          // palenie (s)
   const DUR = { pali: SMOKE, kawa: PAUSE, myje: WASH, spi: SLEEP, foto: 5, medal: 5 };
-  const COFFEE_MUL = 1.15, COFFEE_CHAIN = 5;  // kawa: +15% tempa, najwyżej 5 pod rząd
+  const COFFEE_MUL = 1.10, COFFEE_CHAIN = 5;  // kawa: +10% tempa, najwyżej 5 pod rząd
   const SPEED_CAP = 1500;                   // twardy limit tempa (żeby dało się grać)
   const SLOW_MUL = 0.85, SLOW_TIME = 5;     // po papierosie: 5 s wolniej o 15%
   const GZ_EVERY = 25, GZ_TIME = 2.8, GZ_FINE = 5;   // Grażyna z BHP: nie częściej niż co 25 maszyn, kara -5
-  const FOTO_AT = 120, MEDAL_AT = 220;
+  const FOTO_AT = 90, MEDAL_AT = 140;
   const NICE_TEXTS = ['ŁADNIE DZIŚ WYGLĄDASZ!', 'WZOROWY OPERATOR!', 'OKULARY SĄ? BRAWO!', 'UWAŻAJ NA SIEBIE, ZŁOTKO!',
     'TAK TRZYMAĆ!', 'PRZYNIOSŁAM CI DROŻDZÓWKĘ!', 'ALE TU CZYSTO!'];
   // punkty medalu na obrazkach operatora: [lewa wstążka x,y, prawa x,y, medal x,y]
@@ -272,7 +272,7 @@
   // ------------------------------------------------------------ stan gry
   let state = 'title';          // title (obrazek) | start (instrukcja) | play | dying | over
   let P, machines, obstacles, particles, texts, items, photos, smoke, flying;
-  let started = 0, boost = 0, coffees = 0, coffeeMul = 1, chain = 0, slowT = 0, gz = null, lastGz = 0, zakazT = 0, flashA = 0,
+  let halfLens = 0, started = 0, boost = 0, coffees = 0, coffeeMul = 1, chain = 0, slowT = 0, gz = null, lastGz = 0, zakazT = 0, flashA = 0,
     fotoDone = false, medalDone = false, hasMedal = false, foto = null, wallFoto = false, nextItem = 0, nextPhoto = 0, pauseT = 0, pauseKind = '', pauseFx = 0;
   let specials = [], queued = [], water = [], nextWashAt = 0, nextSleepAt = 0, passed = 0, due = '', dimUntil = 0, night = false, nightA = 0, stopWater = null, snoreT = 0;
   let speed, time, score, lives, wallX, floorX, nextObs, best = 0, overT = 0, newBest = false, recordShown = false, startBest = 0;
@@ -282,7 +282,7 @@
   function reset() {
     P = { x: PLAYER_X, y: FEET_Y, vy: 0, air: false, inv: 0, buf: 0, anim: 0, treat: null };
     machines = []; obstacles = []; particles = []; texts = [];
-    speed = SPEED0; time = 0; score = 0; lives = LIVES; wallX = 0; floorX = 0; shakeT = 0; dyingT = 0;
+    speed = SPEED0; time = 0; score = 0; lives = LIVES; halfLens = 0; wallX = 0; floorX = 0; shakeT = 0; dyingT = 0;
     items = []; photos = [{ x: rnd(700, 1100), rot: rnd(-5, 3) }]; smoke = []; flying = [];
     started = 0; boost = 0; coffees = 0; coffeeMul = 1; chain = 0; slowT = 0; gz = null; lastGz = 0; zakazT = 0; flashA = 0;
     fotoDone = false; medalDone = false; hasMedal = false; foto = null; wallFoto = false; nextItem = rnd(2, 5); nextPhoto = rnd(8, 15); pauseT = 0; pauseKind = '';
@@ -588,15 +588,22 @@
     }
     if (pauseT <= 0) {
       pauseT = 0;
-      if (pauseKind === 'myje') { if (stopWater) stopWater(); stopWater = null; say('LŚNI!', P.x + 300, P.y - 330, '#5aa9d6'); }
-      if (pauseKind === 'spi') { say('POBUDKA!', P.x + 60, P.y - 330, '#f2c230'); dimUntil = passed + 10; }
+      if (pauseKind === 'myje') { if (stopWater) stopWater(); stopWater = null; say('LŚNI!', P.x + 300, P.y - 330, '#5aa9d6');
+        slowT = SLOW_TIME; say('ZMĘCZONY...', P.x + 60, P.y - 380, '#9aa0a6'); }   // po myciu 5 s wolniej
+      if (pauseKind === 'spi') {
+        say('POBUDKA!', P.x + 60, P.y - 330, '#f2c230'); dimUntil = passed + 10;
+        // wyspany operator: pół soczewki; dwie drzemki = cała soczewka
+        if (halfLens) { halfLens = 0; lives = Math.min(LIVES, lives + 1); say('+1 SOCZEWKA!', 260, 150, '#cfe3ee'); }
+        else { halfLens = 1; say('+½ SOCZEWKI', 260, 150, '#cfe3ee'); }
+        sfx.medal();
+      }
       if (pauseKind === 'pali') { slowT = SLOW_TIME; chain = 0; say('WOLNIEJ...', P.x + 60, P.y - 330, '#9aa0a6'); }
       if (pauseKind === 'foto') { fotoEnd(); }
       if (pauseKind === 'medal') say('DO ROBOTY!', P.x + 80, P.y - 330, '#4cc35a');
       if (queued.length) { startPause(queued.shift()); return; }
       if (pauseKind === 'kawa') {
         coffees++; chain++; coffeeMul *= COFFEE_MUL; boost = Math.round((coffeeMul - 1) * 100);
-        sfx.turbo(); say(chain >= COFFEE_CHAIN ? 'TURBO! (DOŚĆ KAWY)' : 'TURBO! +15%', P.x + 60, P.y - 330, '#4cc35a');
+        sfx.turbo(); say(chain >= COFFEE_CHAIN ? 'TURBO! (DOŚĆ KAWY)' : 'TURBO! +10%', P.x + 60, P.y - 330, '#4cc35a');
         burst(P.x - 40, P.y - 20, 14, ['#d8cfc2', '#ffffff'], 260, 80);
       }
     }
@@ -996,6 +1003,11 @@
   function drawHUD() {
     for (let i = 0; i < LIVES; i++) {
       draw(i < lives ? 'ui/soczewka_pelna' : 'ui/soczewka_stluczona', 24 + i * 74, 18, 0.72);
+      // pół soczewki (z drzemki) w pierwszym pustym miejscu
+      if (i === lives && halfLens) {
+        ctx.save(); ctx.beginPath(); ctx.rect(24 + i * 74, 0, 96 * 0.72 / 2, 100); ctx.clip();
+        draw('ui/soczewka_pelna', 24 + i * 74, 18, 0.72); ctx.restore();
+      }
     }
     const cx = W - 24 - 280, cy = 14;
     draw('ui/licznik_maszyn', cx, cy, 1);
@@ -1032,12 +1044,12 @@
   }
   const INFO = [
     [['ui/paczka_papierosow'], 'Od 20 maszyn: łap w skoku FAJKI', '2 s dymka, potem 5 s wolniej (−15%)'],
-    [['ui/kawa'], 'Od 30 maszyn: łap w skoku KAWĘ', 'każda +15% tempa, najwyżej 5 pod rząd'],
-    [['ui/karczer'], 'Co 20–30 maszyn: KARCZER', 'nie skaczesz, dobiegasz i myjesz (do 3 s, dotknij = koniec)'],
-    [['ui/materac'], 'Co 50 maszyn: NOCNA ZMIANA', 'nie skaczesz, 5 s drzemki; potem 10 maszyn po ciemku'],
+    [['ui/kawa'], 'Od 30 maszyn: łap w skoku KAWĘ', 'każda +10% tempa, najwyżej 5 pod rząd'],
+    [['ui/karczer'], 'Co 20–30 maszyn: KARCZER', 'nie skaczesz, myjesz do 3 s, potem 5 s wolniej (−15%)'],
+    [['ui/materac'], 'Co 50 maszyn: NOCNA ZMIANA', '5 s drzemki = +½ soczewki (2 drzemki = cała)'],
     [['przeszkody/waz_myjacy', 'przeszkody/skrzynka'], 'Nowe przeszkody: WĄŻ i SKRZYNKI', 'przeskakuj je jak resztę'],
     [['postac/grazyna'], 'GRAŻYNA z BHP zagląda znienacka', 'przyłapie na fajce = −5 maszyn'],
-    [['tlo/zasluzony'], '120 maszyn: zdjęcie ZASŁUŻONY', '220 maszyn: medal od kierownika'],
+    [['tlo/zasluzony'], '90 maszyn: zdjęcie ZASŁUŻONY', '140 maszyn: medal od kierownika'],
     [[], 'Muzyka: głośnik u góry albo klawisz M', ''],
   ];
   function drawTitle(t) {
@@ -1137,7 +1149,7 @@
     get items() { return items; }, get started() { return started; }, set started(v) { started = v; },
     get pause() { return pauseT; }, get speed() { return speed; }, get boost() { return boost; }, get photos() { return photos; },
     get specials() { return specials; }, get pauseKind() { return pauseKind; }, get night() { return nightA; }, get passed() { return passed; }, set passed(v) { passed = v; }, get locked() { return locked(); },
-    get gz() { return gz; }, get started2() { return started; }, set score(v) { score = v; }, get hasMedal() { return hasMedal; },
+    get gz() { return gz; }, get started2() { return started; }, set score(v) { score = v; }, get hasMedal() { return hasMedal; }, get halfLens() { return halfLens; }, set lives(v) { lives = v; },
     dbgPause(k) { startPause(k); }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
 
   resize();
