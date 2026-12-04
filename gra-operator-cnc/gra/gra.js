@@ -3,6 +3,8 @@
  * Operator biegnie w prawo. Dotknięcie ekranu (spacja / klik) = skok.
  * Skok przed otwartą maszyną zamyka drzwiczki i ją uruchamia (+1 na liczniku).
  * Zderzenie z przeszkodą = stłuczona soczewka (życie). 3 soczewki.
+ * Ominięcie otwartej maszyny bez uruchomienia = kara: też stłuczona soczewka.
+ * Maszyny i przeszkody pojawiają się losowo, w losowych odstępach.
  *
  * Świat ma stałe wymiary 1600 x 900 jednostek, skalowane do ekranu.
  */
@@ -35,6 +37,9 @@
   ];
   const HIT_TEXTS = ['AUĆ!', 'NO ŻESZ...', 'KTO TO TU POSTAWIŁ?!', 'MOJE KOLANO!', 'ZNOWU?!'];
   const START_TEXTS = ['CHODZI!', 'JEDZIE!', 'POLERUJE!', 'JAZDA!'];
+  const MISS_TEXTS = ['MASZYNA STOI!', 'PRZESTÓJ!', 'KIEROWNIK WIDZIAŁ!', 'A KTO TO WŁĄCZY?!'];
+  const DEATH_SHAKE = 3;        // sekundy trzęsienia po utracie ostatniej soczewki
+  const rnd = (a, b) => a + Math.random() * (b - a);
 
   const cv = document.getElementById('gra');
   const ctx = cv.getContext('2d');
@@ -119,27 +124,34 @@
   };
 
   // ------------------------------------------------------------ stan gry
-  let state = 'start';          // start | play | over
+  let state = 'start';          // start | play | dying | over
   let P, machines, obstacles, particles, texts;
-  let speed, time, score, lives, wallX, floorX, nextObs, shake, best = 0, overT = 0, newBest = false;
+  let speed, time, score, lives, wallX, floorX, nextObs, best = 0, overT = 0, newBest = false;
+  let shakeT = 0, shakeDur = 1, shakeAmp = 0, dyingT = 0;
   try { best = +localStorage.getItem('operatorCNC_rekord') || 0; } catch (e) { /* brak dostępu */ }
 
   function reset() {
     P = { x: PLAYER_X, y: FEET_Y, vy: 0, air: false, inv: 0, buf: 0, anim: 0 };
     machines = []; obstacles = []; particles = []; texts = [];
-    speed = 440; time = 0; score = 0; lives = LIVES; wallX = 0; floorX = 0; shake = 0;
-    nextObs = 900; newBest = false;
-    let x = 520;
-    for (let i = 0; i < 4; i++) x = addMachine(x);
+    speed = 440; time = 0; score = 0; lives = LIVES; wallX = 0; floorX = 0; shakeT = 0; dyingT = 0;
+    nextObs = rnd(800, 1400); newBest = false;
+    let x = rnd(600, 900);
+    while (x < W + 400) x = addMachine(x);
+    nextMachineX = x;
   }
 
-  let machineIdx = 0;
+  // losowa maszyna; zwraca x, od którego może stanąć następna (losowy odstęp)
   function addMachine(x) {
-    const def = MACHINES[machineIdx++ % MACHINES.length];
+    const def = MACHINES[Math.floor(Math.random() * MACHINES.length)];
     const a = IMG['maszyny/' + def.id + '_otwarta'];
-    machines.push({ def, x, w: a.w * MK, h: a.h * MK, running: false, t: 0 });
-    return x + a.w * MK + 30 + Math.random() * 220;
+    machines.push({ def, x, w: a.w * MK, h: a.h * MK, running: false, missed: false, t: 0 });
+    const r = Math.random();
+    const gap = r < 0.25 ? rnd(20, 120)          // ciasno, dwie pod rząd
+      : r < 0.75 ? rnd(250, 900)                // zwykła przerwa
+      : rnd(1000, 2200);                        // długo nic
+    return x + a.w * MK + gap;
   }
+  let nextMachineX = 0;
 
   function addObstacle() {
     const def = OBSTACLES[Math.floor(Math.random() * OBSTACLES.length)];
@@ -151,6 +163,7 @@
   function jump() {
     audio();
     if (state === 'start') { state = 'play'; reset(); return; }
+    if (state === 'dying') return;
     if (state === 'over') { if (overT > 0.6) { state = 'play'; reset(); } return; }
     if (!P.air) doJump(); else P.buf = 0.14;   // bufor: skok tuż przed lądowaniem
   }
@@ -167,6 +180,12 @@
 
   // ------------------------------------------------------------ logika
   function update(dt) {
+    shakeT = Math.max(0, shakeT - dt);
+    if (state === 'dying') {
+      dyingT += dt; updateFx(dt, 0);
+      if (dyingT >= DEATH_SHAKE) { state = 'over'; overT = 0; }
+      return;
+    }
     if (state !== 'play') { overT += dt; return; }
     time += dt;
     speed = Math.min(980, 440 + time * 9);
@@ -182,7 +201,6 @@
     }
     P.buf = Math.max(0, P.buf - dt);
     P.inv = Math.max(0, P.inv - dt);
-    shake = Math.max(0, shake - dt);
 
     // maszyny
     for (const m of machines) {
@@ -195,10 +213,16 @@
         burst(wx, MACH_BASE_Y - m.h * 0.55, 26, ['#ffffff', '#f4f3ee', '#cfe3ee'], 420, 120);
         say(START_TEXTS[Math.floor(Math.random() * START_TEXTS.length)], wx, MACH_BASE_Y - m.h - 20, '#4cc35a');
       }
+      // kara: okno maszyny minęło operatora, a ona dalej stoi otwarta
+      if (!m.running && !m.missed && z1 < P.x - 50 && state === 'play') {
+        m.missed = true;
+        say(MISS_TEXTS[Math.floor(Math.random() * MISS_TEXTS.length)], m.x + m.w / 2 + 120, MACH_BASE_Y - m.h - 20, '#e1302b');
+        loseLens(0.25);
+      }
     }
     while (machines.length && machines[0].x + machines[0].w < -50) machines.shift();
-    const last = machines[machines.length - 1];
-    if (last.x + last.w < W + 400) addMachine(last.x + last.w + 30 + Math.random() * 220);
+    nextMachineX -= dx;
+    if (nextMachineX < W + 400) nextMachineX = addMachine(Math.max(nextMachineX, W + 60));
 
     // przeszkody
     nextObs -= dx;
@@ -206,19 +230,24 @@
       addObstacle();
       const air = 2 * JUMP_V / GRAV;                 // czas lotu
       const minGap = speed * air + 260;              // da się wylądować i odbić
-      nextObs = Math.max(minGap, speed * (1.0 + Math.random() * 1.6) * Math.max(0.7, 1 - time / 300));
+      const r = Math.random();
+      const sec = r < 0.3 ? rnd(0.8, 1.3) : r < 0.8 ? rnd(1.3, 2.6) : rnd(2.6, 4.5);   // losowe odstępy
+      nextObs = Math.max(minGap, speed * sec * Math.max(0.7, 1 - time / 300));
     }
     const pb = playerBox();
     for (const o of obstacles) {
       o.x -= dx;
-      if (!o.hit && P.inv <= 0) {
+      if (!o.hit && P.inv <= 0 && state === 'play') {
         const hx0 = o.x + o.def.hb[0] * o.w, hx1 = o.x + o.def.hb[1] * o.w, hy0 = o.y + o.def.hb[2] * o.h;
         if (pb.x1 > hx0 && pb.x0 < hx1 && pb.y1 > hy0) hit(o);
       }
     }
     while (obstacles.length && obstacles[0].x + obstacles[0].w < -50) obstacles.shift();
+    updateFx(dt, dx);
+  }
 
-    // cząsteczki i napisy
+  // cząsteczki i napisy
+  function updateFx(dt, dx) {
     for (const p of particles) { p.t += dt; p.vy += 1400 * dt; p.x += p.vx * dt - dx * 0.5; p.y += p.vy * dt; }
     particles = particles.filter(p => p.t < p.life);
     for (const t of texts) { t.t += dt; t.y -= 60 * dt; t.x -= dx * 0.3; }
@@ -229,12 +258,20 @@
     return { x0: P.x - 46, x1: P.x + 52, y0: P.y - 250, y1: P.y - (P.air ? 46 : 10) };
   }
 
+  function shake(dur, amp) { shakeT = dur; shakeDur = dur; shakeAmp = amp; }
+
   function hit(o) {
-    o.hit = true; lives--; P.inv = 1.6; shake = 0.35; sfx.hit();
-    burst(P.x + 40, P.y - 140, 18, ['#cfe3ee', '#ffffff', '#a9c6d6'], 380, 200);
+    o.hit = true; P.inv = 1.6;
     say(HIT_TEXTS[Math.floor(Math.random() * HIT_TEXTS.length)], P.x + 30, P.y - 330, '#e1302b');
+    loseLens(0.35);
+  }
+
+  function loseLens(shakeDurSec) {
+    lives--; sfx.hit(); shake(shakeDurSec, 18);
+    burst(P.x + 40, P.y - 140, 18, ['#cfe3ee', '#ffffff', '#a9c6d6'], 380, 200);
     if (lives <= 0) {
-      state = 'over'; overT = 0; sfx.over();
+      lives = 0; state = 'dying'; dyingT = 0; sfx.over();
+      shake(DEATH_SHAKE, 30);                        // trzęsie się 3 s, potem ekran końca
       if (score > best) { best = score; newBest = true; try { localStorage.setItem('operatorCNC_rekord', best); } catch (e) { /* */ } }
     }
   }
@@ -257,6 +294,17 @@
       const key = 'maszyny/' + m.def.id + (m.running ? '_pracuje' : '_otwarta');
       const jig = m.running ? Math.sin(t * 70 + m.x) * 1.6 : 0;
       draw(key, m.x + jig, MACH_BASE_Y - m.h, MK);
+      if (m.missed) {
+        // czerwony, migający znak "PRZESTÓJ" nad maszyną
+        const cx = m.x + m.w / 2, cy = MACH_BASE_Y - m.h * 0.62;
+        if (Math.floor(t * 4) % 2 === 0) {
+          ctx.fillStyle = 'rgba(225,48,43,0.18)'; ctx.fillRect(m.x, MACH_BASE_Y - m.h, m.w, m.h);
+        }
+        ctx.fillStyle = '#e1302b'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - 120, cy - 34, 240, 68, 8) : ctx.rect(cx - 120, cy - 34, 240, 68);
+        ctx.fill(); ctx.stroke();
+        outlined('PRZESTÓJ', cx, cy + 2, 38, '#ffffff');
+      }
     }
 
     for (const o of obstacles) {
@@ -273,6 +321,7 @@
     // operator
     let key;
     if (state === 'start') key = 'postac/stoi';
+    else if (state === 'dying' || state === 'over') key = 'postac/skacze';
     else if (P.air) key = 'postac/skacze';
     else key = (Math.floor(P.anim * 7) % 2) ? 'postac/biegnie2' : 'postac/biegnie';
     const blink = P.inv > 0 && Math.floor(P.inv * 12) % 2 === 0;
@@ -341,8 +390,8 @@
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#1b1714'; ctx.fillRect(0, 0, cv.width, cv.height);
-    const sx = shake > 0 ? (Math.random() - 0.5) * 18 * shake / 0.35 : 0;
-    const sy = shake > 0 ? (Math.random() - 0.5) * 12 * shake / 0.35 : 0;
+    const k = shakeT > 0 ? shakeAmp * (shakeT / shakeDur) : 0;
+    const sx = (Math.random() - 0.5) * k, sy = (Math.random() - 0.5) * k * 0.7;
     ctx.setTransform(Q, 0, 0, Q, OX + sx * Q, OY + sy * Q);
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
     drawWorld(clock);
