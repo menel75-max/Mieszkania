@@ -1105,7 +1105,7 @@
     const sx = (Math.random() - 0.5) * k, sy = (Math.random() - 0.5) * k * 0.7;
     ctx.setTransform(Q, 0, 0, Q, OX + sx * Q, OY + sy * Q);
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
-    if (state === 'title') { drawTitle(clock); ctx.restore(); requestAnimationFrame(frame); return; }
+    if (state === 'title') { drawTitle(clock); drawFsButton(); ctx.restore(); requestAnimationFrame(frame); return; }
     drawWorld(clock);
     drawHUD();
     if (recordFlash > 0 && state === 'play') {
@@ -1125,19 +1125,73 @@
     }
     if (state === 'start') drawStart(clock);
     if (state === 'over') drawOver(clock);
+    drawFsButton();
     ctx.restore();
     requestAnimationFrame(frame);
   }
 
   // ------------------------------------------------------------ sterowanie
+  // ------------------------------------------------------------ tryb pełnoekranowy
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const fsOk = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  let fsHint = 0;
+  function fsRect() { return state === 'title' ? { x: 24, y: 22, w: 390, h: 60 } : { x: 346, y: 22, w: 390, h: 60 }; }
+  function inFs(gx, gy) { const r = fsRect(); return gx > r.x - 8 && gx < r.x + r.w + 8 && gy > r.y - 8 && gy < r.y + r.h + 8; }
+  function toggleFullscreen() {
+    const d = document, el = d.documentElement;
+    try {
+      if (fsEl()) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+      else if (fsOk) {
+        const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' });
+        // na telefonie od razu obróć poziomo (jeśli przeglądarka pozwala)
+        const lock = () => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* */ } };
+        if (r && r.then) r.then(lock).catch(() => { fsHint = 4; }); else lock();
+      } else fsHint = 4;
+    } catch (e) { fsHint = 4; }
+  }
+  function drawFsButton() {
+    const r = fsRect(), on = !!fsEl();
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = '#1b1714'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(r.x, r.y, r.w, r.h, 12) : ctx.rect(r.x, r.y, r.w, r.h); ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = 0.9;
+    // ikonka: cztery narożniki (do środka, gdy już jest pełny ekran)
+    const ix = r.x + 14, iy = r.y + 14, s = 32, c = 10, d = on ? -1 : 1;
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath();
+    for (const [px, py, sx, sy] of [[ix, iy, 1, 1], [ix + s, iy, -1, 1], [ix, iy + s, 1, -1], [ix + s, iy + s, -1, -1]]) {
+      const ox = on ? px + sx * c : px, oy = on ? py + sy * c : py;
+      ctx.moveTo(ox + sx * c * d, oy); ctx.lineTo(ox, oy); ctx.lineTo(ox, oy + sy * c * d);
+    }
+    ctx.stroke();
+    ctx.font = 'bold 22px Arial, sans-serif'; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(on ? 'WYJDŹ Z PEŁNEGO EKRANU' : 'TRYB PEŁNOEKRANOWY', r.x + 60, r.y + r.h / 2 + 1);
+    ctx.restore();
+    if (fsHint > 0) {
+      fsHint -= 1 / 60;
+      ctx.save(); ctx.globalAlpha = Math.min(1, fsHint);
+      outlined('Ta przeglądarka nie pozwala na pełny ekran.', W / 2, 140, 32, '#ffffff');
+      outlined('iPhone: Udostępnij → Do ekranu początkowego', W / 2, 186, 28, '#f2c230');
+      ctx.restore();
+    }
+  }
+
+  let fsDown = false;
+  window.addEventListener('pointerup', e => {
+    // pełny ekran można włączyć tylko w geście użytkownika: dotyk kończy się na pointerup
+    if (fsDown && e.pointerType !== 'mouse') toggleFullscreen();
+    fsDown = false;
+  });
   window.addEventListener('pointerdown', e => {
     e.preventDefault();
     const dpr = cv.width / innerWidth, gx = (e.clientX * dpr - OX) / Q, gy = (e.clientY * dpr - OY) / Q;
+    if (inFs(gx, gy)) { audio(); if (e.pointerType === 'mouse') toggleFullscreen(); else fsDown = true; return; }
     if (state !== 'title' && gx > SPK.x - 10 && gx < SPK.x + SPK.w + 10 && gy > SPK.y - 10 && gy < SPK.y + SPK.h + 10) { audio(); toggleMusic(); return; }
     jump();
   }, { passive: false });
   window.addEventListener('keydown', e => {
     if (e.code === 'KeyM') { audio(); toggleMusic(); return; }
+    if (e.code === 'KeyF') { toggleFullscreen(); return; }
     if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) jump(); }
   });
   window.addEventListener('resize', resize);
