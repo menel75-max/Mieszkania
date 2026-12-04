@@ -1,0 +1,375 @@
+/* Operator CNC - gra przeglądarkowa.
+ *
+ * Operator biegnie w prawo. Dotknięcie ekranu (spacja / klik) = skok.
+ * Skok przed otwartą maszyną zamyka drzwiczki i ją uruchamia (+1 na liczniku).
+ * Zderzenie z przeszkodą = stłuczona soczewka (życie). 3 soczewki.
+ *
+ * Świat ma stałe wymiary 1600 x 900 jednostek, skalowane do ekranu.
+ */
+'use strict';
+(() => {
+  const W = 1600, H = 900;
+  const FEET_Y = 852;          // linia stóp operatora i przeszkód
+  const MACH_BASE_Y = 754;     // linia, na której stoją maszyny
+  const S = 0.54;              // skala postaci i przeszkód
+  const MK = 0.66;             // skala maszyn
+  const GRAV = 3300;
+  const JUMP_V = 1330;
+  const LIVES = 3;
+  const PLAYER_X = 380;
+
+  // strefa okna maszyny (ułamek szerokości), w której skok ją uruchamia
+  const MACHINES = [
+    { id: 'slp120', zone: [0.28, 0.66] },
+    { id: 'spm140', zone: [0.18, 0.82] },
+    { id: 'sm80',   zone: [0.36, 0.70] },
+  ];
+  // hitbox przeszkód: [x0, x1, góra] jako ułamki obrazka; ground = gdzie stoi
+  const OBSTACLES = [
+    { id: 'kaluza_poleru',    hb: [0.52, 0.93, 0.18], ground: 0.90 },
+    { id: 'golab_kontroler',  hb: [0.12, 0.88, 0.20], ground: 0.97 },
+    { id: 'slimak_soczewka',  hb: [0.08, 0.76, 0.12], ground: 0.95 },
+    { id: 'segregatory_iso',  hb: [0.12, 0.90, 0.22], ground: 0.98 },
+    { id: 'kret_bhp',         hb: [0.18, 0.84, 0.30], ground: 0.96 },
+    { id: 'kubek_kierownika', hb: [0.16, 0.80, 0.26], ground: 0.90 },
+  ];
+  const HIT_TEXTS = ['AUĆ!', 'NO ŻESZ...', 'KTO TO TU POSTAWIŁ?!', 'MOJE KOLANO!', 'ZNOWU?!'];
+  const START_TEXTS = ['CHODZI!', 'JEDZIE!', 'POLERUJE!', 'JAZDA!'];
+
+  const cv = document.getElementById('gra');
+  const ctx = cv.getContext('2d');
+  let Q = 1, OX = 0, OY = 0;   // skala i przesunięcie (letterbox)
+
+  // ------------------------------------------------------------ grafiki
+  const IMG = {};
+  const cache = new Map();
+
+  function loadAssets() {
+    const entries = Object.entries(window.ZASOBY || {});
+    return Promise.all(entries.map(([key, svg]) => new Promise((res, rej) => {
+      const vb = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
+      const img = new Image();
+      img.onload = () => { IMG[key] = { img, w: +vb[1], h: +vb[2] }; res(); };
+      img.onerror = () => rej(new Error('Nie wczytano ' + key));
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    })));
+  }
+
+  // rasteryzacja SVG do bitmapy w docelowym rozmiarze (szybkie rysowanie na telefonie)
+  function sprite(key, k) {
+    const ck = key + '@' + k;
+    let c = cache.get(ck);
+    if (!c) {
+      const a = IMG[key];
+      c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(a.w * k * Q));
+      c.height = Math.max(1, Math.round(a.h * k * Q));
+      c.getContext('2d').drawImage(a.img, 0, 0, c.width, c.height);
+      cache.set(ck, c);
+    }
+    return c;
+  }
+
+  function draw(key, x, y, k, alpha) {
+    const a = IMG[key];
+    if (alpha !== undefined) ctx.globalAlpha = alpha;
+    ctx.drawImage(sprite(key, k), x, y, a.w * k, a.h * k);
+    if (alpha !== undefined) ctx.globalAlpha = 1;
+  }
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(innerWidth * dpr);
+    cv.height = Math.round(innerHeight * dpr);
+    Q = Math.min(cv.width / W, cv.height / H);
+    OX = (cv.width - W * Q) / 2;
+    OY = (cv.height - H * Q) / 2;
+    cache.clear();
+  }
+
+  // ------------------------------------------------------------ dźwięk
+  let AC = null;
+  function audio() {
+    if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } }
+    if (AC && AC.state === 'suspended') AC.resume();
+    return AC;
+  }
+  function tone(type, f0, f1, dur, vol) {
+    const ac = AC; if (!ac) return;
+    const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function noise(dur, vol, freq) {
+    const ac = AC; if (!ac) return;
+    const len = Math.floor(ac.sampleRate * dur), buf = ac.createBuffer(1, len, ac.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter();
+    f.type = 'bandpass'; f.frequency.value = freq; src.buffer = buf; g.gain.value = vol;
+    src.connect(f).connect(g).connect(ac.destination); src.start();
+  }
+  const sfx = {
+    jump: () => tone('square', 220, 520, 0.16, 0.06),
+    machine: () => { tone('sawtooth', 70, 140, 0.5, 0.07); noise(0.45, 0.25, 2500); tone('sine', 880, 880, 0.12, 0.05); },
+    hit: () => { noise(0.25, 0.5, 4000); tone('triangle', 1800, 300, 0.2, 0.08); },
+    over: () => { tone('square', 400, 90, 0.9, 0.07); },
+  };
+
+  // ------------------------------------------------------------ stan gry
+  let state = 'start';          // start | play | over
+  let P, machines, obstacles, particles, texts;
+  let speed, time, score, lives, wallX, floorX, nextObs, shake, best = 0, overT = 0, newBest = false;
+  try { best = +localStorage.getItem('operatorCNC_rekord') || 0; } catch (e) { /* brak dostępu */ }
+
+  function reset() {
+    P = { x: PLAYER_X, y: FEET_Y, vy: 0, air: false, inv: 0, buf: 0, anim: 0 };
+    machines = []; obstacles = []; particles = []; texts = [];
+    speed = 440; time = 0; score = 0; lives = LIVES; wallX = 0; floorX = 0; shake = 0;
+    nextObs = 900; newBest = false;
+    let x = 520;
+    for (let i = 0; i < 4; i++) x = addMachine(x);
+  }
+
+  let machineIdx = 0;
+  function addMachine(x) {
+    const def = MACHINES[machineIdx++ % MACHINES.length];
+    const a = IMG['maszyny/' + def.id + '_otwarta'];
+    machines.push({ def, x, w: a.w * MK, h: a.h * MK, running: false, t: 0 });
+    return x + a.w * MK + 30 + Math.random() * 220;
+  }
+
+  function addObstacle() {
+    const def = OBSTACLES[Math.floor(Math.random() * OBSTACLES.length)];
+    const a = IMG['przeszkody/' + def.id];
+    const w = a.w * S, h = a.h * S;
+    obstacles.push({ def, x: W + 40, w, h, y: FEET_Y - h * def.ground, bob: Math.random() * 6 });
+  }
+
+  function jump() {
+    audio();
+    if (state === 'start') { state = 'play'; reset(); return; }
+    if (state === 'over') { if (overT > 0.6) { state = 'play'; reset(); } return; }
+    if (!P.air) doJump(); else P.buf = 0.14;   // bufor: skok tuż przed lądowaniem
+  }
+  function doJump() { P.vy = -JUMP_V; P.air = true; P.buf = 0; sfx.jump(); }
+
+  function burst(x, y, n, colors, spread, up) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, v = spread * (0.4 + Math.random() * 0.8);
+      particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - up, r: 3 + Math.random() * 6,
+        c: colors[i % colors.length], life: 0.6 + Math.random() * 0.5, t: 0 });
+    }
+  }
+  function say(str, x, y, color) { texts.push({ str, x, y, color, t: 0 }); }
+
+  // ------------------------------------------------------------ logika
+  function update(dt) {
+    if (state !== 'play') { overT += dt; return; }
+    time += dt;
+    speed = Math.min(980, 440 + time * 9);
+    const dx = speed * dt;
+    wallX = (wallX - dx * 0.45) % W;
+    floorX = (floorX - dx) % W;
+
+    // gracz
+    P.anim += dt * speed / 440;
+    if (P.air) {
+      P.vy += GRAV * dt; P.y += P.vy * dt;
+      if (P.y >= FEET_Y) { P.y = FEET_Y; P.vy = 0; P.air = false; if (P.buf > 0) doJump(); }
+    }
+    P.buf = Math.max(0, P.buf - dt);
+    P.inv = Math.max(0, P.inv - dt);
+    shake = Math.max(0, shake - dt);
+
+    // maszyny
+    for (const m of machines) {
+      m.x -= dx;
+      if (m.running) m.t += dt;
+      const z0 = m.x + m.def.zone[0] * m.w, z1 = m.x + m.def.zone[1] * m.w;
+      if (!m.running && P.air && P.x > z0 && P.x < z1) {
+        m.running = true; score++; sfx.machine();
+        const wx = m.x + (m.def.zone[0] + m.def.zone[1]) / 2 * m.w;
+        burst(wx, MACH_BASE_Y - m.h * 0.55, 26, ['#ffffff', '#f4f3ee', '#cfe3ee'], 420, 120);
+        say(START_TEXTS[Math.floor(Math.random() * START_TEXTS.length)], wx, MACH_BASE_Y - m.h - 20, '#4cc35a');
+      }
+    }
+    while (machines.length && machines[0].x + machines[0].w < -50) machines.shift();
+    const last = machines[machines.length - 1];
+    if (last.x + last.w < W + 400) addMachine(last.x + last.w + 30 + Math.random() * 220);
+
+    // przeszkody
+    nextObs -= dx;
+    if (nextObs <= 0) {
+      addObstacle();
+      const air = 2 * JUMP_V / GRAV;                 // czas lotu
+      const minGap = speed * air + 260;              // da się wylądować i odbić
+      nextObs = Math.max(minGap, speed * (1.0 + Math.random() * 1.6) * Math.max(0.7, 1 - time / 300));
+    }
+    const pb = playerBox();
+    for (const o of obstacles) {
+      o.x -= dx;
+      if (!o.hit && P.inv <= 0) {
+        const hx0 = o.x + o.def.hb[0] * o.w, hx1 = o.x + o.def.hb[1] * o.w, hy0 = o.y + o.def.hb[2] * o.h;
+        if (pb.x1 > hx0 && pb.x0 < hx1 && pb.y1 > hy0) hit(o);
+      }
+    }
+    while (obstacles.length && obstacles[0].x + obstacles[0].w < -50) obstacles.shift();
+
+    // cząsteczki i napisy
+    for (const p of particles) { p.t += dt; p.vy += 1400 * dt; p.x += p.vx * dt - dx * 0.5; p.y += p.vy * dt; }
+    particles = particles.filter(p => p.t < p.life);
+    for (const t of texts) { t.t += dt; t.y -= 60 * dt; t.x -= dx * 0.3; }
+    texts = texts.filter(t => t.t < 1.2);
+  }
+
+  function playerBox() {
+    return { x0: P.x - 46, x1: P.x + 52, y0: P.y - 250, y1: P.y - (P.air ? 46 : 10) };
+  }
+
+  function hit(o) {
+    o.hit = true; lives--; P.inv = 1.6; shake = 0.35; sfx.hit();
+    burst(P.x + 40, P.y - 140, 18, ['#cfe3ee', '#ffffff', '#a9c6d6'], 380, 200);
+    say(HIT_TEXTS[Math.floor(Math.random() * HIT_TEXTS.length)], P.x + 30, P.y - 330, '#e1302b');
+    if (lives <= 0) {
+      state = 'over'; overT = 0; sfx.over();
+      if (score > best) { best = score; newBest = true; try { localStorage.setItem('operatorCNC_rekord', best); } catch (e) { /* */ } }
+    }
+  }
+
+  // ------------------------------------------------------------ rysowanie
+  function outlined(str, x, y, size, fill, align) {
+    ctx.font = `900 ${size}px "Arial Black", Impact, "Helvetica Neue", Arial, sans-serif`;
+    ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.18; ctx.strokeStyle = '#1b1714';
+    ctx.strokeText(str, x, y); ctx.fillStyle = fill; ctx.fillText(str, x, y);
+  }
+
+  function drawWorld(t) {
+    // ściana (wolniej - paralaksa) i podłoga
+    for (let i = 0; i < 2; i++) draw('tlo/hala_sciana', Math.floor(wallX + i * W) - i * 0.5, 0, 1);
+    for (let i = 0; i < 2; i++) draw('tlo/hala_podloga', Math.floor(floorX + i * W) - i * 0.5, 740, 1);
+
+    for (const m of machines) {
+      if (m.x > W + 20 || m.x + m.w < -20) continue;
+      const key = 'maszyny/' + m.def.id + (m.running ? '_pracuje' : '_otwarta');
+      const jig = m.running ? Math.sin(t * 70 + m.x) * 1.6 : 0;
+      draw(key, m.x + jig, MACH_BASE_Y - m.h, MK);
+    }
+
+    for (const o of obstacles) {
+      const bob = o.def.id === 'kret_bhp' ? Math.abs(Math.sin(t * 4 + o.bob)) * -8
+        : o.def.id === 'golab_kontroler' ? Math.abs(Math.sin(t * 9 + o.bob)) * -5 : 0;
+      draw('przeszkody/' + o.def.id, o.x, o.y + bob, S);
+    }
+
+    // cień operatora
+    const lift = Math.min(1, (FEET_Y - P.y) / 260);
+    ctx.fillStyle = 'rgba(0,0,0,0.16)';
+    ctx.beginPath(); ctx.ellipse(P.x + 20, FEET_Y + 4, 62 * (1 - lift * 0.5), 10 * (1 - lift * 0.5), 0, 0, Math.PI * 2); ctx.fill();
+
+    // operator
+    let key;
+    if (state === 'start') key = 'postac/stoi';
+    else if (P.air) key = 'postac/skacze';
+    else key = (Math.floor(P.anim * 7) % 2) ? 'postac/biegnie2' : 'postac/biegnie';
+    const blink = P.inv > 0 && Math.floor(P.inv * 12) % 2 === 0;
+    if (!blink || state !== 'play') {
+      const bobY = (!P.air && state === 'play') ? Math.abs(Math.sin(P.anim * 11)) * -5 : 0;
+      draw(key, P.x - 205 * S, P.y - 574 * S + bobY, S);
+    }
+
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, 1 - p.t / p.life);
+      ctx.fillStyle = p.c; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    for (const tx of texts) {
+      ctx.globalAlpha = Math.max(0, 1 - tx.t / 1.2);
+      outlined(tx.str, tx.x, tx.y, 40, tx.color);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawHUD() {
+    for (let i = 0; i < LIVES; i++) {
+      draw(i < lives ? 'ui/soczewka_pelna' : 'ui/soczewka_stluczona', 24 + i * 74, 18, 0.72);
+    }
+    const cx = W - 24 - 280, cy = 14;
+    draw('ui/licznik_maszyn', cx, cy, 1);
+    ctx.font = 'bold 34px "Courier New", monospace';
+    ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#3dff6a'; ctx.shadowColor = '#3dff6a'; ctx.shadowBlur = 8;
+    ctx.fillText(String(score).padStart(3, '0'), cx + 246, cy + 77);
+    ctx.shadowBlur = 0;
+  }
+
+  function panel(y0, h) {
+    ctx.fillStyle = 'rgba(27,23,20,0.72)';
+    ctx.fillRect(0, y0, W, h);
+  }
+
+  function drawStart(t) {
+    panel(150, 420);
+    outlined('OPERATOR CNC', W / 2, 250, 110, '#f2c230');
+    outlined('szlifierz-polerownik szkła optycznego', W / 2, 340, 34, '#ffffff');
+    ctx.font = 'bold 30px Arial, sans-serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+    ctx.fillText('Dotknij ekranu (albo spacja) = skok.', W / 2, 410);
+    ctx.fillText('Skacz przy maszynach z otwartymi drzwiczkami, żeby je uruchomić.', W / 2, 452);
+    ctx.fillText('Przeskakuj przeszkody. Masz 3 soczewki.', W / 2, 494);
+    if (Math.floor(t * 2) % 2 === 0) outlined('DOTKNIJ, ABY ZACZĄĆ ZMIANĘ', W / 2, 545, 40, '#4cc35a');
+    if (best > 0) outlined('REKORD: ' + best, W / 2, 610, 30, '#ffffff');
+    if (innerHeight > innerWidth) outlined('Obróć telefon poziomo', W / 2, 100, 40, '#e1302b');
+  }
+
+  function drawOver(t) {
+    panel(170, 380);
+    outlined('KONIEC ZMIANY!', W / 2, 260, 100, '#e1302b');
+    outlined('Uruchomione maszyny: ' + score, W / 2, 360, 48, '#ffffff');
+    outlined(newBest ? 'NOWY REKORD!' : 'Rekord: ' + best, W / 2, 425, 38, newBest ? '#f2c230' : '#ffffff');
+    if (overT > 0.6 && Math.floor(t * 2) % 2 === 0) outlined('DOTKNIJ, ABY WZIĄĆ NADGODZINY', W / 2, 500, 38, '#4cc35a');
+  }
+
+  let last = 0, clock = 0;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000 || 0);
+    last = now; clock += dt;
+    update(dt);
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#1b1714'; ctx.fillRect(0, 0, cv.width, cv.height);
+    const sx = shake > 0 ? (Math.random() - 0.5) * 18 * shake / 0.35 : 0;
+    const sy = shake > 0 ? (Math.random() - 0.5) * 12 * shake / 0.35 : 0;
+    ctx.setTransform(Q, 0, 0, Q, OX + sx * Q, OY + sy * Q);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    drawWorld(clock);
+    drawHUD();
+    if (state === 'start') drawStart(clock);
+    if (state === 'over') drawOver(clock);
+    ctx.restore();
+    requestAnimationFrame(frame);
+  }
+
+  // ------------------------------------------------------------ sterowanie
+  window.addEventListener('pointerdown', e => { e.preventDefault(); jump(); }, { passive: false });
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) jump(); }
+  });
+  window.addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', () => { last = performance.now(); });
+
+  // do testów automatycznych
+  window.__gra = { get state() { return state; }, get score() { return score; }, get lives() { return lives; },
+    get player() { return P; }, get obstacles() { return obstacles; }, get machines() { return machines; }, jump };
+
+  resize();
+  loadAssets().then(() => {
+    reset();
+    requestAnimationFrame(t => { last = t; frame(t); });
+  }).catch(err => {
+    ctx.fillStyle = '#fff'; ctx.font = '20px sans-serif'; ctx.fillText(String(err), 20, 40);
+  });
+})();

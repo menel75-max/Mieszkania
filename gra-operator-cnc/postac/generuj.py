@@ -366,6 +366,21 @@ def pose_run():
     return svg(b, "Operator CNC - biegnie")
 
 
+def pose_run2():
+    """Druga klatka biegu - nogi i ręce w przeciwnej fazie."""
+    hip, rot, hr = (196, 384), 14, 14
+    SB, SF = tf(hip, rot, (-14, -114)), tf(hip, rot, (30, -110))
+    b = speed_lines() + shadow(220, 90)
+    b += arm(SB, (SB[0]-52, SB[1]+50), (SB[0]-94, SB[1]+16), "fist")      # do tyłu
+    b += leg((184, 400), (146, 452), (96, 430), -62)                      # noga zgięta z tyłu
+    b += torso(hip, rot)
+    b += leg((218, 396), (252, 454), (240, 536), 4)                       # noga podporowa
+    b += neck_collar(hip, rot)
+    b += head(head_on_neck(hip, rot, hr), hr, "angry")
+    b += arm(SF, (SF[0]+48, SF[1]+66), (SF[0]+98, SF[1]+30), "fist")      # do przodu
+    return svg(b, "Operator CNC - biegnie (klatka 2)")
+
+
 def pose_jump():
     hip, rot, hr = (200, 340), -4, -6
     SB, SF = tf(hip, rot, (-20, -116)), tf(hip, rot, (32, -114))
@@ -381,7 +396,7 @@ def pose_jump():
 
 
 if __name__ == "__main__":
-    for name, fn in (("stoi", pose_stand), ("biegnie", pose_run), ("skacze", pose_jump)):
+    for name, fn in (("stoi", pose_stand), ("biegnie", pose_run), ("biegnie2", pose_run2), ("skacze", pose_jump)):
         with open(os.path.join(OUT, f"{name}.svg"), "w", encoding="utf-8") as f:
             f.write(fn())
         print("zapisano", name + ".svg")
