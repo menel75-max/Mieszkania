@@ -1,0 +1,23 @@
+# Narzędzie diagnostyczne: pobiera przykładowe strony serwisów (do poprawiania odczytu ofert).
+name: Próbki stron
+on:
+  workflow_dispatch:
+  push:
+    paths: ['server/tools/sample.js']
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: node --no-warnings tools/sample.js ../samples
+        working-directory: server
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probki
+          path: samples
+          retention-days: 3
