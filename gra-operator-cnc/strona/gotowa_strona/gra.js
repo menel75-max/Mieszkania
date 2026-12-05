@@ -50,11 +50,11 @@
   const PLAYER_X = 380;
   const COMBO = [[25, 3, 'MASZYNA LUDZKA!'], [10, 2, 'ROZPĘDZONY!']];   // od ilu pod rząd: mnożnik, okrzyk
   const DJ_TIME = 8;
-  const AUDIT_TIME = 15, AUDIT_FINE = 3, AUDIT_BONUS = 5;   // audyt ISO
+  const AUDIT_TIME = 10, AUDIT_FINE = 3, AUDIT_BONUS = 5;   // audyt ISO
   const POWER_TIME = 3.6;                   // awaria prądu
   const SLIP_MUL = 1.15, SLIP_TIME = 4;     // rozlane chłodziwo
   const LENS_POINTS = 2;                    // złapana soczewka z maszyny
-  const SHIFT_LEN = 200 / 3;                // zmiana = 8 h = ok. 66,7 maszyny (7,2 min na maszynę)
+  const SHIFT_LEN = 50;                     // zmiana = 8 h = 50 maszyn (9,6 min na maszynę)
   const SHIFT_MUL = 1.05;                   // każda kolejna zmiana o 5% szybsza
   // głowa operatora na obrazkach postaci (x, y, obrót) - do nakryć głowy z szafki
   const HEADS = { stoi: [220.8, 185.8, 8], biegnie: [264.9, 199.4, 16], biegnie2: [258.0, 185.1, 14], skacze: [195.3, 131.9, -6],
@@ -120,7 +120,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.05y';
+  const VERSION = '026.12.05z';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -1013,9 +1013,9 @@
     // 120 maszyn: fotograf; 220 miniętych maszyn: medal od kierownika
     const nearFree = !obstacles.some(o => o.x + o.w > P.x - 60 && o.x < P.x + 700) && !P.air && !specials.length;
     if (!fotoDone && started >= FOTO_AT && nearFree) { fotoDone = true; startPause('foto'); updateFx(dt, dx); return; }
-    if (!medalDone && passed >= MEDAL_AT && nearFree) { medalDone = true; startPause('medal'); updateFx(dt, dx); return; }
+    if (!medalDone && passed >= MEDAL_AT && nearFree && !prez) { medalDone = true; startPause('medal'); updateFx(dt, dx); return; }
     // fajrant: koniec 8-godzinnej zmiany (14:00, 22:00, 6:00...)
-    if (passed >= Math.ceil((shiftNo + 1) * SHIFT_LEN) && nearFree && !audit && !power && donutT <= 0 && !donutPending) {
+    if (passed >= Math.ceil((shiftNo + 1) * SHIFT_LEN) && nearFree && !audit && !power && !prez && donutT <= 0 && !donutPending) {
       shiftNo++; startPause('fajrant');
       fajrantAte = ate;
       if (!ate && !hungry) { hungry = true; hungrySandAt = passed + lrint(8, 14); setTimeout(() => speak('Kto nie je, ten nie pracuje!', 'boss', true), 2600); }
@@ -1053,7 +1053,7 @@
   // ------------------------------------------------------------ nowości w trakcie zmiany
   function updateExtras(dt, dx, pb) {
     // zegar na ścianie: 6:00 rano + 7,2 minuty na każdą miniętą maszynę
-    clockMin += (360 + passed * 7.2 - clockMin) * Math.min(1, dt * 2);
+    clockMin += (360 + passed * 480 / SHIFT_LEN - clockMin) * Math.min(1, dt * 2);
 
     const free = !specials.length && !due && !locked();
     // pączkowy czwartek (raz na zmianę): najpierw przestają się pojawiać przeszkody,
@@ -1153,9 +1153,9 @@
   const shiftName2 = n => ['Zmiana poranna', 'Zmiana popołudniowa', 'Zmiana nocna'][n % 3];
   const SHIFT_NAMES = ['RANNA', 'POPOŁUDNIOWA', 'NOCNA'], SHIFT_GEN = ['RANNEJ', 'POPOŁUDNIOWEJ', 'NOCNEJ'];
 
-  // audyt ISO: przez 15 s audytor chodzi za operatorem; włączona maszyna x2, ominięta -3
+  // audyt ISO: przez 10 s audytor chodzi za operatorem; włączona maszyna x2, ominięta -3
   function updateAudit(dt) {
-    if (!audit && passed >= auditAt && !specials.length && !due && donutT <= 0 && !donutPending && !power) {
+    if (!audit && passed >= auditAt && !specials.length && !due && donutT <= 0 && !donutPending && !power && !prez) {
       audit = { t: 0, bad: 0, done: false };
       auditAt = passed + lrint(70, 110);
       announce('AUDYT ISO!', 'postac/audytor', 'Uwaga! Audyt ISO na hali!');
@@ -1679,14 +1679,14 @@
   // Grażyna wychyla się z gotowym tekstem (np. przegapiona premia)
   function gzMsg(str) {
     if (gz) { gzSay(str, '#ffd84d'); return; }
-    const sp = duet ? null : grazynaSpot();
+    const sp = duet || prez ? null : grazynaSpot();
     if (sp) { gz = { ...sp, t: 0, caught: false, nice: false, msg: str }; lastGz = passed; }
     else { say(str, W / 2, 300, '#ffd84d'); speak(str, 'gz'); }
   }
 
   // Mietek z drugiej zmiany: dobiega, biegnie obok, włącza (albo podbiera) maszynę i ucieka
   function updateMietek(dt, dx) {
-    if (!mietek && passed >= nextMietekAt && !specials.length && !due && !duet) {
+    if (!mietek && passed >= nextMietekAt && !specials.length && !due && !duet && !prez) {
       mietek = { x: -140, y: FEET_Y, vy: 0, air: false, phase: 'in', t: 0, anim: 0, help: lr() < 0.6, target: null };
       nextMietekAt = passed + lrint(55, 85);
       say('MIETEK Z DRUGIEJ ZMIANY!', W / 2, 240, '#7fb3ff');
@@ -1725,7 +1725,7 @@
 
   // Grażyna i kierownik kłócą się zza dwóch maszyn
   function updateDuet(dt) {
-    if (!duet && !gz && passed >= nextDuetAt && !specials.length) {
+    if (!duet && !gz && !prez && passed >= nextDuetAt && !specials.length) {
       const ms = machines.filter(m => m.boss < 0 && !m.duet).sort((a, b) => a.x - b.x);
       for (let i = 0; i + 1 < ms.length; i++) {
         const a = ms[i], b = ms[i + 1], ar = a.x + a.def.body[1] * a.w, bl = b.x + b.def.body[0] * b.w;
@@ -2203,6 +2203,7 @@
   // Kierownik: najlepiej wychyla się zza lewej krawędzi następnej maszyny przed operatorem,
   // twarzą do niego. Gdy takiej nie widać - zza prawej krawędzi ominiętej maszyny.
   function bossOut(missed) {
+    if (prez) return;                         // przy prezesie kierownik się nie wychyla
     const txt = MISS_TEXTS[Math.floor(Math.random() * MISS_TEXTS.length)];
     speak(txt, 'boss');
     // najdalsza widoczna maszyna przed operatorem - kierownika widać wtedy najdłużej
@@ -2234,7 +2235,7 @@
     return ok.length ? ok[Math.floor(Math.random() * ok.length)] : null;
   }
   function grazynaOut(forced, only) {
-    if (gz || passed - lastGz < GZ_EVERY) return;
+    if (gz || prez || passed - lastGz < GZ_EVERY) return;      // przy prezesie Grażyny nie ma
     const sp = grazynaSpot(only); if (!sp) return;
     gz = { ...sp, t: 0, caught: false, nice: !forced && Math.random() < 0.6 };
     lastGz = passed;
@@ -3134,11 +3135,11 @@
       ['Awaria prądu:', 'kilka sekund ciemności - widać tylko przeszkody i okna maszyn.'],
       ['Dymiąca maszyna:', 'włącz ją = +2. Ominiesz - chmura pyłu zasłoni pół ekranu.'],
       ['Pilne zlecenie:', '8 maszyn w 20 s. Uda się +10, nie uda −3.'],
-      ['Audyt ISO (15 s):', 'maszyny liczą się podwójnie, ominięta −3. Bez wpadki certyfikat +5.'],
+      ['Audyt ISO (10 s):', 'maszyny liczą się podwójnie, ominięta −3. Bez wpadki certyfikat +5.'],
       ['Wizytacja prezesa (od 70 maszyn, 16 s):', 'potem losowo, tylko gdy nic innego się nie dzieje. Pomyłki kosztują podwójnie, bez pomyłek +10.'],
       ['Mietek z drugiej zmiany:', 'czasem pomoże włączyć maszynę, a czasem ją podbierze.'],
       ['Zdjęcie ZASŁUŻONY / medal:', 'po 50 włączonych / po 100 minionych maszynach.'],
-      ['Fajrant (co ok. 67 maszyn):', 'podsumowanie zmiany i szkolenie BHP z Grażyną (dobra odpowiedź +5), potem tempo +5%.']]],
+      ['Fajrant (co 50 maszyn):', 'podsumowanie zmiany i szkolenie BHP z Grażyną (dobra odpowiedź +5), potem tempo +5%.']]],
     ['KLIMATYZACJA (co 25–35 maszyn)', [
       ['Mróz (−5°C, 10 s):', 'wszyscy zakładają granatowe bluzy, maszyny pokrywa szron. Po skoku ślizgasz się po lodzie, z sufitu zwisają sople (ślizg pod nimi). Każda maszyna +1.'],
       ['Upał (+45°C, 10 s):', 'wszystko idzie wolniej, a podłoga się topi i klei (jeszcze wolniej).'],
