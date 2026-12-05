@@ -119,7 +119,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.05s';
+  const VERSION = '026.12.05t';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -691,7 +691,7 @@
     streak = 0; mult = 1; djT = 0; totalBase = bestEver.total; overWanted = 0; wallWanted = 0; cartWanted = false; fatT = 0; donuts = []; donutAt = lrint(35, 70); donutT = 0; donutDone = false;
     env = null; envAt = lrint(60, 110); envDone = false; mietek = null; nextMietekAt = lrint(25, 45); duet = null; nextDuetAt = lrint(40, 70);
     news = null; lastNewsT = -99; donutPending = false; G = { cigs: 0, sleeps: 0, caught: 0, donuts: 0, env: 0, maxStreak: 0, lost: 0, missed: 0 };
-    clockMin = 360; rank = ''; shareFile = null; boardPos = -1;
+    clockMin = 360; rank = ''; shareFile = null; boardPos = -1; NET.pos = -1;
     audit = null; auditAt = lrint(55, 85); power = null; powerAt = lrint(28, 45); puddles = []; nextPuddleAt = lrint(18, 30); slipT = 0; lens = null;
     shiftNo = 0; shiftMul = 1; shiftStart = { started: 0, missed: 0, streak: 0, score: 0 }; lastHit = ''; lastHitAt = ''; protocol = [];
     rush = null; rushAt = lrint(32, 50); prez = null; prezAt = lrint(70, 85); prezDone = false; dust = null; smokeAt = lrint(24, 40);
@@ -971,7 +971,7 @@
     photos = photos.filter(ph => ph.x > -(ph.graf ? GRAF_W + 50 : 300) && !(ph.fan && !klima && ph.x > W));
     nextPhoto -= dt;
     if (nextPhoto <= 0) {
-      const b = board.length && Math.random() < 0.35;
+      const b = shownBoard().length && Math.random() < 0.35;
       if (!b && Math.random() < 0.3) photos.push({ x: W + 40, rot: rnd(-4, 2), graf: true, v: Math.random() < 0.6 ? 0 : 1 + Math.floor(Math.random() * 2), y: rnd(425, 450) });
       else photos.push({ x: W + 40, rot: rnd(-6, 4), zasl: !b && wallFoto && Math.random() < 0.5, board: b });
       nextPhoto = rnd(10, 18);
@@ -1684,11 +1684,59 @@
     protocol = ['Dnia ' + today() + ' o godz. ' + (lastHitAt || hhmm()) + ' ' + who + ' ' + cause + '.', 'Świadkowie: ' + w1 + ', ' + w2 + '.', extra,
       'Wnioski: ' + pick(CONCLUSIONS), 'Sporządziła: Grażyna (BHP)'];
   }
+  // ------------------------------------------------------------ wspólna tablica wyników (Supabase)
+  // klucz publiczny (publishable) - może być w kodzie strony; baza pozwala tylko czytać i dopisywać
+  const SB_URL = 'https://ulyzezvtxhqyhsvppcqb.supabase.co/rest/v1/wyniki', SB_KEY = 'sb_publishable_P5L3aI4upzrNmzThnWuH6A_0tEjtrCU';
+  const BOARD_TABS = [['mies', 'MIESIĄC'], ['all', 'REKORDY'], ['dzien', 'WYZWANIE DNIA']];
+  const NET = { ok: false, rows: { mies: [], all: [], dzien: [] }, tab: 'mies', at: -1e9, busy: false, pos: -1, sending: false };
+  function sbFetch(q, opt) {
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const tm = setTimeout(() => { if (ctl) ctl.abort(); }, 8000);
+    const o = Object.assign({ headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' } }, opt || {});
+    if (ctl) o.signal = ctl.signal;
+    return fetch(SB_URL + q, o).then(r => {
+      clearTimeout(tm); if (!r.ok) throw new Error('HTTP ' + r.status);
+      return (opt && opt.method === 'POST') ? null : r.json();
+    }, e => { clearTimeout(tm); throw e; });
+  }
+  // najlepszy wynik każdego gracza (po imieniu), pierwsza dziesiątka
+  function topOf(list) {
+    const seen = new Set(), out = [];
+    for (const e of list || []) {
+      const n = String(e.imie || '').toUpperCase(); if (!n || seen.has(n)) continue;
+      seen.add(n); out.push({ n, s: e.wynik | 0, r: rankOf(e.wynik | 0), k: e.postac === 'k' ? 'k' : 'm' });
+      if (out.length >= 10) break;
+    }
+    return out;
+  }
+  function netRefresh(force) {
+    if (typeof fetch === 'undefined' || NET.busy || (!force && performance.now() - NET.at < 20000)) return Promise.resolve();
+    NET.busy = true; NET.at = performance.now();
+    const d = new Date(), m0 = new Date(d.getFullYear(), d.getMonth(), 1).toISOString();
+    const sel = '?select=imie,wynik,postac&order=wynik.desc&limit=200';
+    return Promise.all([sbFetch(sel + '&created_at=gte.' + encodeURIComponent(m0)), sbFetch(sel), sbFetch(sel + '&wyzwanie=eq.' + today())])
+      .then(([a, b, c]) => { NET.rows = { mies: topOf(a), all: topOf(b), dzien: topOf(c) }; NET.ok = true; })
+      .catch(() => {})
+      .then(() => { NET.busy = false; });
+  }
+  function netSend(n) {
+    NET.pos = -1; NET.sending = true;
+    const body = { imie: n.slice(0, 16), wynik: Math.max(0, Math.min(5000, score | 0)), maszyny: Math.max(0, Math.min(5000, started | 0)), postac: female ? 'k' : 'm', wyzwanie: daily ? today() : null };
+    sbFetch('', { method: 'POST', body: JSON.stringify(body) })
+      .then(() => netRefresh(true))
+      .then(() => { NET.pos = NET.rows.mies.findIndex(e => e.n === n && e.s === body.wynik); if (daily) NET.tab = 'dzien'; })
+      .catch(() => { toasts.push({ title: 'TABLICA WSPÓLNA', str: 'BRAK POŁĄCZENIA', sub: 'wynik zapisany tylko na tym urządzeniu', t: 0 }); })
+      .then(() => { NET.sending = false; });
+  }
+  netRefresh(true);
+  // tablica do pokazania: wspólna (jeśli działa) albo z tego urządzenia
+  const shownBoard = () => NET.ok ? NET.rows.mies : board;
+
   function onOver() {
     rank = rankOf(score);
     makeProtocol();
     makeShare();
-    const qual = score > 0 && (board.length < 10 || score > board[board.length - 1].s);
+    const qual = score > 0 && (NET.ok || board.length < 10 || score > board[board.length - 1].s);
     if (qual) showName();
   }
 
@@ -1732,6 +1780,7 @@
     board.push(e); board.sort((a, b) => b.s - a.s); board = board.slice(0, 10);
     boardPos = board.indexOf(e); LS.set('tablica', board);
     hideName(); sfx.record();
+    netSend(n);
   }
 
   // obrazek z wynikiem (portret, medal, stanowisko) - gotowy, zanim gracz kliknie "pochwal się"
@@ -2771,7 +2820,7 @@
     ctx.font = 'bold 22px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
     ctx.fillText('PRACOWNIK MIESIĄCA', 0, 33);
     ctx.font = 'bold 21px "Courier New", monospace'; ctx.fillStyle = '#1b1714';
-    board.slice(0, 4).forEach((e, i) => { ctx.textAlign = 'left'; ctx.fillText((i + 1) + '. ' + e.n, -126, 76 + i * 34);
+    shownBoard().slice(0, 4).forEach((e, i) => { ctx.textAlign = 'left'; ctx.fillText((i + 1) + '. ' + String(e.n).slice(0, 11), -126, 76 + i * 34);
       ctx.textAlign = 'right'; ctx.fillText(String(e.s), 126, 76 + i * 34); });
     ctx.fillStyle = '#c43b30'; ctx.beginPath(); ctx.arc(0, 6, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.restore();
@@ -2795,7 +2844,8 @@
       { id: 'm', x: 90, y: 150, w: 300, h: 380 }, { id: 'k', x: 420, y: 150, w: 300, h: 380 },
       { id: 'normal', x: 90, y: 560, w: 630, h: 100 }, { id: 'daily', x: 90, y: 680, w: 630, h: 170 },
       ...LOCKER[lockTab][1].map((h, i) => ({ id: 'loc' + i, x: 800 + i * 124, y: 742, w: 114, h: 112 })),
-      ...LOCKER.map((l, i) => ({ id: 'tab' + i, x: 962 + i * 118, y: 690, w: 112, h: 44 })), HELP_BTN];
+      ...LOCKER.map((l, i) => ({ id: 'tab' + i, x: 962 + i * 118, y: 690, w: 112, h: 44 })), HELP_BTN,
+      ...(NET.ok ? BOARD_TABS.map((t, i) => ({ id: 'bt' + i, x: 830 + i * 230, y: 88, w: 220, h: 34 })) : [])];
     if (state === 'over') return [
       { id: 'again', x: 150, y: 590, w: 420, h: 92 }, { id: 'share', x: 590, y: 590, w: 420, h: 92 }, { id: 'menu', x: 1030, y: 590, w: 420, h: 92 }];
     return [];
@@ -2809,6 +2859,7 @@
       if (wearOk(lockTab, i)) { wear[lockTab] = i; if (lockTab === 0) hat = i; LS.set(LOCKER[lockTab][2], i); sfx.jump(); if (lockTab === 2) cupKey('ui/kawa'); } else sfx.miss();
     }
     else if (id.startsWith('tab')) { lockTab = +id.slice(3); sfx.jump(); }
+    else if (id.startsWith('bt')) { NET.tab = BOARD_TABS[+id.slice(2)][0]; sfx.jump(); netRefresh(false); }
     else if (id === 'help') openHelp();
     else if (id === 'normal') startGame(false);
     else if (id === 'daily') startGame(true);
@@ -2869,7 +2920,7 @@
      'DODATKOWO', [
       ['Wyzwanie dnia:', 'wszyscy grający danego dnia mają tę samą trasę i ten sam cel.'],
       ['Osiągnięcia:', 'jest ich 12. Szafka: czapki, klapki, kubki, naklejki gangu i bluzy do odblokowania za wyniki i łączną liczbę maszyn.'],
-      ['Pracownik Miesiąca:', 'tablica wyników zapisuje się na tym urządzeniu.'],
+      ['Pracownik Miesiąca:', 'wspólna tablica wszystkich graczy: ranking miesiąca, rekordy wszech czasów i wyzwanie dnia (bez internetu - tablica na tym urządzeniu).'],
       ['Pochwal się:', 'obrazek z wynikiem i protokołem powypadkowym do wysłania znajomym.'],
       ['Kalendarz:', 'w grudniu gra jest świąteczna, w tłusty czwartek przez całą grę lecą pączki, w tygodniu przed Wielkanocą łapiesz pisanki, 1 kwietnia przeszkody jadą w drugą stronę, w październiku jest Halloween (dynie, nietoperze, pająk z BHP i cukierki). Do tego: Nowy Rok (fajerwerki, kac), walentynki (serduszka, Grażyna nie karze), Dzień Kobiet (tulipany, operatorka +2), majówka (grill i kiełbaski), wakacje (basen i lody), lato (lody, częściej upał), wrzesień (grzyby), 11 listopada (rogale) i andrzejki (wróżba z wosku: +10).']]],
   ];
@@ -2934,14 +2985,20 @@
     const g = GOALS[((dayNo() % GOALS.length) + GOALS.length) % GOALS.length], done = LS.get('wyzwanie', '') === today();
     btn(B[3], 'WYZWANIE DNIA', '#2a64b8', ['Ta sama trasa dla wszystkich (' + today() + ')', 'Cel: ' + g.txt + (done ? '  ✔' : '')]);
     // tablica (wspólna online, jeśli dostępna)
-    const bx = 800, by = 30, rows = board, online = false;
+    netRefresh(false);
+    const bx = 800, by = 30, online = NET.ok, rows = online ? NET.rows[NET.tab] : board, ry = online ? 124 : 110;
     outlined('PRACOWNIK MIESIĄCA', bx + 370, by + 40, 42, '#f2c230');
-    ctx.font = 'bold 18px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = online ? '#7fd3ff' : '#9aa0a6';
-    ctx.fillText(online ? 'tablica wspólna dla wszystkich graczy' : 'tablica na tym urządzeniu', bx + 370, by + 74);
+    ctx.font = 'bold 18px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#9aa0a6';
+    if (online) B.filter(b => b.id.startsWith('bt')).forEach(b => {
+      const on = BOARD_TABS[+b.id.slice(2)][0] === NET.tab;
+      ctx.fillStyle = on ? '#2a64b8' : 'rgba(255,255,255,0.08)'; ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.font = 'bold 17px Arial, sans-serif'; ctx.fillStyle = on ? '#ffffff' : '#9aa0a6'; ctx.fillText(BOARD_TABS[+b.id.slice(2)][1], b.x + b.w / 2, b.y + b.h / 2 + 1);
+    });
+    else ctx.fillText('tablica na tym urządzeniu', bx + 370, by + 74);
     ctx.font = 'bold 26px "Courier New", monospace';
-    if (!rows.length) { ctx.fillStyle = '#9aa0a6'; ctx.fillText('Tablica pusta. Zapisz się pierwszy!', bx + 370, by + 120); }
+    if (!rows.length) { ctx.fillStyle = '#9aa0a6'; ctx.textAlign = 'center'; ctx.fillText(online && NET.tab === 'dzien' ? 'Dziś nikt jeszcze nie grał wyzwania.' : 'Tablica pusta. Zapisz się pierwszy!', bx + 370, by + 130); }
     rows.slice(0, 5).forEach((e, i) => {
-      const y = by + 110 + i * 36;
+      const y = by + ry + i * 34;
       ctx.fillStyle = i === 0 ? '#f2c230' : '#ffffff'; ctx.textAlign = 'left';
       ctx.fillText((i + 1) + '. ' + String(e.n).slice(0, 14), bx + 20, y);
       ctx.fillStyle = '#9aa0a6'; ctx.font = 'bold 18px Arial, sans-serif'; ctx.fillText(e.r || '', bx + 380, y + 2);
@@ -3223,7 +3280,9 @@
     else outlined('Rekord: ' + best, cx, 478, 30, '#ffffff');
     let y = 528;
     if (daily) { outlined('WYZWANIE DNIA: ' + (goalDone ? 'ZALICZONE ✔' : 'NIEZALICZONE'), cx, y, 24, goalDone ? '#4cc35a' : '#9aa0a6'); y += 36; }
-    if (boardPos >= 0) outlined('#' + (boardPos + 1) + ' na tablicy PRACOWNIK MIESIĄCA!', cx, y, 22, '#f2c230');
+    if (NET.sending) outlined('Wysyłanie wyniku na tablicę...', cx, y, 22, '#7fd3ff');
+    else if (NET.pos >= 0) outlined('#' + (NET.pos + 1) + ' w tym miesiącu na tablicy wspólnej!', cx, y, 22, '#f2c230');
+    else if (boardPos >= 0) outlined('#' + (boardPos + 1) + ' na tablicy PRACOWNIK MIESIĄCA!', cx, y, 22, '#f2c230');
     const B = buttons();
     btn(B[0], 'NADGODZINY', overT > 0.6 ? '#4cc35a' : '#5d6b5f');
     btn(B[1], 'POCHWAL SIĘ', shareFile ? '#2a64b8' : '#4a5566');
