@@ -119,7 +119,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.05p';
+  const VERSION = '026.12.05q';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -438,15 +438,15 @@
     return c;
   }
 
-  function glow(key, k) {
-    const ck = key + '@' + k + '@glow';
+  function glow(key, k, col) {
+    const ck = key + '@' + k + '@glow' + (col || '');
     let c = cache.get(ck);
     if (!c) {
       const a = IMG[key], src = sprite(key, k), pad = GLOW_PAD * Q, off = 10000;
       c = document.createElement('canvas');
       c.width = src.width + pad * 2; c.height = src.height + pad * 2;
       const g = c.getContext('2d');
-      g.shadowColor = 'rgba(255, 214, 64, 1)'; g.shadowBlur = pad * 0.7; g.shadowOffsetX = off;
+      g.shadowColor = col || 'rgba(255, 214, 64, 1)'; g.shadowBlur = pad * 0.7; g.shadowOffsetX = off;
       for (let i = 0; i < 2; i++) g.drawImage(src, pad - off, pad);
       cache.set(ck, c);
     }
@@ -726,8 +726,8 @@
   }
   let nextMachineX = 0, cartWanted = false, overWanted = 0, wallWanted = 0;
   let giftNext = 3, wrozba = 0, wrozbaDone = false;
-  // gogle noktowizyjne: co 20-50 maszyn do złapania, 8 s widoku NVG, potem lecą za plecy
-  const NVG_TIME = 8;
+  // gogle noktowizyjne: co 20-50 maszyn do złapania, 6 s widoku NVG, potem lecą za plecy
+  const NVG_TIME = 6;
   let nvgAt = 0, nvgItem = null, nvgT = 0, nvgFly = null;
   let klimaAt = 0, klimaCold = true, klimaK = 0, goo = [], gooNext = 0, gooT = 0, coolT = 0, bottles = [], bottleNext = 0, dozeNext = 0, breathT = 0, sweatT = 0;
 
@@ -1246,7 +1246,7 @@
   // wizytacja prezesa z delegacją (raz na grę): pomyłki kosztują podwójnie
   function updatePrez(dt) {
     // prezes: pierwszy raz od 70 minionej maszyny, potem co jakiś czas (losowo)
-    if (!prez && passed >= prezAt && !specials.length && !due && !audit && !power && !rush && donutT <= 0 && !donutPending && !klima) {
+    if (!prez && passed >= prezAt && !specials.length && !due && !audit && !power && !rush && donutT <= 0 && !donutPending && !klima && !gz && !mietek && !duet && zakazT <= 0 && nvgT <= 0 && !nvgItem) {
       prez = { t: 0, bad: 0, done: false }; prezDone = true; prezAt = passed + lrint(45, 90);
       announce('WIZYTACJA PREZESA!', 'postac/prezes', 'Uwaga! Prezes na hali!', 'boss');
       setTimeout(() => { if (prez) speak('Zobaczymy, co tu się wyprawia.', 'prezes', true); }, 3200);
@@ -2375,8 +2375,8 @@
       ctx.drawImage(sprite('ui/woda', ITEM_S), -b.w / 2, -b.h / 2, b.w, b.h); ctx.restore();
     }
     if (nvgItem) {
-      const b = nvgItem, by = Math.sin(t * 4 + b.ph) * 10, g = glow('ui/nvg', ITEM_S);
-      ctx.globalAlpha = 0.65 + 0.3 * Math.sin(t * 6 + b.ph);
+      const b = nvgItem, by = Math.sin(t * 4 + b.ph) * 10, g = glow('ui/nvg', ITEM_S, 'rgba(90, 255, 80, 1)');
+      ctx.globalAlpha = 0.8 + 0.2 * Math.sin(t * 6 + b.ph);
       ctx.drawImage(g, b.x - GLOW_PAD, b.y + by - GLOW_PAD, g.width / Q, g.height / Q); ctx.globalAlpha = 1;
       ctx.save(); ctx.translate(b.x + b.w / 2, b.y + by + b.h / 2); ctx.rotate(Math.sin(t * 3 + b.ph) * 0.15);
       ctx.drawImage(sprite('ui/nvg', ITEM_S), -b.w / 2, -b.h / 2, b.w, b.h); ctx.restore();
@@ -2842,14 +2842,14 @@
       ['Pączkowy czwartek:', 'pączki +1, ale po 3 ciężej się biega. Przeszkody na ten czas znikają.'],
       ['Koperta z premią:', '+10.'],
       ['Soczewka z maszyny:', 'złap ją w skoku = +2. Jeśli spadnie, stłucze się.'],
-      ['Gogle noktowizyjne (co 20–50 maszyn):', 'złap w skoku - przez 8 s cała hala w zielonym widoku NVG.']]],
+      ['Gogle noktowizyjne (co 20–50 maszyn):', 'złap w skoku - przez 6 s cała hala w zielonym widoku NVG.']]],
     ['CO CIĘ SPOTKA NA ZMIANIE (2/2)', [
       ['Kałuża chłodziwa:', 'przez 4 s ślizgasz się i biegniesz szybciej.'],
       ['Awaria prądu:', 'kilka sekund ciemności - widać tylko przeszkody i okna maszyn.'],
       ['Dymiąca maszyna:', 'włącz ją = +2. Ominiesz - chmura pyłu zasłoni pół ekranu.'],
       ['Pilne zlecenie:', '8 maszyn w 20 s. Uda się +10, nie uda −3.'],
       ['Audyt ISO (15 s):', 'maszyny liczą się podwójnie, ominięta −3. Bez wpadki certyfikat +5.'],
-      ['Wizytacja prezesa (od 70 maszyn, potem losowo, 16 s):', 'pomyłki kosztują podwójnie. Bez pomyłek +10.'],
+      ['Wizytacja prezesa (od 70 maszyn, 16 s):', 'potem losowo, tylko gdy nic innego się nie dzieje. Pomyłki kosztują podwójnie, bez pomyłek +10.'],
       ['Mietek z drugiej zmiany:', 'czasem pomoże włączyć maszynę, a czasem ją podbierze.'],
       ['Zdjęcie ZASŁUŻONY / medal:', 'po 50 włączonych / po 100 minionych maszynach.'],
       ['Fajrant (co ok. 67 maszyn):', 'podsumowanie zmiany, potem tempo +5%. Po trzecim: nadgodziny nocą.']]],
