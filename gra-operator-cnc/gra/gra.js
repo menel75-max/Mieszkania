@@ -1,4 +1,4 @@
-/* Operator CNC - gra przeglądarkowa.
+/* Automaty Gang - gra przeglądarkowa.
  *
  * Operator biegnie w prawo. Dotknięcie ekranu (spacja / klik) = skok.
  * Skok przed otwartą maszyną zamyka drzwiczki i ją uruchamia (+1 na liczniku).
@@ -87,7 +87,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.05d';
+  const VERSION = '026.12.05e';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -1267,7 +1267,7 @@
       medalDisc(370, 560, 38, g);
     }
     const o = (str, x, y, size, fill) => outlined(str, x, y, size, fill, 'left', g);
-    o('OPERATOR CNC', 560, 80, 70, '#f2c230');
+    o('AUTOMATY GANG', 560, 80, 70, '#f2c230');
     o((female ? 'Uruchomiłam ' : 'Uruchomiłem ') + started + ' ' + maszyn(started), 560, 175, 44, '#ffffff');
     o('WYNIK: ' + score, 560, 250, 64, '#4cc35a');
     o('STANOWISKO:', 560, 330, 34, '#ffffff');
@@ -1285,11 +1285,11 @@
     c.toBlob(b => { if (b) shareFile = new File([b], 'operator-cnc.png', { type: 'image/png' }); }, 'image/png');
   }
   const maszyn = n => n === 1 ? 'maszynę' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? 'maszyny' : 'maszyn';
-  function shareText() { return (female ? 'Uruchomiłam ' : 'Uruchomiłem ') + started + ' ' + maszyn(started) + ' w grze Operator CNC (wynik ' + score + ', ' + rank + '). Pobijesz?'; }
+  function shareText() { return (female ? 'Uruchomiłam ' : 'Uruchomiłem ') + started + ' ' + maszyn(started) + ' w grze Automaty Gang (wynik ' + score + ', ' + rank + '). Pobijesz?'; }
   function share() {
     const f = shareFile;
     if (!f) return;
-    const data = { files: [f], title: 'Operator CNC', text: shareText() };
+    const data = { files: [f], title: 'Automaty Gang', text: shareText() };
     if (navigator.canShare && navigator.share && navigator.canShare(data)) {
       navigator.share(data).catch(err => { if (err && err.name !== 'AbortError') showShare(f); });
     } else showShare(f);
@@ -2498,7 +2498,7 @@
   }
   function drawStart(t) {
     panel(30, 840, 0.86);
-    outlined('OPERATOR CNC', W / 2, 105, 96, '#f2c230');
+    outlined('AUTOMATY GANG', W / 2, 105, 96, '#f2c230');
     outlined('szlifierz-polerownik szkła optycznego', W / 2, 172, 32, '#ffffff');
     ctx.font = 'bold 27px Arial, sans-serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('Dotknij ekranu (albo spacja) = skok. Skacz przy otwartych maszynach, żeby je uruchomić.', W / 2, 230);
