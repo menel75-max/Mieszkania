@@ -109,7 +109,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.05f';
+  const VERSION = '026.12.05g';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -1384,6 +1384,16 @@
   let nameOpen = false, nameBox = null, shareBox = null;
   const uiCss = 'position:fixed;left:50%;transform:translateX(-50%);z-index:5;font-family:Arial,sans-serif;' +
     '-webkit-user-select:text;user-select:text;touch-action:auto;';
+  // okienko Messengera / Facebooka: krótka informacja (znika po dotknięciu)
+  if (/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|MESSENGER|\bFBSN|Instagram/.test(navigator.userAgent || '') || /[?&]messenger\b/.test(location.search)) {
+    const fb = document.createElement('div');
+    fb.style.cssText = uiCss + 'top:8px;width:min(92vw,640px);box-sizing:border-box;background:rgba(27,23,20,.94);border:3px solid #f2c230;' +
+      'border-radius:12px;padding:10px 40px 10px 14px;color:#fff;font-size:15px;line-height:1.35;text-align:center;z-index:9;';
+    fb.innerHTML = '📱 <b style="color:#f2c230">Grasz w okienku Messengera.</b> Pełny ekran i zapis wyników mogą nie działać. ' +
+      '<b>Otwórz grę w przeglądarce.</b><span style="position:absolute;right:12px;top:6px;font-size:22px;font-weight:bold;cursor:pointer">✕</span>';
+    fb.addEventListener('pointerdown', e => { e.stopPropagation(); fb.remove(); });
+    document.body.appendChild(fb);
+  }
   function showName() {
     if (!nameBox) {
       nameBox = document.createElement('div'); nameBox.className = 'dom-ui';
