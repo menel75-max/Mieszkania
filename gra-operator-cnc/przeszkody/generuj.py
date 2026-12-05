@@ -237,31 +237,107 @@ def kubek():
 
 
 def waz():
-    """Wąż do mycia maszyn: zwinięty smętnie zwisa z haka na ścianie i ciągnie się po podłodze."""
-    HC = "#f08a24"
-    def hose(d, w=14):
-        return (f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="{w+12}" stroke-linecap="round" stroke-linejoin="round"/>'
-                f'<path d="{d}" fill="none" stroke="{HC}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>')
+    """Bęben z wężem ogrodowym (pomarańczowo-czarny) rzucony na podłogę; wąż ciągnie się w lewo do pistoletu."""
+    OR, OR_D, BK, BK2, HS, HS_D = "#f07a1a", "#c85e0e", "#2a2a2c", "#45454a", "#e9e2cf", "#c9bfa4"
+    def hose(d, w=13):
+        return (f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="{w+10}" stroke-linecap="round" stroke-linejoin="round"/>'
+                f'<path d="{d}" fill="none" stroke="{HS}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>'
+                f'<path d="{d}" fill="none" stroke="{HS_D}" stroke-width="3" stroke-dasharray="6 9" stroke-linecap="round"/>')
     s = ""
-    # uchwyt na ścianie
-    s += rect(62, 30, 90, 46, "#9aa0a8", 5, rx=6)
-    for x in (76, 138):
-        s += f'<circle cx="{x}" cy="53" r="5" fill="#d5d9de" stroke="{INK}" stroke-width="2.5"/>'
-    s += path("M 107,70 L 107,96 C 107,110 124,110 126,98", sw=9)
-    # zwoje (smętnie zwisają, każdy trochę inaczej)
-    for i, (dx, rx, ry, rot) in enumerate(((0, 58, 96, -6), (8, 64, 104, 4), (-6, 54, 92, -14), (4, 60, 100, 10))):
-        s += hose(f"M {107+dx-rx},{196} a {rx},{ry} 0 1 0 {2*rx},0 a {rx},{ry} 0 1 0 {-2*rx},0", 12).replace(
-            '<path', f'<path transform="rotate({rot} 107 196)"', 2)
-    # z dołu zwojów schodzi po ścianie na podłogę i ciągnie się w prawo
-    s += hose("M 118,294 C 124,350 104,400 126,450 C 146,500 150,540 200,552 C 250,564 280,548 330,556 "
-              "C 380,564 410,548 460,556 L 500,556")
-    # końcówka (pistolet)
-    s += rect(496, 544, 30, 24, "#c9a040", 5, rx=4)
-    s += rect(522, 548, 14, 16, "#7a7f86", 4, rx=2)
-    # kapiąca woda i mała kałuża
-    s += f'<ellipse cx="548" cy="574" rx="26" ry="7" fill="#bfe3f2" stroke="{INK}" stroke-width="3"/>'
-    s += path("M 544,566 l 0,4", sw=3, extra='stroke="#5aa9d6"')
-    return svg(580, 600, s, "Wąż do mycia maszyn")
+    # wąż leżący na podłodze, od prowadnicy bębna do pistoletu
+    s += hose("M 236,206 C 214,222 196,230 168,226 C 132,220 124,208 96,214 C 72,219 64,228 46,226")
+    # pistolet zraszający (pomarańczowy z czarnymi pierścieniami)
+    s += path("M 46,218 L 30,216 L 30,236 L 46,234 Z", BK, 4)
+    s += path("M 30,214 L -0,220 L 2,232 L 30,238 Z", OR, 4)
+    s += path("M 12,218 L 12,234", sw=3)
+    s += f'<ellipse cx="24" cy="238" rx="22" ry="4" fill="#bfe3f2" stroke="{INK}" stroke-width="2.5"/>'
+    # stopka bębna
+    s += rect(212, 214, 196, 18, BK, 5, rx=8)
+    # tylna obudowa (czarna)
+    s += f'<circle cx="310" cy="124" r="100" fill="{BK}" stroke="{INK}" stroke-width="{W}"/>'
+    # pomarańczowa skorupa z czarnym klinem jak na zdjęciu
+    s += path("M 230,70 C 260,26 340,16 384,52 C 414,80 420,140 396,180 C 372,218 300,232 254,204 "
+              "C 222,184 208,120 230,70 Z", OR, W)
+    s += path("M 250,96 C 282,72 346,70 372,104 L 352,122 C 330,98 290,98 266,116 Z", BK2, 4)
+    s += path("M 236,150 C 250,190 300,214 350,200", sw=4, extra=f'stroke="{OR_D}"')
+    # kratka wentylacyjna
+    for i in range(5):
+        for j in range(3):
+            s += f'<circle cx="{352 + j*11 - i*3}" cy="{130 + i*11}" r="3" fill="{BK}"/>'
+    for i in range(4):
+        s += f'<circle cx="{262 + i*10}" cy="{176 + i*6}" r="3" fill="{BK}"/>'
+    # piasta bębna
+    s += f'<circle cx="306" cy="136" r="50" fill="{BK}" stroke="{INK}" stroke-width="{W}"/>'
+    s += f'<circle cx="306" cy="136" r="38" fill="{OR}" stroke="{INK}" stroke-width="5"/>'
+    s += rect(290, 120, 32, 32, OR_D, 4, rx=6)
+    # zwoje węża owinięte wokół przodu (jak na zdjęciu)
+    s += hose("M 254,182 C 220,150 236,62 300,56 C 362,50 392,100 380,150 C 370,196 320,214 284,200", 11)
+    s += hose("M 262,170 C 238,140 252,78 304,72 C 352,68 374,108 364,146", 11)
+    # prowadnica, z której wychodzi wąż
+    s += rect(222, 192, 30, 24, BK, 4, rx=6)
+    # uchwyt na górze z pomarańczowym przyciskiem
+    s += path("M 262,34 C 266,14 352,8 360,28 L 352,40 C 340,26 280,30 272,44 Z", BK, 5)
+    s += rect(332, 16, 22, 10, OR, 3, rx=3)
+    return svg(420, 244, s, "Bęben z wężem ogrodowym")
+
+
+def suwnica():
+    """Ładunek na haku suwnicy: skrzynia z bloczkami szkła (łańcuch do sufitu dorysowuje gra)."""
+    s = ""
+    # hak i zawiesia
+    s += rect(132, 0, 36, 30, "#f2c230", 5, rx=4)
+    s += path("M 150,30 L 150,48 C 150,66 172,66 172,52", sw=8)
+    s += path("M 150,56 L 44,128 M 150,56 L 256,128", sw=5)
+    s += path("M 150,56 L 44,128 M 150,56 L 256,128", sw=0, extra='stroke="#d6312b" stroke-width="2"')
+    # skrzynia
+    s += rect(30, 124, 240, 120, "#c89a5c", W)
+    for y in (156, 188, 220):
+        s += path(f"M 30,{y} L 270,{y}", sw=3)
+    s += path("M 36,130 L 264,238 M 264,130 L 36,238", sw=4, extra='stroke="#8a6232"')
+    s += rect(66, 146, 168, 66, "#f4ecd8", 4)
+    s += text(150, 172, "SZKŁO OPTYCZNE", 16, "#d6312b")
+    s += text(150, 198, "NIE STAĆ POD!", 17, INK)
+    # żółto-czarne pasy
+    for i in range(8):
+        s += poly([(30 + i*30, 244), (46 + i*30, 244), (60 + i*30, 230), (44 + i*30, 230)], "#1b1714" if i % 2 else "#f2c230", 2)
+    return svg(300, 250, s, "Ładunek na suwnicy")
+
+
+def kabel():
+    """Zwisające kable z kartką 400V i iskrą (pionowe odcinki do sufitu dorysowuje gra)."""
+    s = ""
+    for col, dx, dy in (("#2b2b30", 0, 0), ("#2f5fa8", 10, 18), ("#d6312b", -8, 34)):
+        d = f"M {30+dx},0 C {30+dx},{150+dy} {250-dx},{150+dy} {250-dx},0"
+        s += path(d, sw=18) + path(d, sw=0, extra=f'stroke="{col}" stroke-width="9"')
+    # luźny koniec z iskrą
+    s += path("M 150,140 C 150,170 136,186 120,196", sw=16) + path("M 150,140 C 150,170 136,186 120,196", sw=0, extra='stroke="#f2c230" stroke-width="8"')
+    s += poly([(120, 196), (100, 186), (112, 206), (92, 214), (114, 214), (106, 232), (124, 212)], "#ffe14d", 3)
+    # kartka ostrzegawcza
+    s += path("M 196,108 L 196,128", sw=3)
+    s += poly([(176, 128), (216, 128), (216, 176), (176, 176)], "#f2c230", 4)
+    s += poly([(196, 134), (210, 160), (182, 160)], "#1b1714", 0)
+    s += text(196, 156, "!", 18, "#f2c230", weight="900")
+    s += text(196, 172, "400V", 12, INK, weight="900")
+    return svg(280, 236, s, "Zwisające kable")
+
+
+def rura():
+    """Przeciekająca rura chłodziwa nisko nad przejściem (pion do sufitu dorysowuje gra)."""
+    PC, PD = "#9aa7b4", "#6e7a86"
+    s = ""
+    s += rect(36, 0, 48, 150, PC, W)
+    s += path("M 36,150 C 36,206 64,214 96,214 L 96,166 C 84,166 84,160 84,150 Z", PC, W)
+    s += rect(96, 166, 140, 48, PC, W)
+    for x in (100, 224):
+        s += rect(x - 8, 158, 20, 64, PD, 5, rx=3)
+    s += rect(150, 156, 26, 68, "#c9302c", 5, rx=3)                              # zawór
+    s += path("M 163,156 L 163,136 M 146,136 L 180,136", sw=7)
+    # taśma klejąca na nieszczelności i kapiące chłodziwo
+    s += poly([(196, 164), (216, 162), (220, 218), (198, 220)], "#d9d2bf", 4)
+    for x, y in ((206, 236), (196, 250)):
+        s += path(f"M {x},{y-12} C {x+8},{y-2} {x+8},{y+6} {x},{y+6} C {x-8},{y+6} {x-8},{y-2} {x},{y-12} Z", "#5ad1c4", 3)
+    s += text(66, 70, "CHŁODZIWO", 13, INK, rot=-90)
+    return svg(250, 262, s, "Przeciekająca rura")
 
 
 def skrzynka():
@@ -326,8 +402,9 @@ def wozek():
 
 if __name__ == "__main__":
     for name, fn in (("kaluza_poleru", kaluza), ("golab_kontroler", golab), ("slimak_soczewka", slimak),
-                     ("segregatory_iso", segregatory), ("kret_bhp", kret), ("kubek_kierownika", kubek),
-                     ("waz_myjacy", waz), ("skrzynka", skrzynka), ("wozek_soczewki", wozek)):
+                     ("segregatory_iso", segregatory), ("kubek_kierownika", kubek),
+                     ("waz_myjacy", waz), ("skrzynka", skrzynka), ("wozek_soczewki", wozek),
+                     ("suwnica", suwnica), ("kabel", kabel), ("rura_cieknaca", rura)):
         with open(os.path.join(OUT, f"{name}.svg"), "w", encoding="utf-8") as f:
             f.write(fn())
         print("zapisano", name + ".svg")

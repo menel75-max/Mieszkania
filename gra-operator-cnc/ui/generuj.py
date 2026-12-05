@@ -217,8 +217,21 @@ def koperta():
     return svg(160, 124, s, "Koperta z premią")
 
 
+def kanapka():
+    """Kanapka: chleb, sałata, szynka, ser, pomidor."""
+    s = path("M 10,76 C 8,64 18,62 30,62 L 146,58 C 160,58 166,68 160,80 L 154,94 C 150,100 142,102 132,102 L 26,104 C 14,104 8,94 10,76 Z", "#d9a55a", W)
+    s += path("M 8,58 C 20,80 28,62 40,78 C 52,90 58,66 72,80 C 84,92 90,68 104,80 C 116,92 122,68 134,78 C 146,88 152,66 164,70 L 160,52 L 10,54 Z", "#6fbf4a", 4)
+    s += path("M 14,48 L 150,44 L 152,58 L 120,60 L 108,80 L 96,60 L 14,62 Z", "#f4cf4a", 4)
+    s += path("M 6,42 L 160,36 C 170,40 170,50 160,54 L 10,56 C 0,54 -2,44 6,42 Z", "#f29a9a", 4)
+    s += f'<ellipse cx="150" cy="44" rx="16" ry="9" fill="#e1302b" stroke="{INK}" stroke-width="4"/>'
+    s += path("M 14,44 C 10,22 26,10 44,14 L 136,8 C 156,6 168,22 160,38 L 20,46 Z", "#e8b86a", W)
+    for x, y in ((50, 24), (80, 20), (110, 18), (136, 20)):
+        s += f'<ellipse cx="{x}" cy="{y}" rx="5" ry="2.5" fill="#fff4d6" stroke="{INK}" stroke-width="1.5"/>'
+    return svg(174, 110, s, "Kanapka")
+
+
 if __name__ == "__main__":
-    for name, content in (("paczek.svg", paczek()), ("koperta.svg", koperta())):
+    for name, content in (("paczek.svg", paczek()), ("koperta.svg", koperta()), ("kanapka.svg", kanapka())):
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
             f.write(content)
         print("zapisano", name)
@@ -263,6 +276,14 @@ def glowa_nauszniki():
     return _head_item(s, "Nauszniki")
 
 
+def glowa_mikolaj():
+    s = path("M -20,-148 C -60,-162 -104,-140 -114,-98 L -96,-94 C -86,-122 -54,-134 -4,-124 Z", "#c42a25", W)
+    s += path("M -74,-62 C -76,-128 -10,-160 40,-140 C 70,-128 84,-100 80,-68 Z", "#d6312b", W)
+    s += f'<circle cx="-108" cy="-92" r="16" fill="#fff" stroke="{INK}" stroke-width="5"/>'
+    s += path("M -76,-62 C -40,-84 40,-88 82,-70 C 86,-58 82,-48 74,-46 C 40,-62 -40,-60 -74,-42 C -82,-48 -82,-56 -76,-62 Z", "#fff", W)
+    return _head_item(s, "Czapka Mikołaja")
+
+
 def glowa_korona():
     s = path("M -60,-92 L -66,-168 L -36,-132 L -10,-182 L 14,-134 L 42,-176 L 58,-120 L 70,-160 L 66,-88 Z", "#f2c94c", W)
     for x, y, c in ((-36, -118, "#e1302b"), (14, -120, "#2a64b8"), (50, -110, "#3fae5a")):
@@ -273,7 +294,7 @@ def glowa_korona():
 
 if __name__ == "__main__":
     for name, fn in (("glowa_kask", glowa_kask), ("glowa_czapka", glowa_czapka), ("glowa_gogle", glowa_gogle),
-                     ("glowa_nauszniki", glowa_nauszniki), ("glowa_korona", glowa_korona)):
+                     ("glowa_nauszniki", glowa_nauszniki), ("glowa_korona", glowa_korona), ("glowa_mikolaj", glowa_mikolaj)):
         with open(os.path.join(OUT, name + ".svg"), "w", encoding="utf-8") as f:
             f.write(fn())
         print("zapisano", name + ".svg")

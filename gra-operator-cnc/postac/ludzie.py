@@ -260,6 +260,105 @@ def audytor():
     b += g.arm((250, 272), (280, 340), (300, 372), "fist").replace(g.SHIRT, SUIT)
     return b
 
+# ---------------------------------------------------------------- prezes
+def prezes():
+    SUIT, SUIT_D, SHIRT = "#1f2f4e", "#16223a", "#f4f4f0"
+    b = ""
+    def shoe(x, y):
+        return path_(f"M {x-18},{y+2} C {x-18},{y-12} {x+30},{y-10} {x+44},{y+6} L {x+44},{y+18} L {x-18},{y+18} Z", "#3a2416", W - 1)
+    b += g.limb([(172, 410), (166, 488), (164, 552)], SUIT_D, 40) + shoe(164, 552)
+    b += g.limb([(224, 410), (238, 488), (244, 552)], SUIT, 40) + shoe(244, 552)
+    b += g.arm((152, 272), (136, 334), (150, 388), "fist").replace(g.SHIRT, SUIT_D)
+    # marynarka na wielkim brzuchu
+    b += path_("M 146,258 C 176,246 236,246 262,258 C 300,300 306,380 268,428 L 142,428 C 128,380 132,300 146,258 Z", SUIT)
+    b += path_("M 186,252 L 208,306 L 230,252 Z", SHIRT, W - 1)
+    b += path_("M 202,260 L 214,260 L 220,338 L 208,352 L 196,338 Z", "#c9a227", 4)
+    b += path_("M 184,252 L 208,316 L 192,330 L 166,272 Z M 232,252 L 208,316 L 224,330 L 250,272 Z", SUIT_D, W - 1)
+    for y in (360, 396):
+        b += f'<circle cx="232" cy="{y}" r="6" fill="#c9a227" stroke="{INK}" stroke-width="2.5"/>'
+    # złoty łańcuszek od zegarka
+    b += path_("M 236,372 C 252,388 272,384 280,368", "none", 4).replace(f'stroke="{INK}"', 'stroke="#d8b23a"', 1)
+    # poszetka
+    b += path_("M 238,286 L 254,286 L 250,276 L 244,282 L 240,276 Z", "#d6312b", 3)
+    # głowa: łysina z zaczeskiem, siwe boki, krzaczaste brwi, ciemne okulary
+    hx, hy = 210, 178
+    b += path_(f"M {hx-16},{hy+56} L {hx+18},{hy+56} L {hx+20},{hy+82} L {hx-14},{hy+82} Z", g.SKIN)
+    b += path_(f"M {hx-56},{hy-30} C {hx-52},{hy-98} {hx+52},{hy-100} {hx+60},{hy-30} C {hx+68},{hy+14} "
+               f"{hx+60},{hy+64} {hx+22},{hy+76} C {hx-18},{hy+88} {hx-60},{hy+56} {hx-60},{hy} Z", g.SKIN)
+    b += path_(f"M {hx-60},{hy-4} C {hx-66},{hy-40} {hx-56},{hy-60} {hx-44},{hy-66} L {hx-38},{hy-30} C {hx-44},{hy-20} {hx-50},{hy-10} {hx-52},{hy+4} Z", "#c9c9c9")
+    b += path_(f"M {hx-40},{hy-66} C {hx-10},{hy-88} {hx+30},{hy-86} {hx+52},{hy-60}", "none", 6).replace(f'stroke="{INK}"', 'stroke="#c9c9c9"', 1)
+    b += f'<ellipse cx="{hx-50}" cy="{hy+6}" rx="12" ry="18" fill="{g.SKIN}" stroke="{INK}" stroke-width="{W-1}"/>'
+    b += (f'<path d="M {hx-4},{hy-14} L {hx+26},{hy-14} L {hx+22},{hy+4} L {hx},{hy+4} Z M {hx+32},{hy-14} L {hx+58},{hy-16} L {hx+54},{hy+2} L {hx+34},{hy+4} Z" '
+          f'fill="#1b1714" stroke="{INK}" stroke-width="3.5" stroke-linejoin="round"/>'
+          f'<path d="M {hx+26},{hy-12} L {hx+32},{hy-12} M {hx-4},{hy-12} L {hx-46},{hy-6}" stroke="{INK}" stroke-width="3"/>'
+          f'<path d="M {hx+4},{hy-10} l 8,0" stroke="#fff" stroke-width="2.5"/>'
+          f'<path d="M {hx-6},{hy-26} C {hx+4},{hy-36} {hx+18},{hy-34} {hx+28},{hy-26} M {hx+32},{hy-28} C {hx+40},{hy-36} {hx+52},{hy-36} {hx+60},{hy-28}" '
+          f'fill="none" stroke="#9a9a9a" stroke-width="9" stroke-linecap="round"/>')
+    b += path_(f"M {hx+36},{hy+8} C {hx+52},{hy+16} {hx+54},{hy+30} {hx+40},{hy+34}", "#e29a7a", 4)
+    b += path_(f"M {hx+14},{hy+52} C {hx+28},{hy+58} {hx+44},{hy+56} {hx+54},{hy+48}", "none", 4)
+    # telefon przy uchu? nie - trzyma go przed sobą
+    b += g.arm((252, 272), (286, 338), (306, 360), "fist").replace(g.SHIRT, SUIT)
+    b += path_("M 298,330 L 320,326 L 326,370 L 304,374 Z", "#2b2b30", 4)
+    b += f'<rect x="304" y="334" width="14" height="28" fill="#7fd3ff" transform="rotate(-8 311 348)"/>'
+    return b
+
+
+# ---------------------------------------------------------------- wariat z BHP
+def wariat(pose):
+    OVR, OVR_D, VEST, REFL = "#3a6fb8", "#2c5592", "#ff8a1e", "#e6e9ee"
+    b = ""
+    def boot(x, y):
+        return path_(f"M {x-20},{y-40} L {x+16},{y-40} L {x+18},{y-4} C {x+36},{y-2} {x+46},{y+6} {x+46},{y+18} L {x-20},{y+18} Z", "#2b2b2b", W - 1)
+    b += g.limb([(176, 410), (160, 484), (150, 552)], OVR_D, 38) + boot(150, 552)
+    b += g.limb([(222, 410), (246, 482), (258, 552)], OVR, 38) + boot(258, 552)
+    if pose == "wysoko":
+        back = ((160, 272), (128, 180), (184, 40))
+        front = ((250, 272), (296, 176), (244, 36))
+        roll = (214, 28)
+    else:
+        back = ((160, 272), (170, 344), (232, 384))
+        front = ((250, 272), (282, 336), (300, 378))
+        roll = (290, 384)
+    b += g.arm(*back, "fist").replace(g.SHIRT, OVR_D)
+    # kombinezon i kamizelka odblaskowa
+    b += path_("M 150,262 C 172,250 234,250 256,262 C 266,320 264,384 262,424 L 144,424 C 140,384 140,320 150,262 Z", OVR)
+    b += path_("M 150,262 C 172,252 234,252 256,262 C 264,300 262,340 258,372 L 148,372 C 144,340 142,300 150,262 Z", VEST)
+    b += path_("M 186,256 L 206,280 L 226,256", "none", 4)
+    for y in (318, 346):
+        b += path_(f"M 148,{y} L 258,{y} L 258,{y+12} L 148,{y+12} Z", REFL, 3)
+    b += f'<text x="206" y="306" font-family="Arial Black, Arial" font-size="20" font-weight="900" fill="{INK}" text-anchor="middle">BHP</text>'
+    # gwizdek na sznurku
+    b += path_("M 190,258 C 196,280 212,282 222,266", "none", 3)
+    # głowa: wybałuszone oczy, siwe kłaki, krzywy kask, szeroki uśmiech
+    hx, hy = 210, 178
+    b += path_(f"M {hx-14},{hy+58} L {hx+16},{hy+58} L {hx+18},{hy+84} L {hx-12},{hy+84} Z", g.SKIN)
+    for d in (f"M {hx-50},{hy-20} l -34,-20 l 10,22 l -26,0 l 30,18", f"M {hx-46},{hy+20} l -36,6 l 26,12 l -20,16 l 34,-10",
+              f"M {hx+50},{hy-40} l 30,-16 l -6,22 l 24,2 l -30,14"):
+        b += path_(d + " Z", "#d8d8d8", 4)
+    b += path_(f"M {hx-54},{hy-34} C {hx-50},{hy-96} {hx+50},{hy-98} {hx+58},{hy-34} C {hx+64},{hy+8} "
+               f"{hx+56},{hy+56} {hx+22},{hy+72} C {hx-16},{hy+84} {hx-56},{hy+50} {hx-58},{hy} Z", g.SKIN)
+    b += f'<ellipse cx="{hx-48}" cy="{hy+4}" rx="12" ry="18" fill="{g.SKIN}" stroke="{INK}" stroke-width="{W-1}"/>'
+    b += (f'<circle cx="{hx+12}" cy="{hy-8}" r="19" fill="#fff" stroke="{INK}" stroke-width="4"/>'
+          f'<circle cx="{hx+48}" cy="{hy-4}" r="12" fill="#fff" stroke="{INK}" stroke-width="4"/>'
+          f'<circle cx="{hx+18}" cy="{hy-14}" r="5" fill="{INK}"/><circle cx="{hx+44}" cy="{hy}" r="4" fill="{INK}"/>'
+          f'<path d="M {hx-10},{hy-40} L {hx+30},{hy-30} M {hx+36},{hy-22} L {hx+62},{hy-34}" stroke="{INK}" stroke-width="7" stroke-linecap="round"/>')
+    b += path_(f"M {hx+30},{hy+6} C {hx+42},{hy+12} {hx+44},{hy+24} {hx+34},{hy+28}", "#e88a70", 4)
+    b += path_(f"M {hx-6},{hy+36} C {hx+14},{hy+70} {hx+50},{hy+66} {hx+60},{hy+32} Z", "#5a1717", 4)
+    b += path_(f"M {hx-2},{hy+38} L {hx+56},{hy+36} L {hx+52},{hy+48} L {hx+4},{hy+50} Z", "#fff", 3)
+    b += path_(f"M {hx+18},{hy+38} L {hx+18},{hy+50} M {hx+34},{hy+37} L {hx+34},{hy+49}", "none", 2.5)
+    # krzywo założony kask
+    b += (f'<g transform="rotate(-16 {hx} {hy-60})">'
+          + path_(f"M {hx-58},{hy-58} C {hx-60},{hy-132} {hx+62},{hy-138} {hx+66},{hy-58} Z", "#ffffff")
+          + path_(f"M {hx-70},{hy-60} L {hx+90},{hy-56} L {hx+88},{hy-46} L {hx-70},{hy-50} Z", "#e8e8e8")
+          + path_(f"M {hx-4},{hy-126} L {hx+2},{hy-60}", "none", 4) + '</g>')
+    b += g.arm(*front, "fist").replace(g.SHIRT, OVR)
+    # rolka taśmy ostrzegawczej
+    x, y = roll
+    b += f'<circle cx="{x}" cy="{y}" r="22" fill="#fff" stroke="{INK}" stroke-width="5"/>'
+    b += f'<circle cx="{x}" cy="{y}" r="22" fill="none" stroke="#d6312b" stroke-width="7" stroke-dasharray="10 10"/>'
+    b += f'<circle cx="{x}" cy="{y}" r="8" fill="#9aa0a8" stroke="{INK}" stroke-width="3"/>'
+    return b
+
 
 if __name__ == "__main__":
     files = {
@@ -267,6 +366,9 @@ if __name__ == "__main__":
         "grazyna_zla.svg": svg(grazyna("zla"), "Grażyna z BHP - zakaz palenia!"),
         "fotograf.svg": svg(fotograf(), "Fotograf"),
         "audytor.svg": svg(audytor(), "Audytor ISO"),
+        "prezes.svg": svg(prezes(), "Prezes"),
+        "wariat_wysoko.svg": svg(wariat("wysoko"), "Wariat z BHP - taśma wysoko"),
+        "wariat_nisko.svg": svg(wariat("nisko"), "Wariat z BHP - taśma nisko"),
     }
     for name, content in files.items():
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
