@@ -120,7 +120,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.05w';
+  const VERSION = '026.12.05x';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -1804,11 +1804,65 @@
     const body = { imie: n.slice(0, 16), wynik: Math.max(0, Math.min(5000, score | 0)), maszyny: Math.max(0, Math.min(5000, started | 0)), postac: female ? 'k' : 'm', wyzwanie: daily ? today() : null };
     sbFetch('', { method: 'POST', body: JSON.stringify(body) })
       .then(() => netRefresh(true))
-      .then(() => { NET.pos = NET.rows.mies.findIndex(e => e.n === n && e.s === body.wynik); if (daily) NET.tab = 'dzien'; })
+      .then(() => { NET.pos = NET.rows.mies.findIndex(e => e.n === n && e.s === body.wynik); if (daily) NET.tab = 'dzien'; if (NET.pos === 0) liveRecord(n, body.wynik); liveTrack(); })
       .catch(() => { toasts.push({ title: 'TABLICA WSPÓLNA', str: 'BRAK POŁĄCZENIA', sub: 'wynik zapisany tylko na tym urządzeniu', t: 0 }); })
       .then(() => { NET.sending = false; });
   }
   netRefresh(true);
+
+  // ------------------------------------------------------------ kto jest na hali (Supabase Realtime: obecność + komunikaty)
+  const LIVE_TOPIC = 'realtime:' + ((/[?&]kanal=(\w+)/.exec(location.search) || [])[1] || 'hala');   // ?kanal=... tylko do testów
+  const LIVE = { ws: null, ok: false, ready: false, ref: 0, who: new Map(), key: Math.random().toString(36).slice(2, 10), hb: null, retry: 2, tracked: false };
+  const liveCount = () => LIVE.ok ? Math.max(1, LIVE.who.size) : 0;
+  function liveSend(event, payload, topic) {
+    if (!LIVE.ws || LIVE.ws.readyState !== 1) return;
+    LIVE.ws.send(JSON.stringify({ topic: topic || LIVE_TOPIC, event, payload, ref: String(++LIVE.ref), join_ref: '1' }));
+  }
+  function liveTrack() {
+    if (!LIVE.ok) return;
+    if (document.hidden) { if (LIVE.tracked) { liveSend('presence', { type: 'presence', event: 'untrack' }); LIVE.tracked = false; } return; }
+    liveSend('presence', { type: 'presence', event: 'track', payload: { imie: String(LS.get('imie', '') || '').slice(0, 16), k: female ? 1 : 0 } }); LIVE.tracked = true;
+  }
+  function liveName(metas) { const m = (metas || [])[metas.length - 1]; return m && m.imie ? String(m.imie).toUpperCase() : ''; }
+  function liveHello(key, metas) {
+    if (key === LIVE.key || !LIVE.ready || LIVE.who.has(key)) return;
+    const n = liveName(metas), m = (metas || [])[metas.length - 1] || {}, k = m.k === 1;
+    toasts.push({ title: 'NA HALI', str: n ? n.slice(0, 12) + (k ? ' WESZŁA!' : ' WSZEDŁ!') : (k ? 'NOWA PRACOWNICA!' : 'NOWY PRACOWNIK!'), sub: 'na hali teraz: ' + (LIVE.who.size + 1) + ' os.', t: 0 }); sfx.chime();
+  }
+  function liveMsg(d) {
+    if (d.event === 'phx_reply' && d.ref === '1') { if (d.payload && d.payload.status === 'ok') { LIVE.ok = true; LIVE.retry = 2; liveTrack(); } return; }
+    if (d.event === 'presence_state') { LIVE.who = new Map(Object.entries(d.payload || {}).map(([k, v]) => [k, liveName(v.metas)])); LIVE.ready = true; return; }
+    if (d.event === 'presence_diff') {
+      const p = d.payload || {};
+      for (const [k, v] of Object.entries(p.leaves || {})) if (!(p.joins || {})[k]) LIVE.who.delete(k);
+      for (const [k, v] of Object.entries(p.joins || {})) { liveHello(k, v.metas); LIVE.who.set(k, liveName(v.metas)); }
+      return;
+    }
+    if (d.event === 'broadcast' && d.payload && d.payload.event === 'rekord') {
+      const r = d.payload.payload || {}, n = String(r.imie || '').toUpperCase().slice(0, 12); if (!n) return;
+      toasts.push({ title: 'REKORD', str: n + ' NA 1. MIEJSCU!', sub: 'wynik ' + (r.wynik | 0) + (r.all ? ' - rekord wszech czasów!' : ' - tablica miesiąca'), t: 0 }); sfx.record();
+      speak('Uwaga! ' + capName(n) + (r.k ? ' właśnie wskoczyła' : ' właśnie wskoczył') + ' na pierwsze miejsce!', 'boss', false, true);
+      NET.at = -1e9; netRefresh(true);
+    }
+  }
+  function liveConnect() {
+    if (typeof WebSocket === 'undefined') return;
+    let ws; try { ws = new WebSocket(SB_URL.replace('https://', 'wss://').replace('/rest/v1/wyniki', '/realtime/v1/websocket') + '?apikey=' + SB_KEY + '&vsn=1.0.0'); } catch (e) { return; }
+    LIVE.ws = ws; LIVE.ref = 0;
+    ws.onopen = () => {
+      liveSend('phx_join', { config: { broadcast: { self: false }, presence: { key: LIVE.key }, postgres_changes: [] } });
+      clearInterval(LIVE.hb); LIVE.hb = setInterval(() => liveSend('heartbeat', {}, 'phoenix'), 25000);
+    };
+    ws.onmessage = m => { try { liveMsg(JSON.parse(m.data)); } catch (e) { /* */ } };
+    ws.onclose = () => {
+      clearInterval(LIVE.hb); LIVE.ok = false; LIVE.ready = false; LIVE.tracked = false; LIVE.who = new Map();
+      setTimeout(liveConnect, LIVE.retry * 1000); LIVE.retry = Math.min(60, LIVE.retry * 2);
+    };
+  }
+  // rekord: ktoś wskoczył na 1. miejsce miesiąca - komunikat dla wszystkich na hali
+  function liveRecord(n, s) { liveSend('broadcast', { type: 'broadcast', event: 'rekord', payload: { imie: n, wynik: s, k: female ? 1 : 0, all: !!(NET.rows.all[0] && NET.rows.all[0].n === n && NET.rows.all[0].s === s) } }); }
+  document.addEventListener('visibilitychange', liveTrack);
+  liveConnect();
   // tablica do pokazania: wspólna (jeśli działa) albo z tego urządzenia
   const shownBoard = () => NET.ok ? NET.rows.mies : board;
 
@@ -3024,7 +3078,7 @@
   const hitBtn = (gx, gy) => buttons().find(b => gx > b.x && gx < b.x + b.w && gy > b.y && gy < b.y + b.h);
   function pressBtn(id) {
     audio();
-    if (id === 'm' || id === 'k') { female = id === 'k'; LS.set('postac', id); sfx.jump(); }
+    if (id === 'm' || id === 'k') { female = id === 'k'; LS.set('postac', id); sfx.jump(); liveTrack(); }
     else if (id.startsWith('loc')) {
       const i = +id.slice(3);
       if (wearOk(lockTab, i)) { wear[lockTab] = i; if (lockTab === 0) hat = i; LS.set(LOCKER[lockTab][2], i); sfx.jump(); if (lockTab === 2) cupKey('ui/kawa'); } else sfx.miss();
@@ -3092,6 +3146,7 @@
       ['Wyzwanie dnia:', 'wszyscy grający danego dnia mają tę samą trasę i ten sam cel.'],
       ['Osiągnięcia:', 'jest ich 12. Szafka: czapki, klapki, kubki, naklejki gangu i bluzy do odblokowania za wyniki i łączną liczbę maszyn.'],
       ['Pracownik Miesiąca:', 'wspólna tablica: miesiąc, tydzień, rekordy i wyzwanie dnia. Złota korona = Pracownik Tygodnia (zwycięzca poprzedniego tygodnia). W grze widać, kogo wyprzedzasz, a radio wymienia najlepszych.'],
+      ['Na hali:', 'widać, ile osób gra teraz. Gdy ktoś wejdzie albo wskoczy na 1. miejsce, wszyscy dostają komunikat.'],
       ['Pochwal się:', 'obrazek z wynikiem i protokołem powypadkowym do wysłania znajomym.'],
       ['Kalendarz:', 'w grudniu gra jest świąteczna, w tłusty czwartek przez całą grę lecą pączki, w tygodniu przed Wielkanocą łapiesz pisanki, 1 kwietnia przeszkody jadą w drugą stronę, w październiku jest Halloween (dynie, nietoperze, pająk z BHP i cukierki). Do tego: Nowy Rok (fajerwerki, kac), walentynki (serduszka, Grażyna nie karze), Dzień Kobiet (tulipany, operatorka +2), majówka (grill i kiełbaski), wakacje (basen i lody), lato (lody, częściej upał), wrzesień (grzyby), 11 listopada (rogale) i andrzejki (wróżba z wosku: +10). 6 grudnia Mikołajki: Mikołaj rzuca prezenty (+3) i rózgi (wolniej), a grzeczni (mało ominiętych maszyn) dostają czapkę Mikołaja.']]],
   ];
@@ -3157,6 +3212,7 @@
     btn(B[3], 'WYZWANIE DNIA', '#2a64b8', ['Ta sama trasa dla wszystkich (' + today() + ')', 'Cel: ' + g.txt + (done ? '  ✔' : '')]);
     // tablica (wspólna online, jeśli dostępna)
     netRefresh(false);
+    if (LIVE.ok) outlined('👷 NA HALI: ' + liveCount() + (liveCount() > 1 ? ' (ty + ' + (liveCount() - 1) + ')' : ' (tylko ty)'), 92, 874, 22, '#7fd3ff', 'left');
     const bx = 800, by = 30, online = NET.ok, rows = online ? NET.rows[NET.tab] : board, ry = online ? 124 : 110;
     outlined('PRACOWNIK MIESIĄCA', bx + 370, by + 40, 42, '#f2c230');
     ctx.font = 'bold 18px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#9aa0a6';
@@ -3327,6 +3383,7 @@
     ctx.font = 'bold 30px "Courier New", monospace'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 5;
     ctx.strokeText(hhmm(), 26, 122); ctx.fillText(hhmm(), 26, 122);
     outlined(shiftName(), 140, 122, 20, '#d8d4cc', 'left');
+    if (liveCount() >= 2) outlined('👷 NA HALI: ' + liveCount(), 26, daily ? 200 : 162, 20, '#7fd3ff', 'left');
     if (daily) outlined('CEL DNIA: ' + (goalDone ? 'ZALICZONY ✔' : goalFailed ? 'PRZEPADŁ' : goal.prog()), 26, 162, 22,
       goalDone ? '#4cc35a' : goalFailed ? '#9aa0a6' : '#7fd3ff', 'left');
     // seria i mnożnik (pod licznikiem)
@@ -3637,7 +3694,7 @@
     get pause() { return pauseT; }, get speed() { return speed; }, get boost() { return boost; }, get photos() { return photos; },
     get specials() { return specials; }, get pauseKind() { return pauseKind; }, get night() { return nightA; }, get passed() { return passed; }, set passed(v) { passed = v; }, get locked() { return locked(); },
     get gz() { return gz; }, get started2() { return started; }, set score(v) { score = v; }, get hasMedal() { return hasMedal; }, get halfLens() { return halfLens; }, set lives(v) { lives = v; },
-    get streak() { return streak; }, startQuiz() { startQuiz(); }, get quiz() { return quiz; }, spawnGold() { lens = { x: P.x + 30, y: 420, vx: 340, vy: -620, rot: 0, t: 0, gold: true }; }, get NET() { return NET; }, set nextWashAt(v) { nextWashAt = v; }, get nvgT() { return nvgT; }, set nvgAt(v) { nvgAt = v; }, get nvgItem() { return nvgItem; }, get klima() { return klima; }, klimaInfo() { return klimaAt + (klimaCold ? 'Z' : 'G'); }, set klimaAt(v) { klimaAt = v; }, get klimaK() { return klimaK; }, get P() { return P; }, get goo() { return goo; }, get bottles() { return bottles; }, get coolT() { return coolT; }, set streak(v) { streak = v; }, get gangOn() { return gangOn; }, get lockTab() { return lockTab; }, get wear() { return wear; }, get mult() { return mult; }, get djT() { return djT; }, set djT(v) { djT = v; },
+    get streak() { return streak; }, get LIVE() { return LIVE; }, liveRecord(n, s) { liveRecord(n, s); }, startQuiz() { startQuiz(); }, get quiz() { return quiz; }, spawnGold() { lens = { x: P.x + 30, y: 420, vx: 340, vy: -620, rot: 0, t: 0, gold: true }; }, get NET() { return NET; }, set nextWashAt(v) { nextWashAt = v; }, get nvgT() { return nvgT; }, set nvgAt(v) { nvgAt = v; }, get nvgItem() { return nvgItem; }, get klima() { return klima; }, klimaInfo() { return klimaAt + (klimaCold ? 'Z' : 'G'); }, set klimaAt(v) { klimaAt = v; }, get klimaK() { return klimaK; }, get P() { return P; }, get goo() { return goo; }, get bottles() { return bottles; }, get coolT() { return coolT; }, set streak(v) { streak = v; }, get gangOn() { return gangOn; }, get lockTab() { return lockTab; }, get wear() { return wear; }, get mult() { return mult; }, get djT() { return djT; }, set djT(v) { djT = v; },
     get donuts() { return donuts; }, get env() { return env; }, get mietek() { return mietek; }, get duet() { return duet; },
     get news() { return news; }, get donutPending() { return donutPending; }, get donutT() { return donutT; }, get paused() { return paused; }, get clockMin() { return clockMin; }, get rank() { return rank; },
     get female() { return female; }, get daily() { return daily; }, get G() { return G; }, get toasts() { return toasts; },
