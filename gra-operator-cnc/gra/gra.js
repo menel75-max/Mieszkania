@@ -85,9 +85,15 @@
     ['gwiazda', 'GWIAZDA GANGU', 'seria 12 maszyn', b => b.streak >= 12],
     ['czacha', 'CZACHA GANGU', '200 maszyn razem', b => b.total >= 200],
     ['zlota', 'ZŁOTA AG', 'wynik 120', b => b.score >= 120]];
+  const SHIRTS = [['', 'T-SHIRT', '', () => true],
+    ['#2c3b6a', 'GRANATOWA', 'przetrwaj mróz bez uderzenia', b => !!b.frost],
+    ['#a8322d', 'CZERWONA', 'przetrwaj upał bez uderzenia', b => !!b.heat],
+    ['#4a7a3a', 'ZIELONA', '400 maszyn razem', b => b.total >= 400],
+    ['#24242a', 'CZARNA GANGU', 'seria 30 maszyn', b => b.streak >= 30],
+    ['#e3b21c', 'ŻÓŁTA', 'wynik 180', b => b.score >= 180]];
   // zakładki szafki: [nazwa, lista, klucz w localStorage, opis w powiadomieniu]
   const LOCKER = [['CZAPKI', HATS, 'czapka', 'nowe nakrycie głowy'], ['KLAPKI', SLIPS, 'klapki', 'nowe klapki'],
-    ['KUBKI', CUPS, 'kubek', 'nowy kubek'], ['NAKLEJKI', STICKERS, 'naklejka', 'nowa naklejka']];
+    ['KUBKI', CUPS, 'kubek', 'nowy kubek'], ['NAKLEJKI', STICKERS, 'naklejka', 'nowa naklejka'], ['BLUZY', SHIRTS, 'bluza', 'nowa bluza']];
   // protokół powypadkowy: co się stało [on, ona]
   const CAUSES = {
     kaluza_poleru: ['poślizgnął się na kałuży poleru', 'poślizgnęła się na kałuży poleru'],
@@ -109,7 +115,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.05i';
+  const VERSION = '026.12.05j';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -216,10 +222,28 @@
     { id: 'suwnica',          hb: [0.12, 0.88, 0, 0.98], over: true, weight: 0.8, stems: [[0.5, 'chain']] },
     { id: 'kabel',            hb: [0.10, 0.90, 0, 0.84], over: true, weight: 0.8, stems: [[0.107, 'cable'], [0.893, 'cable']] },
     { id: 'rura_cieknaca',    hb: [0.14, 0.96, 0, 0.86], over: true, weight: 0.8, stems: [[0.24, 'pipe']] },
+    { id: 'sopel',            hb: [0.03, 0.97, 0, 0.94], over: true, frost: true, stems: [[0.5, 'pipe']] },      // tylko w mrozie
     { id: 'wozek_soczewki',   hb: [0.06, 0.94, 0.12], ground: 0.97, weight: 0, move: 190 },   // sam jedzie na operatora
   ];
   const CART = OBSTACLES.find(o => o.move);
-  const wt = o => o.weight === undefined ? 1 : o.weight;
+  // klimatyzacja: mróz albo upał (ktoś dorwał pilota)
+  let klima = null;
+  const KLIMA_TIME = 20, HEAT_MUL = 0.85, GOO_MUL = 0.7, COOL_TIME = 5, DOZE_TIME = 1.6, DOZE_MUL = 0.12;
+  const KLIMA_LINES = {
+    zimno: ['Uwaga! Klimatyzacja ustawiona na Antarktydę. Pingwiny proszone o zgłoszenie się do kierownika.',
+      'Kto ruszał pilota?! Na hali minus pięć! Bluzy granatowe, biegiem!',
+      'Komunikat: chłodziwo zamarzło. Polerujemy na łyżwach.',
+      'Dział BHP przypomina: językiem nie dotykamy maszyn!',
+      'Mietek znowu bawił się pilotem. Mietek, oddaj pilota!'],
+    goraco: ['Uwaga! Klimatyzacja ustawiona na Saharę. Wielbłądy mają pierwszeństwo na wózkach!',
+      'Kto podkręcił grzanie?! Podłoga się topi, nie stawać w jednym miejscu!',
+      'Komunikat: soczewki parują, operatorzy też.',
+      'Stołówka informuje: jajecznicę smażymy dziś na podłodze hali.',
+      'Kierownik nakazuje: nie spać! Nawet jak jest ciepło i przyjemnie!'] };
+  const cold = () => !!klima && klima.kind === 'zimno' && klima.t < KLIMA_TIME;
+  const hot = () => !!klima && klima.kind === 'goraco' && klima.t < KLIMA_TIME;
+  const wx0 = m => m.x + (m.def.zone[0] + m.def.zone[1]) / 2 * m.w;
+  const wt = o => o.frost ? (cold() && klima.t < KLIMA_TIME - 2.5 ? 2.2 : 0) : o.weight === undefined ? 1 : o.weight;
   const OBS_WEIGHT = OBSTACLES.reduce((a, o) => a + wt(o), 0);
   function pickObstacle() {
     const ok = OBSTACLES.filter(o => wt(o) > 0 && (passed >= OVER_FROM || !o.over));
@@ -287,8 +311,12 @@
   const wearOk = (tab, i) => { const it = LOCKER[tab][1][i]; return !!it && it[3](bestEver); };
   const wearing = tab => wear[tab] && wearOk(tab, wear[tab]) ? wear[tab] : 0;
   const cupKey = (key, i) => { const c = i === undefined ? wearing(2) : i; return recolor(key || 'ui/kawa', c ? [['#fffffd', CUPS[c][0]]] : []); };
+  // bluza: wybrana z szafki; w mrozie każdy zakłada (granatową, jeśli nie ma swojej)
+  const shirtNow = () => { const b = wearing(4); return b || (klima && klima.kind === 'zimno' && klimaK > 0.35 ? 1 : 0); };
   function dressed(key) {
-    const pairs = [], sl = wearing(1), c = wearing(2);
+    const pairs = [], sl = wearing(1), c = wearing(2), sh = shirtNow();
+    if (sh) pairs.push(['#f7f6f0', SHIRTS[sh][0]], ['<g opacity="0" data-bluza="1">', '<g opacity="1" data-bluza="1">'], ['#2c3b6a', SHIRTS[sh][0]]);
+    if (klima && klima.kind === 'goraco' && klimaK > 0.4) pairs.push(['#f0b98f', '#f59d84']);      // czerwony z gorąca
     if (sl) pairs.push(['#fefefe', SLIPS[sl][0]]);
     if (c && /pije$/.test(key)) pairs.push(['#fffffd', CUPS[c][0]]);
     return recolor(key, pairs);
@@ -320,6 +348,18 @@
       if (gold) { c.fillStyle = 'rgba(255,255,255,0.75)'; c.beginPath(); c.ellipse(-r * 0.42, -r * 0.45, r * 0.22, r * 0.1, -0.7, 0, Math.PI * 2); c.fill(); }
     }
     c.restore();
+  }
+  // bluza / t-shirt w szafce
+  function drawShirtIcon(cx, cy, col, long) {
+    ctx.save(); ctx.translate(cx, cy); ctx.lineJoin = 'round'; ctx.fillStyle = col; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4;
+    const sl = long ? 38 : 16;
+    ctx.beginPath(); ctx.moveTo(-14, -32); ctx.quadraticCurveTo(0, -22, 14, -32); ctx.lineTo(30, -26);
+    ctx.lineTo(30 + sl * 0.5, -26 + sl); ctx.lineTo(22 + sl * 0.3, -20 + sl); ctx.lineTo(24, -14);
+    ctx.lineTo(24, 34); ctx.lineTo(-24, 34); ctx.lineTo(-24, -14); ctx.lineTo(-22 - sl * 0.3, -20 + sl); ctx.lineTo(-30 - sl * 0.5, -26 + sl);
+    ctx.lineTo(-30, -26); ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (long) { ctx.beginPath(); ctx.moveTo(-6, -27); ctx.lineTo(-6, 4); ctx.moveTo(6, -27); ctx.lineTo(6, 4); ctx.stroke();
+      ctx.strokeRect(-14, 10, 28, 14); }
+    ctx.restore();
   }
   // klapki w szafce: para klapek w danym kolorze
   function drawSlipIcon(cx, cy, col) {
@@ -616,7 +656,7 @@
   let shiftNo = 0, shiftMul = 1, shiftStart = null, lastHit = '', lastHitAt = '', protocol = [], protoNo = 0;
   let bestEver = LS.get('najlepsze', { score: 0, started: 0, streak: 0 }), hat = LS.get('czapka', 0);
   if (!bestEver.total) bestEver.total = bestEver.started || 0;        // starsze zapisy: łącznie co najmniej rekord zmiany
-  const wear = [hat, LS.get('klapki', 0), LS.get('kubek', 0), LS.get('naklejka', 0)];   // wybrane z szafki (wg LOCKER)
+  const wear = [hat, LS.get('klapki', 0), LS.get('kubek', 0), LS.get('naklejka', 0), LS.get('bluza', 0)];   // wybrane z szafki (wg LOCKER)
   let lockTab = 0, totalBase = bestEver.total;
   let rush = null, rushAt = 0, prez = null, prezAt = 0, prezDone = false, dust = null, smokeAt = 0;
   let sandwiches = [], sandQ = 0, sandNext = 0, breakfastAt = 0, ate = false, hungry = false, hungrySandAt = 0;
@@ -636,7 +676,8 @@
     rush = null; rushAt = lrint(32, 50); prez = null; prezAt = lrint(95, 125); prezDone = false; dust = null; smokeAt = lrint(24, 40);
     sandwiches = []; sandQ = 0; sandNext = 0; breakfastAt = lrint(14, 30); ate = false; hungry = false; hungrySandAt = 0;
     nightHall = 0; rainNext = 3; calShown = false;
-    P = { x: PLAYER_X, y: FEET_Y, vy: 0, air: false, inv: 0, buf: 0, anim: 0, treat: null, dj: false, slide: 0, slideQ: false };
+    klima = null; klimaAt = lrint(45, 70); klimaCold = lr() < 0.5; klimaK = 0; goo = []; gooNext = 0; gooT = 0; coolT = 0; bottles = []; bottleNext = 0; dozeNext = 4;
+    P = { x: PLAYER_X, y: FEET_Y, vy: 0, air: false, inv: 0, buf: 0, anim: 0, treat: null, dj: false, slide: 0, slideQ: false, skid: 0, doze: 0, dozeM: null };
     machines = []; obstacles = []; particles = []; texts = [];
     speed = SPEED0; time = 0; score = 0; lives = LIVES; halfLens = 0; wallX = 0; floorX = 0; shakeT = 0; dyingT = 0;
     items = []; photos = [{ x: rnd(40, 120), rot: rnd(-3, 1), graf: true, v: 0, y: 440 }, { x: rnd(760, 1100), rot: rnd(-5, 3) }]; smoke = []; flying = [];
@@ -662,6 +703,7 @@
     return x + a.w * MK + gap;
   }
   let nextMachineX = 0, cartWanted = false, overWanted = 0, wallWanted = 0;
+  let klimaAt = 0, klimaCold = true, klimaK = 0, goo = [], gooNext = 0, gooT = 0, coolT = 0, bottles = [], bottleNext = 0, dozeNext = 0, breathT = 0, sweatT = 0;
 
   // Próbuje postawić przeszkodę za prawą krawędzią ekranu. Zwraca 0, jeśli się udało,
   // albo o ile trzeba ją przesunąć, żeby nie stała w miejscu lądowania po skoku do maszyny.
@@ -738,6 +780,7 @@
     if (state === 'play' && locked()) return;      // widać Karczer / materac: operator sam do niego biegnie
     if (state === 'dying') return;
     if (state === 'over') { if (overT > 0.6 && !nameOpen) startGame(daily); return; }
+    if (P.doze > 0) { wakeUp(); return; }
     if (!P.air) doJump();
     else if (djT > 0 && !P.dj) {                 // po kawie: drugi skok w powietrzu
       P.dj = true; P.vy = -JUMP_V * 0.82; P.buf = 0; sfx.djump();
@@ -752,6 +795,7 @@
   function slide() {
     audio();
     if (state !== 'play' || paused || pauseT > 0 || locked()) return;
+    if (P.doze > 0) { wakeUp(); return; }
     if (P.air) { P.vy = Math.max(P.vy, 2600); P.slideQ = true; P.buf = 0; return; }
     startSlide();
   }
@@ -788,7 +832,7 @@
     if (pauseT > 0) { updateGrazyna(dt, 0); updatePause(dt); return; }     // przerwa: świat stoi
     time += dt;
     slowT = Math.max(0, slowT - dt); slipT = Math.max(0, slipT - dt); djT = Math.max(0, djT - dt); fatT = Math.max(0, fatT - dt);
-    speed = Math.min(SPEED_CAP, Math.min(SPEED_MAX, SPEED0 + time * ACCEL) * coffeeMul) * (slowT > 0 ? SLOW_MUL : 1) * (fatT > 0 ? FAT_MUL : 1) * (slipT > 0 ? SLIP_MUL : 1) * shiftMul;
+    speed = Math.min(SPEED_CAP, Math.min(SPEED_MAX, SPEED0 + time * ACCEL) * coffeeMul) * (slowT > 0 ? SLOW_MUL : 1) * (fatT > 0 ? FAT_MUL : 1) * (slipT > 0 ? SLIP_MUL : 1) * shiftMul * klimaMul();
     updateGrazyna(dt, speed * dt);
     const dx = speed * dt;
     wallX = (wallX - dx * 0.45) % W;
@@ -800,6 +844,7 @@
       P.vy += GRAV * dt; P.y += P.vy * dt;
       if (P.y >= FEET_Y) {
         P.y = FEET_Y; P.vy = 0; P.air = false; P.dj = false;
+        if (cold()) P.skid = 270;                    // mróz: lód - po lądowaniu jedzie dalej
         if (P.slideQ) startSlide();
         if (P.treat) { startPause(P.treat); P.treat = null; P.buf = 0; return; }   // złapał w skoku: przerwa po wylądowaniu
         if (queued.length) { startPause(queued.shift()); P.buf = 0; return; }
@@ -816,7 +861,7 @@
     for (const m of machines) {
       m.x -= dx;
       const z0 = m.x + m.def.zone[0] * m.w, z1 = m.x + m.def.zone[1] * m.w;
-      if (!m.running && P.air && P.x > z0 && P.x < z1) {
+      if (!m.running && !m.slept && P.air && P.x > z0 && P.x < z1) {
         if (m.boss >= 0 && m.boss < BOSS_TIME - 0.3) m.boss = BOSS_TIME - 0.3;   // jednak włączył: chowa się
         m.running = true; started++; passed++; sfx.machine();
         // seria: kolejne maszyny bez ominięcia = mnożnik
@@ -824,6 +869,7 @@
         const tier = COMBO.find(c => streak >= c[0]), nm = tier ? tier[1] : 1;
         if (nm > mult) { say(tier[2], W / 2, 210, '#ff8a1e'); sfx.combo(); shake(0.25, 8); }
         mult = nm; score += mult;
+        if (cold()) { score++; say('+1 ZIMNA MASZYNA', wx0(m), MACH_BASE_Y - m.h - 80, '#7fd3ff', true); }
         if (streak === GANG_AT) { say('♪ MUZYKA GANGU! ♪', W / 2, 400, '#e35bd8'); shake(0.2, 6); }
         if (audit) { score += mult; if (audit.t > 1) say('AUDYT ×2', W / 2, 300, '#7fd3ff'); }
         if (rush && !rush.done) rush.n++;
@@ -896,7 +942,7 @@
 
     // zdjęcie na ścianie (jedzie z paralaksą ściany)
     for (const ph of photos) ph.x -= dx * 0.45;
-    photos = photos.filter(ph => ph.x > -(ph.graf ? GRAF_W + 50 : 300));
+    photos = photos.filter(ph => ph.x > -(ph.graf ? GRAF_W + 50 : 300) && !(ph.fan && !klima && ph.x > W));
     nextPhoto -= dt;
     if (nextPhoto <= 0) {
       const b = board.length && Math.random() < 0.35;
@@ -1034,13 +1080,14 @@
     updatePrez(dt);
     updateSmoke(dt, free);
     updateSandwiches(dt, dx, pb, free);
+    updateKlima(dt, dx, pb, free);
     updateCalendar(dt, dx, pb);
     nightHall += ((shiftNo >= 3 ? 1 : 0) - nightHall) * Math.min(1, dt * 0.8);
     // najlepsze wyniki (do szafki) - nowe nakrycie głowy od razu w trakcie zmiany
-    const nb = { score: Math.max(bestEver.score, score), started: Math.max(bestEver.started, started), streak: Math.max(bestEver.streak, G.maxStreak),
+    const nb = { ...bestEver, score: Math.max(bestEver.score, score), started: Math.max(bestEver.started, started), streak: Math.max(bestEver.streak, G.maxStreak),
       total: Math.max(bestEver.total, totalBase + started) };
     if (nb.score !== bestEver.score || nb.started !== bestEver.started || nb.streak !== bestEver.streak || nb.total !== bestEver.total) {
-      for (const [, list, , sub] of LOCKER) list.forEach(h => { if (!h[3](bestEver) && h[3](nb)) { toasts.push({ title: 'SZAFKA', str: h[1], sub: sub + ' w szafce (menu)', t: 0 }); setTimeout(sfx.ach, 200); } });
+      lockerToasts(nb);
       bestEver = nb; LS.set('najlepsze', bestEver);
     }
 
@@ -1240,6 +1287,180 @@
         donuts.push({ x: W + 60, y: rnd(320, 410), w: a.w * ITEM_S, h: a.h * ITEM_S, ph: Math.random() * 6, rot: Math.random() * 6, rain: true });
       }
     }
+  }
+
+  // ------------------------------------------------------------ klimatyzacja: mróz / upał
+  function klimaMul() {
+    let k = 1;
+    if (hot() && coolT <= 0) k *= HEAT_MUL * (gooT > 0 ? GOO_MUL : 1);
+    if (P.doze > 0) k *= DOZE_MUL;
+    return k;
+  }
+  function wakeUp() {
+    P.doze = 0; P.dozeM = null; dozeNext = rnd(5, 8); sfx.jump();
+    say('POBUDKA!', P.x + 60, P.y - 340, '#f2c230');
+  }
+  function updateKlima(dt, dx, pb, free) {
+    // start: ktoś dorwał pilota
+    if (!klima && passed >= klimaAt && free && !prez && !rush && !audit && !power && donutT <= 0 && !donutPending && !dust) {
+      const kind = klimaCold ? 'zimno' : 'goraco'; klimaCold = !klimaCold;
+      const who = lr() < 0.5 ? 'MIETEK' : 'KIEROWNIK';
+      klima = { kind, t: 0, hit: false, who };
+      announce(kind === 'zimno' ? 'MRÓZ NA HALI! −5°C' : 'UPAŁ NA HALI! +45°C', 'ui/pilot', KLIMA_LINES[kind][Math.floor(lr() * 5)]);
+      say(who + (who === 'MIETEK' ? ' RUSZAŁ PILOTA!' : ' RUSZAŁ PILOTA!'), W / 2, 330, kind === 'zimno' ? '#7fd3ff' : '#ff8a1e');
+      gooNext = 0.8; bottleNext = 2.5; dozeNext = rnd(3, 5); coolT = 0;
+      if (kind === 'goraco') photos.push({ x: W + 40, fan: true, y: 450 }, { x: W + 1040, fan: true, y: 450 });
+    }
+    const target = klima && klima.t < KLIMA_TIME ? 1 : 0;
+    klimaK += (target - klimaK) * Math.min(1, dt * (target ? 1.2 : 0.7));
+    coolT = Math.max(0, coolT - dt); gooT = Math.max(0, gooT - dt);
+    // lód: poślizg po lądowaniu, potem powrót na miejsce
+    if (P.skid > 0) {
+      P.x = Math.min(PLAYER_X + 110, P.x + P.skid * dt); P.skid *= Math.exp(-3.2 * dt); if (P.skid < 20) P.skid = 0;
+      if (!P.air && Math.random() < 0.5) particles.push({ x: P.x + rnd(-20, 30), y: FEET_Y - 4, vx: rnd(-260, -80), vy: rnd(-260, -80), r: rnd(3, 5), c: '#dff4ff', life: 0.4, t: 0 });
+    } else if (P.x > PLAYER_X) P.x = Math.max(PLAYER_X, P.x - 90 * dt);
+    // goo i butelki jadą razem z podłogą
+    for (const g of goo) g.x -= dx;
+    goo = goo.filter(g => g.x + g.w > -60);
+    for (const b of bottles) {
+      b.x -= dx;
+      if (!b.got && P.air && pb.x1 > b.x + 8 && pb.x0 < b.x + b.w - 8 && pb.y0 < b.y + b.h - 10) {
+        b.got = true; coolT = COOL_TIME; score++; sfx.splash();
+        burst(b.x + b.w / 2, b.y + b.h / 2, 16, ['#bfe6fb', '#ffffff', '#2f6fd6'], 320, 100);
+        say('ZIMNA WODA! +1', P.x + 40, P.y - 330, '#7fd3ff');
+      }
+    }
+    bottles = bottles.filter(b => !b.got && b.x + b.w > -40);
+    if (!klima) return;
+    klima.t += dt;
+    if (cold()) {
+      if ((breathT -= dt) <= 0) { breathT = 0.8; smoke.push({ x: P.x + 52, y: P.y - 190, vx: 160, vy: -20, r: 7, t: 0, life: 0.9 }); }
+    }
+    if (hot()) {
+      if (coolT <= 0 && (sweatT -= dt) <= 0) { sweatT = 0.22; particles.push({ x: P.x + rnd(0, 50), y: P.y - rnd(250, 290), vx: rnd(-180, 80), vy: rnd(-320, -140), r: rnd(3, 5), c: '#7fc8ea', life: 0.6, t: 0 }); }
+      if ((gooNext -= dt) <= 0) { goo.push({ x: W + 60, w: rnd(150, 250), ph: Math.random() * 6 }); gooNext = rnd(1.3, 2.4); }
+      if (!P.air && coolT <= 0 && goo.some(g => P.x + 20 > g.x && P.x - 20 < g.x + g.w)) {
+        if (gooT <= 0) say('KLEI SIĘ!', P.x + 40, P.y - 300, '#c98a3a');
+        gooT = 0.35;
+      }
+      if ((bottleNext -= dt) <= 0) {
+        bottleNext = rnd(3.5, 5.5);
+        if (!items.some(it => it.x > W - 300) && !sandwiches.some(sw => sw.x > W - 300)) {
+          const a = IMG['ui/woda']; bottles.push({ x: W + 60, y: ITEM_Y - rnd(0, 30), w: a.w * ITEM_S, h: a.h * ITEM_S, ph: Math.random() * 6 });
+        }
+      }
+      // drzemka na stojąco przy maszynie (trzeba stuknąć, żeby obudzić)
+      if (P.doze > 0) {
+        P.doze -= dt;
+        if (P.doze <= 0) {
+          P.doze = 0; if (P.dozeM) P.dozeM.slept = true; P.dozeM = null; dozeNext = rnd(5, 8);
+          say('ZASPAŁ!', P.x + 60, P.y - 340, '#e1302b'); speak('Spać to w domu!', 'boss');
+        }
+      } else if (coolT <= 0 && !P.air && P.slide <= 0 && free && (dozeNext -= dt) <= 0) {
+        const m = machines.find(m => !m.running && !m.missed && !m.slept && m.x + m.def.zone[0] * m.w > P.x + 200 && m.x + m.def.zone[0] * m.w < P.x + 900);
+        const clear = !obstacles.some(o => o.x + o.w > P.x - 40 && o.x < P.x + 420);
+        if (m && clear) { P.doze = DOZE_TIME; P.dozeM = m; P.buf = 0; sfx.miss(); }
+        else dozeNext = 0.4;
+      }
+    } else if (P.doze > 0) { P.doze = 0; P.dozeM = null; }
+    // koniec: pilot odzyskany
+    if (klima.t >= KLIMA_TIME && !klima.done) {
+      klima.done = true; P.doze = 0; P.dozeM = null;
+      say(klima.kind === 'zimno' ? 'ODWILŻ!' : 'CHŁODNIEJ...', W / 2, 260, '#ffffff');
+      speak('Pilot odzyskany. Temperatura wraca do normy. Sprawca nieznany.');
+      if (!klima.hit) { grantFlag(klima.kind === 'zimno' ? 'frost' : 'heat'); say('BEZ UDERZENIA! BLUZA W SZAFCE', W / 2, 320, '#4cc35a'); }
+      if (lr() < 0.35) setTimeout(() => { if (state === 'play') gzMsg('PROTOKÓŁ ZA PILOTA!'); }, 3500);
+    }
+    if (klima.t >= KLIMA_TIME + 4) { klima = null; klimaAt = passed + lrint(70, 100); }
+  }
+  // szron na maszynach, lód na podłodze, rozpuszczona podłoga (rysowane za operatorem)
+  function drawKlimaBack(t) {
+    const k = klimaK; if (k < 0.01 || !klima) return;
+    ctx.save();
+    if (klima.kind === 'zimno') {
+      ctx.fillStyle = `rgba(200,232,255,${0.32 * k})`; ctx.fillRect(0, 744, W, H - 744);
+      ctx.strokeStyle = `rgba(255,255,255,${0.55 * k})`; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      for (let i = 0; i < 9; i++) { const x = ((i * 233 + floorX) % (W + 300) + W + 300) % (W + 300) - 150, y = 790 + (i * 37) % 90;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 90, y - 10); ctx.stroke(); }
+      for (const m of machines) {
+        if (m.x > W || m.x + m.w < 0) continue;
+        const x0 = m.x + m.def.body[0] * m.w, x1 = m.x + m.def.body[1] * m.w, top = MACH_BASE_Y - m.h + 4;
+        ctx.globalAlpha = k;
+        ctx.fillStyle = 'rgba(210,236,255,0.28)'; ctx.fillRect(x0, top, x1 - x0, m.h - 4);
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(x0 - 6, top + 12);
+        for (let x = x0; x <= x1 + 6; x += 22) ctx.quadraticCurveTo(x + 11, top - 16 - ((x * 7) % 9), x + 22, top + 2);
+        ctx.lineTo(x1 + 6, top + 14); ctx.lineTo(x0 - 6, top + 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#d6f1ff';
+        for (let x = x0 + 10, i = 0; x < x1 - 6; x += 26, i++) {
+          const L = 10 + ((i * 37 + Math.floor(m.x / 1000)) % 5) * 7;
+          ctx.beginPath(); ctx.moveTo(x - 6, top + 12); ctx.lineTo(x + 6, top + 12); ctx.lineTo(x, top + 12 + L); ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+    } else {
+      for (const g of goo) {
+        const cx = g.x + g.w / 2, cy = FEET_Y + 14;
+        ctx.globalAlpha = Math.max(k, 0.6);
+        ctx.fillStyle = '#4a3322'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.ellipse(cx, cy, g.w / 2, 18, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,220,170,0.5)'; ctx.beginPath(); ctx.ellipse(cx - g.w * 0.2, cy - 6, g.w * 0.12, 4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#6b4a30';
+        for (let i = 0; i < 3; i++) { const r = 4 + 3 * Math.abs(Math.sin(t * 2 + g.ph + i * 2)); ctx.beginPath(); ctx.arc(cx - g.w * 0.3 + i * g.w * 0.3, cy + 2, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+        ctx.globalAlpha = 1;
+      }
+    }
+    ctx.restore();
+  }
+  // płatki śniegu / falujące powietrze, oddech, ciągnąca się maź, ZZZ (przed operatorem)
+  function drawKlimaFront(t) {
+    const k = klimaK; if (k < 0.01 || !klima) return;
+    ctx.save();
+    if (klima.kind === 'zimno') {
+      ctx.fillStyle = `rgba(120,175,255,${0.13 * k})`; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = `rgba(255,255,255,${0.85 * k})`;
+      for (let i = 0; i < 46; i++) {
+        const x = ((i * 137 + t * (30 + (i % 5) * 12) + Math.sin(t + i) * 30) % W + W) % W, y = ((i * 211 + t * (70 + (i % 7) * 15)) % H);
+        ctx.beginPath(); ctx.arc(x, y, 2.5 + (i % 3), 0, Math.PI * 2); ctx.fill();
+      }
+    } else {
+      ctx.fillStyle = `rgba(255,140,40,${0.14 * k})`; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = `rgba(255,255,255,${0.22 * k})`; ctx.lineWidth = 4;
+      for (let i = 0; i < 10; i++) {
+        const x = (i * 173) % W, y0 = H - ((t * 90 + i * 97) % 600);
+        ctx.beginPath();
+        for (let y = 0; y < 120; y += 10) { const xx = x + Math.sin((y0 + y) / 22 + t * 3 + i) * 10; if (y) ctx.lineTo(xx, y0 + y); else ctx.moveTo(xx, y0 + y); }
+        ctx.stroke();
+      }
+      if (gooT > 0 && !P.air) {          // maź ciągnie się za klapkiem
+        ctx.strokeStyle = '#4a3322'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(P.x - 10, FEET_Y - 4); ctx.quadraticCurveTo(P.x - 40, FEET_Y - 40, P.x - 70, FEET_Y + 4); ctx.stroke();
+      }
+      if (P.doze > 0) {
+        const z = (t * 1.5) % 1;
+        for (let i = 0; i < 3; i++) { ctx.globalAlpha = 1 - ((z + i / 3) % 1); outlined('Z', P.x + 60 + ((z + i / 3) % 1) * 60, P.y - 310 - ((z + i / 3) % 1) * 90, 30 + i * 8, '#ffffff'); }
+        ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 10);
+        outlined('ZASYPIA! STUKNIJ!', P.x + 60, P.y - 440, 34, '#f2c230');
+        ctx.globalAlpha = 1;
+      }
+    }
+    ctx.restore();
+  }
+  // wiatrak na ścianie (w upale kręci się jak szalony)
+  function drawFan(x, y, t) {
+    const r = 62, sp = klima && klima.kind === 'goraco' ? 28 : 3;
+    ctx.save(); ctx.translate(x, y); ctx.lineJoin = 'round';
+    ctx.fillStyle = '#c9ced6'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 5;
+    ctx.fillRect(-10, r - 4, 20, 40); ctx.strokeRect(-10, r - 4, 20, 40);
+    ctx.fillStyle = 'rgba(230,236,242,0.9)'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.save(); ctx.rotate(t * sp);
+    ctx.fillStyle = '#7fb3e8';
+    for (let i = 0; i < 3; i++) { ctx.rotate(Math.PI * 2 / 3); ctx.beginPath(); ctx.ellipse(0, -30, 15, 28, 0.3, 0, Math.PI * 2); ctx.fill(); ctx.lineWidth = 3; ctx.stroke(); }
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(27,23,20,0.5)'; ctx.lineWidth = 2;
+    for (let a = 0; a < 8; a++) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a * Math.PI / 4) * r, Math.sin(a * Math.PI / 4) * r); ctx.stroke(); }
+    ctx.fillStyle = '#e1302b'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
   }
 
   function radioChatter(kind) {
@@ -1697,6 +1918,7 @@
 
   function loseLens(shakeDurSec) {
     lives--; G.lost++; sfx.hit(); shake(shakeDurSec, 18);
+    if (klima && klima.t < KLIMA_TIME) klima.hit = true;
     burst(P.x + 40, P.y - 140, 18, ['#cfe3ee', '#ffffff', '#a9c6d6'], 380, 200);
     if (lives <= 0) {
       lives = 0; state = 'dying'; dyingT = 0; sfx.over(); hush(); buzz([300, 100, 500]);
@@ -1901,6 +2123,7 @@
     if (gz && gz.mode === 'okno') drawGrazynaWindow();
     for (const ph of photos) {
       if (ph.board) { drawBoard(ph.x, ph.rot); continue; }
+      if (ph.fan) { drawFan(ph.x + 70, ph.y, t); continue; }
       if (ph.graf) {
         ctx.save(); ctx.translate(ph.x + GRAF_W / 2, ph.y); ctx.rotate(ph.rot * Math.PI / 180); ctx.globalAlpha = 0.88;
         ctx.drawImage(graffiti(ph.v), -GRAF_W / 2, -GRAF_H / 2, GRAF_W, GRAF_H); ctx.restore(); continue;
@@ -1979,6 +2202,7 @@
       ctx.beginPath(); ctx.ellipse(cx + pd.w * 0.2, cy + 4, pd.w * 0.06, 3, 0, 0, Math.PI * 2); ctx.fill();
       if (!pd.used) outlined('CHŁODZIWO!', cx, cy - 40 + Math.sin(t * 5 + pd.ph) * 4, 26, '#5ad1c4');
     }
+    drawKlimaBack(t);
     // pora dnia: rano ciepło, po południu pomarańczowo, nocą granatowo
     const tint = dayTint();
     if (tint[3] > 0.004) { ctx.fillStyle = `rgba(${tint[0]},${tint[1]},${tint[2]},${tint[3]})`; ctx.fillRect(0, 0, W, H); }
@@ -2046,6 +2270,13 @@
       ctx.save(); ctx.translate(sw.x + sw.w / 2, sw.y + by + sw.h / 2); ctx.rotate(Math.sin(t * 3 + sw.ph) * 0.15);
       ctx.drawImage(sprite('ui/kanapka', ITEM_S), -sw.w / 2, -sw.h / 2, sw.w, sw.h); ctx.restore();
     }
+    for (const b of bottles) {
+      const by = Math.sin(t * 4 + b.ph) * 10, g = glow('ui/woda', ITEM_S);
+      ctx.globalAlpha = 0.65 + 0.3 * Math.sin(t * 6 + b.ph);
+      ctx.drawImage(g, b.x - GLOW_PAD, b.y + by - GLOW_PAD, g.width / Q, g.height / Q); ctx.globalAlpha = 1;
+      ctx.save(); ctx.translate(b.x + b.w / 2, b.y + by + b.h / 2); ctx.rotate(Math.sin(t * 3 + b.ph) * 0.15);
+      ctx.drawImage(sprite('ui/woda', ITEM_S), -b.w / 2, -b.h / 2, b.w, b.h); ctx.restore();
+    }
     for (const d of donuts) {
       ctx.save(); ctx.translate(d.x + d.w / 2, d.y + d.h / 2 + Math.sin(t * 4 + d.ph) * 8); ctx.rotate(Math.sin(d.rot) * 0.3);
       ctx.drawImage(sprite('ui/paczek', ITEM_S), -d.w / 2, -d.h / 2, d.w, d.h); ctx.restore();
@@ -2099,6 +2330,7 @@
     else if (pauseT > 0) key = pauseKind === 'myje' ? 'myje' : pauseKind === 'spi' ? 'spi'
       : (pauseKind === 'kawa' && PAUSE - pauseT > 1.05) ? 'stoi' : pauseKind === 'kawa' ? 'pije' : 'pali';
     else if (P.air) key = 'skacze';
+    else if (P.doze > 0) key = 'stoi';
     else key = (Math.floor(P.anim * 7) % 2) ? 'biegnie2' : 'biegnie';
     const sliding = state === 'play' && P.slide > 0 && !P.air && pauseT <= 0;
     if (sliding) key = 'biegnie';
@@ -2111,7 +2343,7 @@
       let ox, oy;
       if (pose === 'spi') { const sl = sleepPos(); ox = sl.x; oy = sl.y + Math.sin(t * 3.7) * 2; }
       else { ox = P.x - 205 * S; oy = P.y - 574 * S + bobY; }
-      const tilt = slipT > 0 && !P.air && pauseT <= 0 && state === 'play' && !sliding;
+      const tilt = (slipT > 0 || P.skid > 60) && !P.air && pauseT <= 0 && state === 'play' && !sliding;
       if (tilt) { ctx.save(); ctx.translate(P.x, P.y); ctx.rotate(-0.16 + Math.sin(t * 14) * 0.04); ctx.translate(-P.x, -P.y); }
       if (sliding) {        // ślizg: leży na plecach, nogami do przodu
         const k = Math.min(1, (SLIDE_TIME - P.slide) / 0.08, P.slide / 0.08);
@@ -2251,6 +2483,13 @@
   }
 
   // naklejka gangu na piersi (punkt medalu, trochę wyżej)
+  function lockerToasts(nb) {
+    for (const [, list, , sub] of LOCKER) list.forEach(h => { if (!h[3](bestEver) && h[3](nb)) { toasts.push({ title: 'SZAFKA', str: h[1], sub: sub + ' w szafce (menu)', t: 0 }); setTimeout(sfx.ach, 200); } });
+  }
+  function grantFlag(f) {
+    if (bestEver[f]) return;
+    const nb = { ...bestEver, [f]: true }; lockerToasts(nb); bestEver = nb; LS.set('najlepsze', bestEver);
+  }
   function drawChest(pose, ox, oy, k) {
     const st = wearing(3); if (!st) return;
     const m = MEDAL[pose] || MEDAL.stoi;
@@ -2343,7 +2582,7 @@
       { id: 'm', x: 90, y: 150, w: 300, h: 380 }, { id: 'k', x: 420, y: 150, w: 300, h: 380 },
       { id: 'normal', x: 90, y: 560, w: 630, h: 100 }, { id: 'daily', x: 90, y: 680, w: 630, h: 170 },
       ...LOCKER[lockTab][1].map((h, i) => ({ id: 'loc' + i, x: 800 + i * 124, y: 742, w: 114, h: 112 })),
-      ...LOCKER.map((l, i) => ({ id: 'tab' + i, x: 970 + i * 146, y: 690, w: 138, h: 44 })), HELP_BTN];
+      ...LOCKER.map((l, i) => ({ id: 'tab' + i, x: 962 + i * 118, y: 690, w: 112, h: 44 })), HELP_BTN];
     if (state === 'over') return [
       { id: 'again', x: 150, y: 590, w: 420, h: 92 }, { id: 'share', x: 590, y: 590, w: 420, h: 92 }, { id: 'menu', x: 1030, y: 590, w: 420, h: 92 }];
     return [];
@@ -2405,11 +2644,17 @@
       ['Mietek z drugiej zmiany:', 'czasem pomoże włączyć maszynę, a czasem ją podbierze.'],
       ['Zdjęcie ZASŁUŻONY / medal:', 'po 60 włączonych / po 110 minionych maszynach.'],
       ['Fajrant (co ok. 67 maszyn):', 'podsumowanie zmiany, potem tempo +5%. Po trzecim: nadgodziny nocą.']]],
+    ['KLIMATYZACJA (ktoś dorwał pilota)', [
+      ['Mróz (−5°C, 20 s):', 'wszyscy zakładają granatowe bluzy, maszyny pokrywa szron. Po skoku ślizgasz się po lodzie, z sufitu zwisają sople (ślizg pod nimi). Każda maszyna +1.'],
+      ['Upał (+45°C, 20 s):', 'wszystko idzie wolniej, a podłoga się topi i klei (jeszcze wolniej).'],
+      ['Drzemka w upale:', 'operator zasypia na stojąco przy maszynie - stuknij, żeby go obudzić, inaczej maszyna przepada.'],
+      ['Zimna woda:', 'w upale łap w skoku butelkę: +1 i 5 s chłodku bez spowolnień.'],
+      ['Bez uderzenia:', 'przetrwaj mróz albo upał bez uderzenia, a w szafce czeka nowa bluza.']]],
     ['STANOWISKA', [
       ['', 'Praktykant (0) → Operator (30) → Brygadzista (80) → Mistrz Polerki (120) → Legenda Zakładu (200)']],
      'DODATKOWO', [
       ['Wyzwanie dnia:', 'wszyscy grający danego dnia mają tę samą trasę i ten sam cel.'],
-      ['Osiągnięcia:', 'jest ich 12. Szafka: czapki, klapki, kubki i naklejki gangu do odblokowania za wyniki i łączną liczbę maszyn.'],
+      ['Osiągnięcia:', 'jest ich 12. Szafka: czapki, klapki, kubki, naklejki gangu i bluzy do odblokowania za wyniki i łączną liczbę maszyn.'],
       ['Pracownik Miesiąca:', 'tablica wyników zapisuje się na tym urządzeniu.'],
       ['Pochwal się:', 'obrazek z wynikiem i protokołem powypadkowym do wysłania znajomym.'],
       ['Kalendarz:', 'w grudniu gra jest świąteczna, 1 kwietnia przeszkody jadą w drugą stronę, w tłusty czwartek przez całą grę lecą pączki.']]],
@@ -2507,8 +2752,8 @@
       const owned = list.filter(h => h[3](bestEver)).length;
       ctx.fillStyle = on ? '#f2c230' : 'rgba(27,23,20,0.7)'; ctx.strokeStyle = on ? '#1b1714' : '#6d7177'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.roundRect ? ctx.roundRect(b.x, b.y, b.w, b.h, 9) : ctx.rect(b.x, b.y, b.w, b.h); ctx.fill(); ctx.stroke();
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 19px Arial, sans-serif'; ctx.fillStyle = on ? '#1b1714' : '#ffffff';
-      ctx.fillText(LOCKER[i][0] + ' ' + owned + '/' + list.length, b.x + b.w / 2, b.y + b.h / 2 + 1);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 15px Arial, sans-serif'; ctx.fillStyle = on ? '#1b1714' : '#ffffff';
+      ctx.fillText(LOCKER[i][0] + ' ' + owned + '/' + list.length, b.x + b.w / 2, b.y + b.h / 2 + 1, b.w - 6);
     });
     B.filter(b => b.id.startsWith('loc')).forEach(b => {
       const i = +b.id.slice(3), list = LOCKER[lockTab][1], it = list[i], ok = wearOk(lockTab, i), sel = (lockTab === 0 ? hat : wear[lockTab]) === i;
@@ -2520,6 +2765,7 @@
         else outlined('—', b.x + b.w / 2, b.y + 44, 34, '#9aa0a6');
       } else if (lockTab === 1) drawSlipIcon(b.x + b.w / 2, b.y + 44, it[0] === '#fefefe' ? '#ffffff' : it[0]);
       else if (lockTab === 2) { const key = cupKey('ui/kawa', i), a = IMG[key], k = 0.44; ctx.drawImage(sprite(key, k), b.x + b.w / 2 - a.w * k / 2, b.y + 4, a.w * k, a.h * k); }
+      else if (lockTab === 4) drawShirtIcon(b.x + b.w / 2, b.y + 44, it[0] || '#f7f6f0', !!it[0]);
       else if (i > 0) drawSticker(it[0], b.x + b.w / 2, b.y + 42, it[0] === 'pasek' ? 30 : 32);
       else outlined('—', b.x + b.w / 2, b.y + 44, 34, '#9aa0a6');
       ctx.globalAlpha = 1;
@@ -2648,6 +2894,12 @@
     if (djT > 0) { outlined('PODWÓJNY SKOK ' + Math.ceil(djT) + ' s', W - 28, ry, 24, '#7fd3ff', 'right'); ry += 34; }
     if (fatT > 0) { outlined('PO PĄCZKACH ' + Math.ceil(fatT) + ' s', W - 28, ry, 24, '#ff9ec7', 'right'); ry += 34; }
     if (slipT > 0) { outlined('ŚLIZG ' + Math.ceil(slipT) + ' s', W - 28, ry, 24, '#5ad1c4', 'right'); ry += 34; }
+    if (klima && klima.t < KLIMA_TIME) {
+      const c = klima.kind === 'zimno', temp = Math.round(21 + ((c ? -5 : 45) - 21) * klimaK);
+      outlined((c ? '❄ MRÓZ ' : '🔥 UPAŁ ') + (temp > 0 ? '+' : '') + temp + '°C  ' + Math.ceil(KLIMA_TIME - klima.t) + ' s' + (c ? '  (ślisko, +1 za maszynę)' : '  (wolniej, nie zasypiaj!)'),
+        W - 28, ry, 26, c ? '#7fd3ff' : '#ff8a1e', 'right'); ry += 36;
+    }
+    if (coolT > 0) { outlined('ZIMNA WODA ' + Math.ceil(coolT) + ' s', W - 28, ry, 24, '#7fd3ff', 'right'); ry += 34; }
     if (audit && audit.t < AUDIT_TIME) { outlined('AUDYT ISO ' + Math.ceil(AUDIT_TIME - audit.t) + ' s  (×2 / −3)', W - 28, ry, 26, '#7fd3ff', 'right'); ry += 36; }
     if (rush && !rush.done) { outlined('PILNE ZLECENIE ' + rush.n + '/' + RUSH_N + '  ' + Math.ceil(RUSH_TIME - rush.t) + ' s', W - 28, ry, 28, Math.floor(rush.t * 3) % 2 ? '#ff8a1e' : '#f2c230', 'right'); ry += 38; }
     if (prez && prez.t < PREZ_TIME) { outlined('WIZYTACJA PREZESA ' + Math.ceil(PREZ_TIME - prez.t) + ' s  (pomyłki ×2)', W - 28, ry, 24, '#ff9a8a', 'right'); ry += 34; }
@@ -2776,6 +3028,7 @@
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
     if (state === 'title') { drawTitle(clock); drawFsButton(); ctx.restore(); requestAnimationFrame(frame); return; }
     drawWorld(clock);
+    if (state === 'play' || state === 'dying') drawKlimaFront(clock);
     if (dust && state === 'play') drawDust();
     if (state !== 'start' && state !== 'menu') drawHUD();
     drawNews(dt);
@@ -2930,7 +3183,7 @@
     get pause() { return pauseT; }, get speed() { return speed; }, get boost() { return boost; }, get photos() { return photos; },
     get specials() { return specials; }, get pauseKind() { return pauseKind; }, get night() { return nightA; }, get passed() { return passed; }, set passed(v) { passed = v; }, get locked() { return locked(); },
     get gz() { return gz; }, get started2() { return started; }, set score(v) { score = v; }, get hasMedal() { return hasMedal; }, get halfLens() { return halfLens; }, set lives(v) { lives = v; },
-    get streak() { return streak; }, set streak(v) { streak = v; }, get gangOn() { return gangOn; }, get lockTab() { return lockTab; }, get wear() { return wear; }, get mult() { return mult; }, get djT() { return djT; }, set djT(v) { djT = v; },
+    get streak() { return streak; }, get klima() { return klima; }, set klimaAt(v) { klimaAt = v; }, get klimaK() { return klimaK; }, get P() { return P; }, get goo() { return goo; }, get bottles() { return bottles; }, get coolT() { return coolT; }, set streak(v) { streak = v; }, get gangOn() { return gangOn; }, get lockTab() { return lockTab; }, get wear() { return wear; }, get mult() { return mult; }, get djT() { return djT; }, set djT(v) { djT = v; },
     get donuts() { return donuts; }, get env() { return env; }, get mietek() { return mietek; }, get duet() { return duet; },
     get news() { return news; }, get donutPending() { return donutPending; }, get donutT() { return donutT; }, get paused() { return paused; }, get clockMin() { return clockMin; }, get rank() { return rank; },
     get female() { return female; }, get daily() { return daily; }, get G() { return G; }, get toasts() { return toasts; },

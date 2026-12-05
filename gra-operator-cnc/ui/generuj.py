@@ -82,6 +82,41 @@ def counter_preview(n):
     return svg(280, 104, base + digits, "Licznik - podgląd")
 
 
+def woda():
+    """Butelka zimnej wody (upał) - do złapania w skoku."""
+    s = ""
+    s += path("M 38,30 L 62,30 L 64,48 C 82,58 86,74 86,92 L 86,206 C 86,216 80,222 70,222 L 30,222 C 20,222 14,216 14,206 "
+              "L 14,92 C 14,74 18,58 36,48 Z", "#bfe6fb", W)
+    s += path("M 24,100 L 24,200", sw=0, extra='stroke="#ffffff" stroke-width="7" opacity="0.8"')
+    s += rect(30, 10, 40, 24, "#2f6fd6", W, rx=5)
+    s += rect(14, 120, 72, 52, "#2f6fd6", 5)
+    s += text(50, 154, "WODA", 22, "#ffffff")
+    for (x, y) in ((70, 96), (30, 190), (62, 196)):
+        s += path(f"M {x},{y} c -5,7 -5,12 0,12 c 5,0 5,-5 0,-12 Z", "#ffffff", 2.5)
+    # szron / mgiełka zimna
+    for (x, y) in ((92, 60), (98, 110), (4, 70)):
+        s += path(f"M {x},{y-8} L {x},{y+8} M {x-8},{y} L {x+8},{y} M {x-6},{y-6} L {x+6},{y+6} M {x-6},{y+6} L {x+6},{y-6}", sw=0,
+                  extra='stroke="#7fc8ea" stroke-width="3"')
+    return svg(104, 230, s, "Zimna woda")
+
+
+def pilot():
+    """Pilot od klimatyzacji."""
+    s = ""
+    s += rect(14, 10, 112, 230, "#f4f3ee", W, rx=26)
+    s += rect(30, 32, 80, 54, "#9fd8c8", 5, rx=6)
+    s += text(70, 70, "?!\u00b0C", 26, INK)
+    s += f'<circle cx="70" cy="122" r="22" fill="#e1302b" stroke="{INK}" stroke-width="{W}"/>'
+    s += path("M 70,108 L 70,122 M 60,113 C 52,124 58,136 70,136 C 82,136 88,124 80,113", sw=4, extra='stroke="#ffffff"')
+    for i, (col, lab) in enumerate((("#7fd3ff", "\u2744"), ("#ff8a1e", "\u2668"))):
+        x = 44 + i * 52
+        s += rect(x - 20, 158, 40, 34, col, 4, rx=8)
+        s += text(x, 184, lab, 22, INK)
+    for i in range(3):
+        s += rect(34 + i * 26, 206, 20, 14, "#c9ced6", 3, rx=4)
+    return svg(140, 250, s, "Pilot od klimatyzacji")
+
+
 if __name__ == "__main__":
     files = {
         "soczewka_pelna.svg": lens_full(),
@@ -133,7 +168,7 @@ def coffee_cup():
 
 
 if __name__ == "__main__":
-    for name, content in (("paczka_papierosow.svg", cig_pack()), ("kawa.svg", coffee_cup())):
+    for name, content in (("paczka_papierosow.svg", cig_pack()), ("kawa.svg", coffee_cup()), ("woda.svg", woda()), ("pilot.svg", pilot())):
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
             f.write(content)
         print("zapisano", name)

@@ -287,6 +287,22 @@ def waz():
     return svg(480, 600, s, "Bęben z wężem ogrodowym na ścianie")
 
 
+def sopel():
+    """Oszroniona rura z soplami (mróz z klimatyzacji) - wisi nad przejściem."""
+    s = ""
+    import random
+    rnd = random.Random(7)
+    for i in range(11):
+        x = 14 + i * 22 + rnd.uniform(-4, 4)
+        L = rnd.uniform(110, 196) if i % 2 == 0 else rnd.uniform(60, 120)
+        s += path(f"M {x-16},28 L {x+16},28 L {x+1},{28+L} Z", "#d6f1ff", 3.5)
+        s += path(f"M {x-6},34 L {x-1},{20+L*0.7}", sw=0, extra='stroke="#ffffff" stroke-width="4"')
+    s += rect(0, 0, 260, 34, "#9aa7b4", W, rx=12)
+    s += path("M 6,6 C 30,-6 60,14 90,2 C 120,-8 150,12 180,2 C 210,-6 236,10 254,4 L 254,16 L 6,16 Z", "#ffffff", 4)
+    s += text(130, 28, "MRÓZ!", 14, "#2f6fd6")
+    return svg(260, 230, s, "Sople na rurze")
+
+
 def suwnica():
     """Ładunek na haku suwnicy: skrzynia z bloczkami szkła (łańcuch do sufitu dorysowuje gra)."""
     s = ""
@@ -410,7 +426,7 @@ if __name__ == "__main__":
     for name, fn in (("kaluza_poleru", kaluza), ("golab_kontroler", golab), ("slimak_soczewka", slimak),
                      ("segregatory_iso", segregatory), ("kubek_kierownika", kubek),
                      ("waz_myjacy", waz), ("skrzynka", skrzynka), ("wozek_soczewki", wozek),
-                     ("suwnica", suwnica), ("kabel", kabel), ("rura_cieknaca", rura)):
+                     ("suwnica", suwnica), ("kabel", kabel), ("rura_cieknaca", rura), ("sopel", sopel)):
         with open(os.path.join(OUT, f"{name}.svg"), "w", encoding="utf-8") as f:
             f.write(fn())
         print("zapisano", name + ".svg")

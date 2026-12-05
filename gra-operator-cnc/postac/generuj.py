@@ -67,6 +67,8 @@ def arm(shoulder, elbow, hand, hand_kind):
               f'stroke="{INK}" stroke-width="1.6" stroke-linecap="round"/>')
     # rękaw t-shirtu
     sleeve_end = lerp(shoulder, elbow, 0.55)
+    # długi rękaw bluzy (ukryty; gra odsłania go, gdy operator założy bluzę)
+    s += f'<g opacity="0" data-bluza="1">' + limb([shoulder, elbow, lerp(elbow, hand, 0.8)], "#2c3b6a", 30) + '</g>'
     s += limb([shoulder, sleeve_end], SHIRT, 32)
     s += hand_svg(hand, angle(elbow, hand), hand_kind)
     return s
