@@ -120,7 +120,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.05x';
+  const VERSION = '026.12.05y';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -1954,8 +1954,7 @@
     makeProtocol();
     mikoJudge();
     makeShare();
-    const qual = score > 0 && (NET.ok || board.length < 10 || score > board[board.length - 1].s);
-    if (qual) showName();
+    if (score > 0) saveScore();
   }
 
   // pola HTML (imię na tablicę, obrazek do udostępnienia)
@@ -1977,31 +1976,35 @@
       nameBox = document.createElement('div'); nameBox.className = 'dom-ui';
       nameBox.style.cssText = uiCss + 'background:rgba(27,23,20,.92);border:3px solid #f2c230;border-radius:12px;padding:.45em .7em;' +
         'display:flex;gap:.5em;align-items:center;flex-wrap:nowrap;justify-content:center;color:#fff;max-width:96vw;box-sizing:border-box;white-space:nowrap;';
-      nameBox.innerHTML = '<b style="color:#f2c230">IMIĘ NA TABLICĘ:</b>' +
+      nameBox.innerHTML = '<b style="color:#f2c230">JAK MASZ NA IMIĘ?</b>' +
         '<input maxlength="14" style="font-size:1.1em;padding:.3em .45em;width:9em;min-width:5em;flex:0 1 auto;border-radius:6px;border:2px solid #1b1714">' +
-        '<button style="font-size:1em;font-weight:bold;padding:.4em .8em;border-radius:6px;border:2px solid #1b1714;background:#4cc35a;color:#fff;flex:0 0 auto">ZAPISZ</button>';
+        '<button style="font-size:1em;font-weight:bold;padding:.4em .8em;border-radius:6px;border:2px solid #1b1714;background:#4cc35a;color:#fff;flex:0 0 auto">OK</button>';
       const inp = nameBox.querySelector('input');
       nameBox.querySelector('button').addEventListener('click', saveName);
       inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') saveName(); });
       document.body.appendChild(nameBox);
     }
-    // rozmiar i miejsce liczone ze skali planszy: zawsze w jednym rzędzie, pod przyciskami i w całości na ekranie
+    // rozmiar i miejsce liczone ze skali planszy: zawsze w jednym rzędzie, na środku i w całości na ekranie
     const dpr = cv.width / innerWidth, k = Q / dpr;
-    nameBox.style.fontSize = Math.max(12, Math.min(20, 26 * k)) + 'px';
-    nameBox.style.top = Math.round((OY + 702 * Q) / dpr) + 'px';
+    nameBox.style.fontSize = Math.max(13, Math.min(24, 30 * k)) + 'px';
+    nameBox.style.top = Math.round((OY + 400 * Q) / dpr) + 'px';
     nameBox.querySelector('input').value = LS.get('imie', '');
     nameBox.style.display = 'flex'; nameOpen = true;
     const r = nameBox.getBoundingClientRect();
     if (r.bottom > innerHeight - 4) nameBox.style.top = Math.max(0, Math.round(innerHeight - r.height - 4)) + 'px';
   }
   function hideName() { if (nameBox) nameBox.style.display = 'none'; nameOpen = false; }
+  // imię podaje się raz (w menu, można zmienić) - potem każdy wynik zapisuje się na tablicy sam
   function saveName() {
-    const n = (nameBox.querySelector('input').value || '').trim().toUpperCase().slice(0, 14) || 'ANONIM';
-    LS.set('imie', n);
+    const inp = nameBox.querySelector('input'), n = (inp.value || '').trim().replace(/\s+/g, ' ').toUpperCase().slice(0, 14);
+    if (!n) { inp.focus(); sfx.miss(); return; }
+    LS.set('imie', n); hideName(); sfx.jump(); liveTrack();
+  }
+  function saveScore() {
+    const n = String(LS.get('imie', '') || 'ANONIM').toUpperCase().slice(0, 14);
     const e = { n, s: score, r: rank, d: today(), k: female ? 'k' : 'm' };
     board.push(e); board.sort((a, b) => b.s - a.s); board = board.slice(0, 10);
     boardPos = board.indexOf(e); LS.set('tablica', board);
-    hideName(); sfx.record();
     netSend(n);
   }
 
@@ -3069,7 +3072,7 @@
       { id: 'm', x: 90, y: 150, w: 300, h: 380 }, { id: 'k', x: 420, y: 150, w: 300, h: 380 },
       { id: 'normal', x: 90, y: 560, w: 630, h: 100 }, { id: 'daily', x: 90, y: 680, w: 630, h: 170 },
       ...LOCKER[lockTab][1].map((h, i, l) => { const st = Math.min(124, 800 / l.length); return { id: 'loc' + i, x: 800 + i * st, y: 742, w: st - 10, h: 112 }; }),
-      ...LOCKER.map((l, i) => ({ id: 'tab' + i, x: 962 + i * 118, y: 690, w: 112, h: 44 })), HELP_BTN,
+      ...LOCKER.map((l, i) => ({ id: 'tab' + i, x: 962 + i * 118, y: 690, w: 112, h: 44 })), HELP_BTN, { id: 'imie', x: 90, y: 856, w: 330, h: 38 },
       ...(NET.ok ? BOARD_TABS.map((t, i) => ({ id: 'bt' + i, x: 826 + i * 178, y: 88, w: 170, h: 34 })) : [])];
     if (state === 'over') return [
       { id: 'again', x: 150, y: 590, w: 420, h: 92 }, { id: 'share', x: 590, y: 590, w: 420, h: 92 }, { id: 'menu', x: 1030, y: 590, w: 420, h: 92 }];
@@ -3086,8 +3089,10 @@
     else if (id.startsWith('tab')) { lockTab = +id.slice(3); sfx.jump(); }
     else if (id.startsWith('bt')) { NET.tab = BOARD_TABS[+id.slice(2)][0]; sfx.jump(); netRefresh(false); }
     else if (id === 'help') openHelp();
+    else if ((id === 'normal' || id === 'daily') && !LS.get('imie', '')) showName();
     else if (id === 'normal') startGame(false);
     else if (id === 'daily') startGame(true);
+    else if (id === 'imie') showName();
     else if (id === 'again') { if (overT > 0.6) startGame(daily); }
     else if (id === 'share') share();
     else if (id === 'menu') { hideName(); hideShare(); state = 'menu'; reset(); }
@@ -3212,7 +3217,12 @@
     btn(B[3], 'WYZWANIE DNIA', '#2a64b8', ['Ta sama trasa dla wszystkich (' + today() + ')', 'Cel: ' + g.txt + (done ? '  ✔' : '')]);
     // tablica (wspólna online, jeśli dostępna)
     netRefresh(false);
-    if (LIVE.ok) outlined('👷 NA HALI: ' + liveCount() + (liveCount() > 1 ? ' (ty + ' + (liveCount() - 1) + ')' : ' (tylko ty)'), 92, 874, 22, '#7fd3ff', 'left');
+    if (!LS.get('imie', '') && !nameOpen && !helpOpen) showName();
+    { const nb = B.find(b => b.id === 'imie'), nm = LS.get('imie', '');
+      ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.strokeStyle = '#6d7177'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(nb.x, nb.y, nb.w, nb.h, 8) : ctx.rect(nb.x, nb.y, nb.w, nb.h); ctx.fill(); ctx.stroke();
+      outlined(nm ? '✎ ' + nm : '✎ PODAJ IMIĘ', nb.x + nb.w / 2, nb.y + nb.h / 2 + 1, 22, nm ? '#ffffff' : '#f2c230'); }
+    if (LIVE.ok) outlined('👷 NA HALI: ' + liveCount() + (liveCount() > 1 ? ' (ty + ' + (liveCount() - 1) + ')' : ' (tylko ty)'), 440, 875, 22, '#7fd3ff', 'left');
     const bx = 800, by = 30, online = NET.ok, rows = online ? NET.rows[NET.tab] : board, ry = online ? 124 : 110;
     outlined('PRACOWNIK MIESIĄCA', bx + 370, by + 40, 42, '#f2c230');
     ctx.font = 'bold 18px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#9aa0a6';
@@ -3515,6 +3525,7 @@
     if (NET.sending) outlined('Wysyłanie wyniku na tablicę...', cx, y, 22, '#7fd3ff');
     else if (NET.pos >= 0) outlined('#' + (NET.pos + 1) + ' w tym miesiącu na tablicy wspólnej!', cx, y, 22, '#f2c230');
     else if (boardPos >= 0) outlined('#' + (boardPos + 1) + ' na tablicy PRACOWNIK MIESIĄCA!', cx, y, 22, '#f2c230');
+    else if (score > 0) outlined('Wynik zapisany na tablicy: ' + String(LS.get('imie', '') || 'ANONIM'), cx, y, 22, '#d8d4cc');
     const B = buttons();
     btn(B[0], 'NADGODZINY', overT > 0.6 ? '#4cc35a' : '#5d6b5f');
     btn(B[1], 'POCHWAL SIĘ', shareFile ? '#2a64b8' : '#4a5566');
