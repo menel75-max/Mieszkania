@@ -119,7 +119,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.05q';
+  const VERSION = '026.12.05r';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -1871,7 +1871,7 @@
     if (pauseT <= 0) {
       pauseT = 0;
       if (pauseKind === 'myje') { if (stopWater) stopWater(); stopWater = null; say('LŚNI!', P.x + 300, P.y - 330, '#5aa9d6');
-        slowT = SLOW_TIME; say('ZMĘCZONY...', P.x + 60, P.y - 380, '#9aa0a6'); }   // po myciu 5 s wolniej
+        slowT = SLOW_TIME; say(female ? 'ZMĘCZONA...' : 'ZMĘCZONY...', P.x + 60, P.y - 380, '#9aa0a6'); speak(female ? 'Zmęczyłam się!' : 'Zmęczyłem się!', OPV()); }   // po myciu 5 s wolniej
       if (pauseKind === 'spi') {
         say('POBUDKA!', P.x + 60, P.y - 330, '#f2c230'); dimUntil = passed + 10; G.sleeps++;
         // wyspany operator: cała soczewka (najwyżej LIVES = 3)
@@ -3396,7 +3396,7 @@
     get pause() { return pauseT; }, get speed() { return speed; }, get boost() { return boost; }, get photos() { return photos; },
     get specials() { return specials; }, get pauseKind() { return pauseKind; }, get night() { return nightA; }, get passed() { return passed; }, set passed(v) { passed = v; }, get locked() { return locked(); },
     get gz() { return gz; }, get started2() { return started; }, set score(v) { score = v; }, get hasMedal() { return hasMedal; }, get halfLens() { return halfLens; }, set lives(v) { lives = v; },
-    get streak() { return streak; }, get nvgT() { return nvgT; }, set nvgAt(v) { nvgAt = v; }, get nvgItem() { return nvgItem; }, get klima() { return klima; }, klimaInfo() { return klimaAt + (klimaCold ? 'Z' : 'G'); }, set klimaAt(v) { klimaAt = v; }, get klimaK() { return klimaK; }, get P() { return P; }, get goo() { return goo; }, get bottles() { return bottles; }, get coolT() { return coolT; }, set streak(v) { streak = v; }, get gangOn() { return gangOn; }, get lockTab() { return lockTab; }, get wear() { return wear; }, get mult() { return mult; }, get djT() { return djT; }, set djT(v) { djT = v; },
+    get streak() { return streak; }, set nextWashAt(v) { nextWashAt = v; }, get nvgT() { return nvgT; }, set nvgAt(v) { nvgAt = v; }, get nvgItem() { return nvgItem; }, get klima() { return klima; }, klimaInfo() { return klimaAt + (klimaCold ? 'Z' : 'G'); }, set klimaAt(v) { klimaAt = v; }, get klimaK() { return klimaK; }, get P() { return P; }, get goo() { return goo; }, get bottles() { return bottles; }, get coolT() { return coolT; }, set streak(v) { streak = v; }, get gangOn() { return gangOn; }, get lockTab() { return lockTab; }, get wear() { return wear; }, get mult() { return mult; }, get djT() { return djT; }, set djT(v) { djT = v; },
     get donuts() { return donuts; }, get env() { return env; }, get mietek() { return mietek; }, get duet() { return duet; },
     get news() { return news; }, get donutPending() { return donutPending; }, get donutT() { return donutT; }, get paused() { return paused; }, get clockMin() { return clockMin; }, get rank() { return rank; },
     get female() { return female; }, get daily() { return daily; }, get G() { return G; }, get toasts() { return toasts; },
