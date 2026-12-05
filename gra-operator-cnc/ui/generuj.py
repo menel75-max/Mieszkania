@@ -348,6 +348,67 @@ def dynia():
     return svg(200, 170, s, "Dynia")
 
 
+def serce():
+    s = path("M 60,104 C 20,76 4,52 8,32 C 12,10 40,2 60,26 C 80,2 108,10 112,32 C 116,52 100,76 60,104 Z", "#e1302b", W)
+    s += path("M 26,30 C 30,20 40,18 46,22", sw=0, extra='stroke="#ffffff" stroke-width="6" opacity="0.8"')
+    s += text(60, 62, "AG", 22, "#ffffff")
+    return svg(120, 112, s, "Serduszko")
+
+
+def tulipan():
+    s = path("M 50,90 C 48,120 52,140 50,170", sw=0, extra='stroke="#1b1714" stroke-width="14" fill="none"')
+    s += path("M 50,90 C 48,120 52,140 50,170", sw=0, extra='stroke="#4cc35a" stroke-width="7" fill="none"')
+    s += path("M 50,150 C 30,140 16,120 18,102 C 36,110 46,126 50,146 Z", "#4cc35a", 4)
+    s += path("M 50,140 C 70,128 84,110 84,92 C 66,100 54,116 50,136 Z", "#4cc35a", 4)
+    s += path("M 22,40 L 34,58 L 50,28 L 66,58 L 78,40 C 84,70 76,94 50,96 C 24,94 16,70 22,40 Z", "#e1302b", W)
+    return svg(100, 176, s, "Tulipan")
+
+
+def kielbaska():
+    s = path("M 10,70 L 150,30", sw=0, extra='stroke="#9aa0a6" stroke-width="6"')
+    s += path("M 26,58 C 20,40 34,30 50,36 L 120,22 C 138,18 150,30 144,46 C 138,60 124,62 112,62 L 46,76 C 34,80 28,70 26,58 Z", "#a8432d", W)
+    for x in (56, 76, 96, 116):
+        s += path(f"M {x},34 L {x+6},60", sw=0, extra='stroke="#6b2418" stroke-width="4"')
+    s += path("M 46,42 C 70,36 100,30 124,28", sw=0, extra='stroke="#ffffff" stroke-width="4" opacity="0.5"')
+    return svg(160, 90, s, "Kiełbaska z grilla")
+
+
+def lody():
+    s = path("M 26,70 L 74,70 L 50,150 Z", "#e0a65a", W)
+    for i in range(3):
+        s += path(f"M {32+i*10},76 L {58+i*6},120", sw=0, extra='stroke="#a8743a" stroke-width="3"')
+    s += f'<circle cx="38" cy="56" r="22" fill="#ff9ec7" stroke="{INK}" stroke-width="{W}"/>'
+    s += f'<circle cx="64" cy="56" r="22" fill="#fff3c4" stroke="{INK}" stroke-width="{W}"/>'
+    s += f'<circle cx="50" cy="32" r="22" fill="#8a5a3a" stroke="{INK}" stroke-width="{W}"/>'
+    s += f'<circle cx="54" cy="10" r="8" fill="#e1302b" stroke="{INK}" stroke-width="3"/>'
+    return svg(100, 156, s, "Lody")
+
+
+def grzyb():
+    s = path("M 40,70 C 38,96 36,112 44,120 L 76,120 C 84,112 82,96 80,70 Z", "#f4ecd8", W)
+    s += path("M 8,74 C 4,30 40,8 60,8 C 80,8 116,30 112,74 C 90,82 30,82 8,74 Z", "#8a4a22", W)
+    s += path("M 26,30 C 34,22 44,18 52,18", sw=0, extra='stroke="#ffffff" stroke-width="5" opacity="0.5"')
+    s += path("M 30,120 C 50,126 70,126 90,120", sw=4, extra='stroke="#4cc35a"')
+    return svg(120, 130, s, "Prawdziwek")
+
+
+def rogal():
+    s = path("M 10,70 C 6,40 30,14 70,12 C 110,14 134,40 130,70 C 120,56 108,50 96,52 C 90,40 80,34 70,34 C 60,34 50,40 44,52 C 32,50 20,56 10,70 Z", "#d9903e", W)
+    for x in (40, 70, 100):
+        s += path(f"M {x},20 C {x-6},34 {x-4},44 {x},52", sw=3)
+    s += path("M 24,40 C 40,22 100,22 116,40", sw=0, extra='stroke="#ffffff" stroke-width="6" stroke-dasharray="6 8" opacity="0.9"')
+    for x, y in ((48, 30), (70, 24), (92, 30), (60, 40), (82, 40)):
+        s += f'<circle cx="{x}" cy="{y}" r="3" fill="#ffffff"/>'
+    return svg(140, 80, s, "Rogal świętomarciński")
+
+
+def wosk():
+    s = path("M 30,40 C 20,10 60,4 70,24 C 80,4 120,14 104,44 C 130,56 120,90 96,86 C 100,110 64,116 60,94 C 44,116 10,104 24,80 C 0,70 6,44 30,40 Z", "#f6e7a6", W)
+    s += f'<circle cx="64" cy="56" r="10" fill="#ffffff" stroke="{INK}" stroke-width="3"/>'
+    s += path("M 46,30 C 52,26 58,26 62,30", sw=0, extra='stroke="#ffffff" stroke-width="5"')
+    return svg(130, 120, s, "Wosk andrzejkowy")
+
+
 def glowa_mikolaj():
     s = path("M -20,-148 C -60,-162 -104,-140 -114,-98 L -96,-94 C -86,-122 -54,-134 -4,-124 Z", "#c42a25", W)
     s += path("M -74,-62 C -76,-128 -10,-160 40,-140 C 70,-128 84,-100 80,-68 Z", "#d6312b", W)
@@ -393,7 +454,9 @@ if __name__ == "__main__":
         with open(os.path.join(OUT, name + ".svg"), "w", encoding="utf-8") as f:
             f.write(fn())
         print("zapisano", name + ".svg")
-    for name, content in (("jajko.svg", jajko()), ("cukierek.svg", cukierek()), ("dynia.svg", dynia())):
+    for name, content in (("jajko.svg", jajko()), ("cukierek.svg", cukierek()), ("dynia.svg", dynia()),
+                          ("serce.svg", serce()), ("tulipan.svg", tulipan()), ("kielbaska.svg", kielbaska()), ("lody.svg", lody()),
+                          ("grzyb.svg", grzyb()), ("rogal.svg", rogal()), ("wosk.svg", wosk())):
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
             f.write(content)
         print("zapisano", name)

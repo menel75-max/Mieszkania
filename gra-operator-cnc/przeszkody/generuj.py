@@ -322,6 +322,38 @@ def pajak():
     return svg(240, 232, s, "Pająk na nitce")
 
 
+def grill():
+    """Grill na majówkę (dymi i skwierczy) - stoi na trasie."""
+    s = ""
+    for x0, x1 in ((40, 20), (160, 180), (100, 100)):
+        s += path(f"M {x0+0},120 L {x1},226", sw=8)
+    s += path("M 14,70 L 186,70 C 186,120 150,140 100,140 C 50,140 14,120 14,70 Z", "#2a2a2e", W)
+    s += rect(8, 58, 184, 16, "#9aa0a6", 4, rx=4)
+    for x in range(20, 186, 16):
+        s += path(f"M {x},58 L {x},74", sw=2)
+    for x, c in ((50, "#a8432d"), (92, "#a8432d"), (134, "#c96a3a")):
+        s += rect(x - 16, 44, 32, 16, c, 4, rx=8)
+    for x in (40, 100, 150):
+        s += path(f"M {x},38 c -10,-10 10,-14 0,-24 c -10,-10 10,-14 0,-24", sw=0, extra='stroke="#9aa0a6" stroke-width="5" fill="none"')
+    s += rect(60, 96, 80, 24, "#f2c230", 4, rx=4)
+    s += text(100, 114, "MAJÓWKA", 14, INK)
+    return svg(200, 232, s, "Grill majówkowy")
+
+
+def basen():
+    """Dmuchany basen (wakacje) na środku hali."""
+    s = f'<ellipse cx="160" cy="96" rx="150" ry="52" fill="#ff9ec7" stroke="{INK}" stroke-width="{W}"/>'
+    s += f'<ellipse cx="160" cy="88" rx="122" ry="34" fill="#5ec8f2" stroke="{INK}" stroke-width="4"/>'
+    s += path("M 70,84 C 90,78 110,92 130,86 M 180,90 C 200,84 220,96 240,88", sw=0, extra='stroke="#ffffff" stroke-width="4" fill="none"')
+    s += f'<ellipse cx="160" cy="118" rx="150" ry="30" fill="none" stroke="#e35bd8" stroke-width="8"/>'
+    # kaczuszka
+    s += f'<ellipse cx="220" cy="74" rx="20" ry="13" fill="#f2c230" stroke="{INK}" stroke-width="4"/>'
+    s += f'<circle cx="234" cy="58" r="10" fill="#f2c230" stroke="{INK}" stroke-width="4"/>'
+    s += poly([(242, 58), (254, 62), (242, 64)], "#ff8a1e", 3)
+    s += f'<circle cx="236" cy="55" r="2.5" fill="{INK}"/>'
+    return svg(320, 150, s, "Dmuchany basen")
+
+
 def suwnica():
     """Ładunek na haku suwnicy: skrzynia z bloczkami szkła (łańcuch do sufitu dorysowuje gra)."""
     s = ""
@@ -445,7 +477,7 @@ if __name__ == "__main__":
     for name, fn in (("kaluza_poleru", kaluza), ("golab_kontroler", golab), ("slimak_soczewka", slimak),
                      ("segregatory_iso", segregatory), ("kubek_kierownika", kubek),
                      ("waz_myjacy", waz), ("skrzynka", skrzynka), ("wozek_soczewki", wozek),
-                     ("suwnica", suwnica), ("kabel", kabel), ("rura_cieknaca", rura), ("sopel", sopel), ("pajak", pajak)):
+                     ("suwnica", suwnica), ("kabel", kabel), ("rura_cieknaca", rura), ("sopel", sopel), ("pajak", pajak), ("grill", grill), ("basen", basen)):
         with open(os.path.join(OUT, f"{name}.svg"), "w", encoding="utf-8") as f:
             f.write(fn())
         print("zapisano", name + ".svg")

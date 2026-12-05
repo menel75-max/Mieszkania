@@ -35,7 +35,7 @@
   const SPEED_CAP = 1500;                   // twardy limit tempa (żeby dało się grać)
   const SLOW_MUL = 0.85, SLOW_TIME = 5;     // po papierosie: 5 s wolniej o 15%
   const GZ_EVERY = 25, GZ_TIME = 2.8, GZ_FINE = 5;   // Grażyna z BHP: nie częściej niż co 25 maszyn, kara -5
-  const FOTO_AT = 60, MEDAL_AT = 110;
+  const FOTO_AT = 50, MEDAL_AT = 100;
   const NICE_TEXTS = ['ŁADNIE DZIŚ WYGLĄDASZ!', 'WZOROWY OPERATOR!', 'OKULARY SĄ? BRAWO!', 'UWAŻAJ NA SIEBIE, ZŁOTKO!',
     'TAK TRZYMAĆ!', 'PRZYNIOSŁAM CI DROŻDZÓWKĘ!', 'ALE TU CZYSTO!'];
   // punkty medalu na obrazkach operatora: [lewa wstążka x,y, prawa x,y, medal x,y]
@@ -96,6 +96,8 @@
     ['KUBKI', CUPS, 'kubek', 'nowy kubek'], ['NAKLEJKI', STICKERS, 'naklejka', 'nowa naklejka'], ['BLUZY', SHIRTS, 'bluza', 'nowa bluza']];
   // protokół powypadkowy: co się stało [on, ona]
   const CAUSES = {
+    grill: ['wpadł na grill majówkowy (kiełbaski przeżyły)', 'wpadła na grill majówkowy (kiełbaski przeżyły)'],
+    basen: ['wskoczył do dmuchanego basenu na hali', 'wskoczyła do dmuchanego basenu na hali'],
     sopel: ['wbiegł głową w sople z klimatyzacji', 'wbiegła głową w sople z klimatyzacji'],
     pajak: ['zderzył się z pająkiem z BHP', 'zderzyła się z pająkiem z BHP'],
     kaluza_poleru: ['poślizgnął się na kałuży poleru', 'poślizgnęła się na kałuży poleru'],
@@ -117,7 +119,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.05n';
+  const VERSION = '026.12.05o';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -139,6 +141,20 @@
     fat: DATE.getMonth() === FAT_THU.getMonth() && DATE.getDate() === FAT_THU.getDate(),
     easter: daysToEaster >= -1 && daysToEaster <= 7,          // tydzień przed Wielkanocą, święta i lany poniedziałek
     halloween: DATE.getMonth() === 9 };                         // cały październik
+  // pozostałe miesiące
+  { const m = DATE.getMonth() + 1, d = DATE.getDate();
+    CAL.nowyrok = m === 1 && d <= 6;                       // Nowy Rok: fajerwerki, kac
+    CAL.walentynki = m === 2 && d >= 10 && d <= 14;        // walentynki: serduszka
+    CAL.kobiet = m === 3 && d === 8;                       // Dzień Kobiet: tulipany
+    CAL.majowka = m === 5 && d <= 3;                       // majówka: grill, kiełbaski, flagi
+    CAL.wakacje = m === 6 && d >= 15;                      // wakacje: basen, lody
+    CAL.lato = m === 7 || m === 8;                         // lato: lody, częściej upał
+    CAL.grzyby = m === 9;                                  // wrzesień: grzybobranie
+    CAL.niepodl = m === 11 && d >= 10 && d <= 12;          // 11 listopada: rogale, flagi
+    CAL.andrzejki = m === 11 && d >= 25; }                 // andrzejki: wróżba z wosku
+  // fanty sezonowe lecące przez całą zmianę: [grafika, napis, punkty]
+  const GIFT = CAL.walentynki ? ['ui/serce', 'SERDUSZKO!', 1] : CAL.kobiet ? ['ui/tulipan', 'TULIPAN!', 1] : CAL.majowka ? ['ui/kielbaska', 'KIEŁBASKA!', 1]
+    : (CAL.wakacje || CAL.lato) ? ['ui/lody', 'LODY!', 1] : CAL.grzyby ? ['ui/grzyb', 'PRAWDZIWEK!', 1] : CAL.niepodl ? ['ui/rogal', 'ROGAL!', 1] : null;
   // smakołyk z pączkowego czwartku: na Wielkanoc pisanki, w październiku cukierki
   const TREAT = CAL.easter ? 'ui/jajko' : CAL.halloween ? 'ui/cukierek' : 'ui/paczek';
   const TREAT_TXT = CAL.easter ? ['POLOWANIE NA PISANKI!', 'Polowanie na pisanki! Łapcie jajka!', 'PO JAJKACH']
@@ -235,6 +251,8 @@
     { id: 'kabel',            hb: [0.10, 0.90, 0, 0.84], over: true, weight: 0.8, stems: [[0.107, 'cable'], [0.893, 'cable']] },
     { id: 'rura_cieknaca',    hb: [0.14, 0.96, 0, 0.86], over: true, weight: 0.8, stems: [[0.24, 'pipe']] },
     { id: 'pajak',            hb: [0.18, 0.82, 0, 0.97], over: true, spooky: true, stems: [[0.5, 'thread']] },     // tylko w październiku
+    { id: 'grill',            hb: [0.06, 0.94, 0.24], ground: 0.98, season: 'majowka' },      // tylko na majówkę
+    { id: 'basen',            hb: [0.04, 0.96, 0.32], ground: 0.97, season: 'wakacje' },      // tylko w wakacje
     { id: 'sopel',            hb: [0.03, 0.97, 0, 0.94], over: true, frost: true, stems: [[0.5, 'pipe']] },      // tylko w mrozie
     { id: 'wozek_soczewki',   hb: [0.06, 0.94, 0.12], ground: 0.97, weight: 0, move: 190 },   // sam jedzie na operatora
   ];
@@ -246,7 +264,7 @@
   const cold = () => !!klima && klima.kind === 'zimno' && klima.t < KLIMA_TIME;
   const hot = () => !!klima && klima.kind === 'goraco' && klima.t < KLIMA_TIME;
   const wx0 = m => m.x + (m.def.zone[0] + m.def.zone[1]) / 2 * m.w;
-  const wt = o => o.spooky ? (CAL.halloween ? 1.2 : 0) : o.frost ? (cold() && klima.t < KLIMA_TIME - 1.5 ? 3 : 0) : o.weight === undefined ? 1 : o.weight;
+  const wt = o => o.season ? (CAL[o.season] ? 1.3 : 0) : o.spooky ? (CAL.halloween ? 1.2 : 0) : o.frost ? (cold() && klima.t < KLIMA_TIME - 1.5 ? 3 : 0) : o.weight === undefined ? 1 : o.weight;
   const OBS_WEIGHT = OBSTACLES.reduce((a, o) => a + wt(o), 0);
   function pickObstacle() {
     const ok = OBSTACLES.filter(o => wt(o) > 0 && (passed >= OVER_FROM || !o.over));
@@ -676,10 +694,11 @@
     clockMin = 360; rank = ''; shareFile = null; boardPos = -1;
     audit = null; auditAt = lrint(55, 85); power = null; powerAt = lrint(28, 45); puddles = []; nextPuddleAt = lrint(18, 30); slipT = 0; lens = null;
     shiftNo = 0; shiftMul = 1; shiftStart = { started: 0, missed: 0, streak: 0, score: 0 }; lastHit = ''; lastHitAt = ''; protocol = [];
-    rush = null; rushAt = lrint(32, 50); prez = null; prezAt = lrint(95, 125); prezDone = false; dust = null; smokeAt = lrint(24, 40);
+    rush = null; rushAt = lrint(32, 50); prez = null; prezAt = lrint(70, 85); prezDone = false; dust = null; smokeAt = lrint(24, 40);
     sandwiches = []; sandQ = 0; sandNext = 0; breakfastAt = lrint(14, 30); ate = false; hungry = false; hungrySandAt = 0;
     nightHall = 0; rainNext = 3; calShown = false;
-    klima = null; klimaAt = 25 + Math.floor(Math.random() * 11); klimaCold = Math.random() < 0.5;   // pierwsza klima: zawsze losowo (także w wyzwaniu dnia) klimaK = 0; goo = []; gooNext = 0; gooT = 0; coolT = 0; bottles = []; bottleNext = 0; dozeNext = 4;
+    giftNext = 3; wrozba = 5 * lrint(8, 24); wrozbaDone = false;
+    klima = null; klimaAt = 25 + Math.floor(Math.random() * 11); klimaCold = Math.random() < (CAL.lato ? 0.25 : 0.5);   // pierwsza klima: zawsze losowo (także w wyzwaniu dnia) klimaK = 0; goo = []; gooNext = 0; gooT = 0; coolT = 0; bottles = []; bottleNext = 0; dozeNext = 4;
     P = { x: PLAYER_X, y: FEET_Y, vy: 0, air: false, inv: 0, buf: 0, anim: 0, treat: null, dj: false, slide: 0, slideQ: false, skid: 0, doze: 0, dozeM: null };
     machines = []; obstacles = []; particles = []; texts = [];
     speed = SPEED0; time = 0; score = 0; lives = LIVES; halfLens = 0; wallX = 0; floorX = 0; shakeT = 0; dyingT = 0;
@@ -706,6 +725,7 @@
     return x + a.w * MK + gap;
   }
   let nextMachineX = 0, cartWanted = false, overWanted = 0, wallWanted = 0;
+  let giftNext = 3, wrozba = 0, wrozbaDone = false;
   let klimaAt = 0, klimaCold = true, klimaK = 0, goo = [], gooNext = 0, gooT = 0, coolT = 0, bottles = [], bottleNext = 0, dozeNext = 0, breathT = 0, sweatT = 0;
 
   // Próbuje postawić przeszkodę za prawą krawędzią ekranu. Zwraca 0, jeśli się udało,
@@ -835,7 +855,7 @@
     if (pauseT > 0) { updateGrazyna(dt, 0); updatePause(dt); return; }     // przerwa: świat stoi
     time += dt;
     slowT = Math.max(0, slowT - dt); slipT = Math.max(0, slipT - dt); djT = Math.max(0, djT - dt); fatT = Math.max(0, fatT - dt);
-    speed = Math.min(SPEED_CAP, Math.min(SPEED_MAX, SPEED0 + time * ACCEL) * coffeeMul) * (slowT > 0 ? SLOW_MUL : 1) * (fatT > 0 ? FAT_MUL : 1) * (slipT > 0 ? SLIP_MUL : 1) * shiftMul * klimaMul();
+    speed = Math.min(SPEED_CAP, Math.min(SPEED_MAX, SPEED0 + time * ACCEL) * coffeeMul) * (slowT > 0 ? SLOW_MUL : 1) * (fatT > 0 ? FAT_MUL : 1) * (slipT > 0 ? SLIP_MUL : 1) * shiftMul * klimaMul() * (CAL.nowyrok && passed < 15 ? 0.9 : 1);
     updateGrazyna(dt, speed * dt);
     const dx = speed * dt;
     wallX = (wallX - dx * 0.45) % W;
@@ -1047,8 +1067,13 @@
     for (const d of donuts) {
       d.x -= dx; d.rot += dt * 2;
       if (!d.got && P.air && pb.x1 > d.x + 6 && pb.x0 < d.x + d.w - 6 && pb.y0 < d.y + d.h - 10) {
-        d.got = true; G.donuts++; score++; sfx.munch();
+        d.got = true; sfx.munch();
         burst(d.x + d.w / 2, d.y + d.h / 2, 10, ['#f6b8d0', '#d9893b', '#ffffff'], 260, 80);
+        if (d.gift) {             // fant sezonowy: tylko punkty
+          const pts = GIFT[2] + (CAL.kobiet && female ? 1 : 0); score += pts;
+          say(GIFT[1] + ' +' + pts, P.x + 40, P.y - 330, '#ff9ec7'); continue;
+        }
+        G.donuts++; score++;
         say('MNIAM! +1', P.x + 40, P.y - 330, '#ff9ec7');
         if (G.donuts >= 3 && !d.rain) { fatT = FAT_TIME; if (G.donuts === 3) say('CIĘŻKO SIĘ BIEGA...', P.x + 60, P.y - 390, '#9aa0a6'); }
         if (G.donuts >= 5) unlock('lasuch');
@@ -1217,8 +1242,9 @@
   }
   // wizytacja prezesa z delegacją (raz na grę): pomyłki kosztują podwójnie
   function updatePrez(dt) {
-    if (!prez && !prezDone && passed >= prezAt && !specials.length && !due && !audit && !power && !rush && donutT <= 0 && !donutPending) {
-      prez = { t: 0, bad: 0, done: false }; prezDone = true;
+    // prezes: pierwszy raz od 70 minionej maszyny, potem co jakiś czas (losowo)
+    if (!prez && passed >= prezAt && !specials.length && !due && !audit && !power && !rush && donutT <= 0 && !donutPending && !klima) {
+      prez = { t: 0, bad: 0, done: false }; prezDone = true; prezAt = passed + lrint(45, 90);
       announce('WIZYTACJA PREZESA!', 'postac/prezes', 'Uwaga! Prezes na hali!', 'boss');
       setTimeout(() => { if (prez) speak('Zobaczymy, co tu się wyprawia.', 'prezes', true); }, 3200);
     }
@@ -1284,6 +1310,28 @@
       else if (CAL.fat) announce('TŁUSTY CZWARTEK!', 'ui/paczek', 'Tłusty czwartek! Pączki przez całą zmianę!');
       else if (CAL.easter) announce('WESOŁEGO ALLELUJA!', 'ui/jajko', 'Wesołych świąt wielkanocnych! Zamiast pączków łapiemy pisanki!', 'boss');
       else if (CAL.halloween) announce('HALLOWEEN NA HALI!', 'ui/dynia', 'Halloween na hali! Kierownik przebrał się za kierownika.');
+      else if (CAL.nowyrok) announce('SZCZĘŚLIWEGO NOWEGO ROKU!', 'ui/glowa_korona', 'Postanowienie noworoczne: zero przestojów.', 'boss');
+      else if (CAL.walentynki) announce('WALENTYNKI NA HALI!', 'ui/serce', 'Walentynki na hali! Grażyna zamiast protokołów rozdaje walentynki.');
+      else if (CAL.kobiet) announce('DZIEŃ KOBIET!', 'ui/tulipan', 'Dzień Kobiet! Kierownik rozdaje tulipany, operatorki dostają premię!', 'boss');
+      else if (CAL.majowka) announce('MAJÓWKA!', 'ui/kielbaska', 'Majówka! Kto ma grilla, ten ma przerwę. Ale nie wy.');
+      else if (CAL.wakacje) announce('WAKACJE!', 'ui/lody', 'Komunikat: urlopy przesunięte na wrzesień.');
+      else if (CAL.lato) announce('LATO NA HALI!', 'ui/lody', 'Lato! Iwona grzeje częściej niż zwykle.');
+      else if (CAL.grzyby) announce('GRZYBOBRANIE!', 'ui/grzyb', 'Wrzesień! Kto znajdzie prawdziwka, ten ma wolne. Żartowałem.', 'boss');
+      else if (CAL.niepodl) announce('11 LISTOPADA!', 'ui/rogal', 'Jedenasty listopada! Łapcie rogale świętomarcińskie!');
+      else if (CAL.andrzejki) { announce('ANDRZEJKI! WOSK WRÓŻY: ' + wrozba + ' MASZYN', 'ui/wosk', 'Andrzejki! Wosk wróży: dziś włączysz ' + wrozba + ' maszyn.'); }
+    }
+    // andrzejki: wróżba z wosku się spełniła
+    if (CAL.andrzejki && !wrozbaDone && started >= wrozba) {
+      wrozbaDone = true; score += 10; counterFlash = 1; sfx.record();
+      say('WRÓŻBA SPEŁNIONA! +10', W / 2, 260, '#f2c230'); speak('Wróżba spełniona! Wosk nie kłamie.');
+    }
+    // fanty sezonowe (serduszka, tulipany, kiełbaski, lody, grzyby, rogale)
+    if (GIFT && donutT <= 0 && (giftNext -= dt) <= 0) {
+      giftNext = rnd(2.4, 3.8);
+      if (!items.some(it => it.x > W - 300) && !sandwiches.some(sw => sw.x > W - 300) && !donuts.some(d => d.x > W - 300) && !env) {
+        const a = IMG[GIFT[0]];
+        donuts.push({ x: W + 60, y: rnd(320, 410), w: a.w * ITEM_S, h: a.h * ITEM_S, ph: Math.random() * 6, rot: Math.random() * 6, rain: true, key: GIFT[0], gift: true });
+      }
     }
     if ((CAL.fat || CAL.easter) && donutT <= 0 && (rainNext -= dt) <= 0) {       // deszcz pączków przez całą grę (bez ciężkości)
       rainNext = rnd(1.4, 2.6);
@@ -1308,7 +1356,7 @@
   function updateKlima(dt, dx, pb, free) {
     // start: ktoś dorwał pilota
     if (!klima && passed >= klimaAt && free && !prez && !rush && !audit && !power && donutT <= 0 && !donutPending && !dust) {
-      const kind = klimaCold ? 'zimno' : 'goraco'; klimaCold = Math.random() < 0.5;    // każdy tryb losowy
+      const kind = klimaCold ? 'zimno' : 'goraco'; klimaCold = Math.random() < (CAL.lato ? 0.25 : 0.5);    // każdy tryb losowy (latem częściej upał)
       klima = { kind, t: 0, hit: false, at: passed };
       announce(kind === 'zimno' ? 'MRÓZ NA HALI! −5°C' : 'UPAŁ NA HALI! +45°C', 'ui/pilot', KLIMA_LINES[kind]);
       say('KTOŚ ZNOWU ZMIENIŁ TEMPERATURĘ!', W / 2, 330, kind === 'zimno' ? '#7fd3ff' : '#ff8a1e');
@@ -1894,9 +1942,12 @@
     if (out && !gz.caught && pauseT > 0 && pauseKind === 'pali') {
       gz.caught = true; gz.t = Math.min(gz.t, 0.5); zakazT = 1.5; G.caught++;
       const tot = LS.get('przylapania', 0) + 1; LS.set('przylapania', tot); if (tot >= 3) unlock('przylapany');
-      score = Math.max(0, score - GZ_FINE); counterFlash = 1.5; shake(1.5, 22); sfx.busted();
-      say('-' + GZ_FINE, W - 160, 150, '#e1302b');
-      gzSay('PRZYŁAPANY!', '#e1302b');
+      if (CAL.walentynki) { zakazT = 0; sfx.coin(); gzSay('MASZ WALENTYNKĘ! ♥', '#ff9ec7'); }      // walentynki: zamiast protokołu
+      else {
+        score = Math.max(0, score - GZ_FINE); counterFlash = 1.5; shake(1.5, 22); sfx.busted();
+        say('-' + GZ_FINE, W - 160, 150, '#e1302b');
+        gzSay('PRZYŁAPANY!', '#e1302b');
+      }
     }
     if (out && !gz.said && !gz.caught && gz.t > 0.6) {
       gz.said = true;
@@ -2136,6 +2187,8 @@
     for (let i = 0; i < 2; i++) drawClock(Math.floor(wallX + i * W) - i * 0.5 + 720, 250);
     if (CAL.xmas && state !== 'title') drawXmasLights(t);
     if (CAL.halloween && state !== 'title') drawHalloween(t);
+    if ((CAL.majowka || CAL.niepodl) && state !== 'title') drawFlags();
+    if (CAL.nowyrok && state !== 'title') drawFireworks(t);
     // Grażyna zagląda przez okno (zza szyby)
     if (gz && gz.mode === 'okno') drawGrazynaWindow();
     for (const ph of photos) {
@@ -2296,7 +2349,7 @@
     }
     for (const d of donuts) {
       ctx.save(); ctx.translate(d.x + d.w / 2, d.y + d.h / 2 + Math.sin(t * 4 + d.ph) * 8); ctx.rotate(Math.sin(d.rot) * 0.3);
-      ctx.drawImage(sprite(TREAT, ITEM_S), -d.w / 2, -d.h / 2, d.w, d.h); ctx.restore();
+      ctx.drawImage(sprite(d.key || TREAT, ITEM_S), -d.w / 2, -d.h / 2, d.w, d.h); ctx.restore();
     }
     if (env) {
       const by = Math.sin(t * 3) * 12, g = glow('ui/koperta', ITEM_S);
@@ -2447,6 +2500,39 @@
       outlined(prez.bad ? '*marszczy brwi*' : '*kiwa głową*', base + 30, fy - 330, 24, prez.bad ? '#ff9a8a' : '#d8d4cc');
   }
   // święta: girlanda lampek na ścianie
+  // majówka / 11 listopada: girlanda biało-czerwonych chorągiewek
+  function drawFlags() {
+    const off = ((wallX % 240) + 240) % 240 - 240;
+    for (let x0 = off; x0 < W + 240; x0 += 240) {
+      ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x0, 96); ctx.quadraticCurveTo(x0 + 120, 150, x0 + 240, 96); ctx.stroke();
+      for (let i = 1; i < 6; i++) {
+        const u = i / 6, x = x0 + 240 * u, y = 96 + 2 * u * (1 - u) * 54;
+        ctx.lineWidth = 2;
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(x - 14, y); ctx.lineTo(x + 14, y); ctx.lineTo(x + 14, y + 12); ctx.lineTo(x - 14, y + 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#e1302b'; ctx.beginPath(); ctx.moveTo(x - 14, y + 12); ctx.lineTo(x + 14, y + 12); ctx.lineTo(x + 14, y + 24); ctx.lineTo(x - 14, y + 24); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+    }
+  }
+  // Nowy Rok: fajerwerki za oknami hali
+  function drawFireworks(t) {
+    for (let i = 0; i < 2; i++) {
+      const bx = Math.floor(wallX + i * W) - i * 0.5;
+      for (const [wx, wy] of [[110, 120], [1010, 120]]) {
+        const x0 = bx + wx + 14, y0 = wy + 14, w = 292, h = 192;
+        if (x0 > W || x0 + w < 0) continue;
+        ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, w, h); ctx.clip();
+        ctx.fillStyle = 'rgba(16,20,52,0.55)'; ctx.fillRect(x0, y0, w, h);
+        for (let k = 0; k < 3; k++) {
+          const ph = (t * 0.6 + k * 0.37 + wx * 0.001) % 1, n = Math.floor(t * 0.6 + k * 0.37 + wx * 0.001);
+          const cx = x0 + 40 + ((n * 97 + k * 61 + wx) % (w - 80)), cy = y0 + 50 + ((n * 53 + k * 29) % 80), r = 15 + ph * 70;
+          const col = ['#f2c230', '#e1302b', '#4cc35a', '#7fd3ff', '#e35bd8'][(n + k) % 5];
+          ctx.globalAlpha = 1 - ph; ctx.strokeStyle = col; ctx.lineWidth = 4;
+          for (let a = 0; a < 12; a++) { const an = a * Math.PI / 6; ctx.beginPath(); ctx.moveTo(cx + Math.cos(an) * r * 0.5, cy + Math.sin(an) * r * 0.5); ctx.lineTo(cx + Math.cos(an) * r, cy + Math.sin(an) * r); ctx.stroke(); }
+        }
+        ctx.restore();
+      }
+    }
+  }
   // Halloween: pajęczyny pod sufitem, dynie na parapetach, nietoperze
   function drawHalloween(t) {
     const off = ((wallX % 520) + 520) % 520 - 520;
@@ -2682,9 +2768,9 @@
       ['Dymiąca maszyna:', 'włącz ją = +2. Ominiesz - chmura pyłu zasłoni pół ekranu.'],
       ['Pilne zlecenie:', '8 maszyn w 20 s. Uda się +10, nie uda −3.'],
       ['Audyt ISO (15 s):', 'maszyny liczą się podwójnie, ominięta −3. Bez wpadki certyfikat +5.'],
-      ['Wizytacja prezesa (16 s):', 'pomyłki kosztują podwójnie. Bez pomyłek +10.'],
+      ['Wizytacja prezesa (od 70 maszyn, potem losowo, 16 s):', 'pomyłki kosztują podwójnie. Bez pomyłek +10.'],
       ['Mietek z drugiej zmiany:', 'czasem pomoże włączyć maszynę, a czasem ją podbierze.'],
-      ['Zdjęcie ZASŁUŻONY / medal:', 'po 60 włączonych / po 110 minionych maszynach.'],
+      ['Zdjęcie ZASŁUŻONY / medal:', 'po 50 włączonych / po 100 minionych maszynach.'],
       ['Fajrant (co ok. 67 maszyn):', 'podsumowanie zmiany, potem tempo +5%. Po trzecim: nadgodziny nocą.']]],
     ['KLIMATYZACJA (co 25–35 maszyn)', [
       ['Mróz (−5°C, 10 s):', 'wszyscy zakładają granatowe bluzy, maszyny pokrywa szron. Po skoku ślizgasz się po lodzie, z sufitu zwisają sople (ślizg pod nimi). Każda maszyna +1.'],
@@ -2699,7 +2785,7 @@
       ['Osiągnięcia:', 'jest ich 12. Szafka: czapki, klapki, kubki, naklejki gangu i bluzy do odblokowania za wyniki i łączną liczbę maszyn.'],
       ['Pracownik Miesiąca:', 'tablica wyników zapisuje się na tym urządzeniu.'],
       ['Pochwal się:', 'obrazek z wynikiem i protokołem powypadkowym do wysłania znajomym.'],
-      ['Kalendarz:', 'w grudniu gra jest świąteczna, w tłusty czwartek przez całą grę lecą pączki, w tygodniu przed Wielkanocą łapiesz pisanki, 1 kwietnia przeszkody jadą w drugą stronę, a w październiku jest Halloween (dynie, nietoperze, pająk z BHP i cukierki).']]],
+      ['Kalendarz:', 'w grudniu gra jest świąteczna, w tłusty czwartek przez całą grę lecą pączki, w tygodniu przed Wielkanocą łapiesz pisanki, 1 kwietnia przeszkody jadą w drugą stronę, w październiku jest Halloween (dynie, nietoperze, pająk z BHP i cukierki). Do tego: Nowy Rok (fajerwerki, kac), walentynki (serduszka, Grażyna nie karze), Dzień Kobiet (tulipany, operatorka +2), majówka (grill i kiełbaski), wakacje (basen i lody), lato (lody, częściej upał), wrzesień (grzyby), 11 listopada (rogale) i andrzejki (wróżba z wosku: +10).']]],
   ];
   let helpOpen = false, helpPage = 0;
   const helpBtns = () => [{ id: 'hprev', x: 60, y: 806, w: 250, h: 74 }, { id: 'hclose', x: 620, y: 806, w: 360, h: 74 }, { id: 'hnext', x: 1290, y: 806, w: 250, h: 74 }];
@@ -2941,6 +3027,8 @@
       outlined((c ? '❄ MRÓZ ' : '🔥 UPAŁ ') + (temp > 0 ? '+' : '') + temp + '°C  ' + Math.ceil(KLIMA_TIME - klima.t) + ' s' + (c ? '  (ślisko, +1 za maszynę)' : '  (wolniej, nie zasypiaj!)'),
         W - 28, ry, 26, c ? '#7fd3ff' : '#ff8a1e', 'right'); ry += 36;
     }
+    if (CAL.nowyrok && passed < 15 && state === 'play') { outlined('KAC PO SYLWESTRZE - WOLNIEJ (' + passed + '/15)', W - 28, ry, 22, '#9ad17f', 'right'); ry += 32; }
+    if (CAL.andrzejki && state === 'play') { outlined('WRÓŻBA Z WOSKU: ' + Math.min(started, wrozba) + '/' + wrozba + (wrozbaDone ? ' ✔' : ''), W - 28, ry, 22, '#f6e7a6', 'right'); ry += 32; }
     if (coolT > 0) { outlined('ZIMNA WODA ' + Math.ceil(coolT) + ' s', W - 28, ry, 24, '#7fd3ff', 'right'); ry += 34; }
     if (audit && audit.t < AUDIT_TIME) { outlined('AUDYT ISO ' + Math.ceil(AUDIT_TIME - audit.t) + ' s  (×2 / −3)', W - 28, ry, 26, '#7fd3ff', 'right'); ry += 36; }
     if (rush && !rush.done) { outlined('PILNE ZLECENIE ' + rush.n + '/' + RUSH_N + '  ' + Math.ceil(RUSH_TIME - rush.t) + ' s', W - 28, ry, 28, Math.floor(rush.t * 3) % 2 ? '#ff8a1e' : '#f2c230', 'right'); ry += 38; }
@@ -2978,7 +3066,7 @@
     [['ui/materac'], 'Co 50 maszyn: NOCNA ZMIANA', '5 s drzemki = +1 soczewka (najwyżej 3)'],
     [['przeszkody/suwnica'], 'Od 10 maszyn: WISZĄCE PRZESZKODY', 'ślizg pod spodem: przesuń w dół / strzałka w dół'],
     [['postac/grazyna'], 'GRAŻYNA z BHP zagląda znienacka', 'przyłapie na fajce = −5 maszyn'],
-    [['tlo/zasluzony'], '60 maszyn: zdjęcie ZASŁUŻONY', '110 maszyn: medal od kierownika'],
+    [['tlo/zasluzony'], '50 maszyn: zdjęcie ZASŁUŻONY', '100 maszyn: medal od kierownika'],
     [['ui/paczek', 'ui/koperta'], 'SERIA bez ominięcia: ×2 (10), ×3 (25)', 'po kawie 8 s podwójny skok • P pauza • M muzyka • L lektor'],
   ];
   function drawVersion() {
