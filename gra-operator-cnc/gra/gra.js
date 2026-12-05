@@ -109,7 +109,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.05h';
+  const VERSION = '026.12.05i';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -1564,9 +1564,10 @@
         slowT = SLOW_TIME; say('ZMĘCZONY...', P.x + 60, P.y - 380, '#9aa0a6'); }   // po myciu 5 s wolniej
       if (pauseKind === 'spi') {
         say('POBUDKA!', P.x + 60, P.y - 330, '#f2c230'); dimUntil = passed + 10; G.sleeps++;
-        // wyspany operator: pół soczewki; dwie drzemki = cała soczewka
-        if (halfLens) { halfLens = 0; lives = Math.min(LIVES, lives + 1); say('+1 SOCZEWKA!', 260, 150, '#cfe3ee'); }
-        else { halfLens = 1; say('+½ SOCZEWKI', 260, 150, '#cfe3ee'); }
+        // wyspany operator: cała soczewka (najwyżej LIVES = 3)
+        halfLens = 0;
+        if (lives < LIVES) { lives++; say('+1 SOCZEWKA!', 260, 150, '#cfe3ee'); }
+        else say('KOMPLET SOCZEWEK!', 260, 150, '#cfe3ee');
         sfx.medal();
       }
       if (pauseKind === 'pali') { slowT = SLOW_TIME; chain = 0; say('WOLNIEJ...', P.x + 60, P.y - 330, '#9aa0a6'); }
@@ -2389,7 +2390,7 @@
       ['Fajki (od 20 maszyn):', 'łap w skoku. 2 s palenia i 5 s wolniej. Przyłapie cię Grażyna z BHP = −5.'],
       ['Kawa (od 30 maszyn):', '+10% tempa (najwyżej 5 pod rząd) i przez 8 s podwójny skok.'],
       ['Karczer (co 20–30 maszyn):', 'myjesz maszynę, potem chwilę biegniesz wolniej.'],
-      ['Materac (co 50 maszyn):', 'drzemka = pół soczewki, dwie drzemki = cała soczewka.'],
+      ['Materac (co 50 maszyn):', 'drzemka = cała soczewka (najwyżej 3 soczewki).'],
       ['Kanapki (przerwa śniadaniowa):', 'każda +1. Kto do fajrantu nic nie zje, jest głodny i słabiej skacze.'],
       ['Pączkowy czwartek:', 'pączki +1, ale po 3 ciężej się biega. Przeszkody na ten czas znikają.'],
       ['Koperta z premią:', '+10.'],
@@ -2680,7 +2681,7 @@
     [['ui/paczka_papierosow'], 'Od 20 maszyn: łap w skoku FAJKI', '2 s dymka, potem 5 s wolniej (−15%)'],
     [['ui/kawa'], 'Od 30 maszyn: łap w skoku KAWĘ', 'każda +10% tempa, najwyżej 5 pod rząd'],
     [['ui/karczer'], 'Co 20–30 maszyn: KARCZER', 'nie skaczesz, myjesz do 3 s, potem 5 s wolniej (−15%)'],
-    [['ui/materac'], 'Co 50 maszyn: NOCNA ZMIANA', '5 s drzemki = +½ soczewki (2 drzemki = cała)'],
+    [['ui/materac'], 'Co 50 maszyn: NOCNA ZMIANA', '5 s drzemki = +1 soczewka (najwyżej 3)'],
     [['przeszkody/suwnica'], 'Od 10 maszyn: WISZĄCE PRZESZKODY', 'ślizg pod spodem: przesuń w dół / strzałka w dół'],
     [['postac/grazyna'], 'GRAŻYNA z BHP zagląda znienacka', 'przyłapie na fajce = −5 maszyn'],
     [['tlo/zasluzony'], '60 maszyn: zdjęcie ZASŁUŻONY', '110 maszyn: medal od kierownika'],
