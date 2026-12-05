@@ -119,7 +119,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.05r';
+  const VERSION = '026.12.05s';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -726,8 +726,8 @@
   }
   let nextMachineX = 0, cartWanted = false, overWanted = 0, wallWanted = 0;
   let giftNext = 3, wrozba = 0, wrozbaDone = false;
-  // gogle noktowizyjne: co 20-50 maszyn do złapania, 6 s widoku NVG, potem lecą za plecy
-  const NVG_TIME = 6;
+  // gogle noktowizyjne: co 20-50 maszyn do złapania, 8 s (bez przeszkód) widoku NVG, potem lecą za plecy
+  const NVG_TIME = 8;
   let nvgAt = 0, nvgItem = null, nvgT = 0, nvgFly = null;
   let klimaAt = 0, klimaCold = true, klimaK = 0, goo = [], gooNext = 0, gooT = 0, coolT = 0, bottles = [], bottleNext = 0, dozeNext = 0, breathT = 0, sweatT = 0;
 
@@ -941,7 +941,7 @@
 
     // przeszkody
     const fajrantDue = passed >= Math.ceil((shiftNo + 1) * SHIFT_LEN);
-    if (!due && !specials.length && !donutPending && donutT <= 0 && !fajrantDue) nextObs -= dx;   // przy pączkach podłoga wolna     // przed Karczerem / materacem droga musi być pusta
+    if (!due && !specials.length && !donutPending && donutT <= 0 && !fajrantDue && nvgT <= 0) nextObs -= dx;   // przy pączkach podłoga wolna     // przed Karczerem / materacem droga musi być pusta
     if (nextObs <= 0) {
       const delay = tryObstacle();
       if (delay > 0) nextObs = delay;                // przesuń za strefę lądowania
@@ -1365,6 +1365,11 @@
       const b = nvgItem; b.x -= dx;
       if (P.air && pb.x1 > b.x + 8 && pb.x0 < b.x + b.w - 8 && pb.y0 < b.y + b.h - 10) {
         nvgItem = null; nvgT = NVG_TIME; nvgFly = null; sfx.powerUp();
+        // w noktowizji tylko maszyny: przeszkody przed operatorem znikają
+        obstacles = obstacles.filter(o => {
+          if (o.x + o.def.hb[1] * o.w < P.x - 60) return true;
+          burst(o.x + o.w / 2, FEET_Y - 90, 12, ['#7dff6a', '#eaffe4', '#bdbdbd'], 300, 80); return false;
+        });
         burst(b.x + b.w / 2, b.y + b.h / 2, 18, ['#7dff6a', '#eaffe4', '#2e322c'], 340, 100);
         say('NOKTOWIZJA!', P.x + 40, P.y - 330, '#7dff6a');
         speak('Ja pierdolę, ale jazda!', OPV());
@@ -1372,7 +1377,7 @@
     }
     if (nvgT > 0) {
       nvgT -= dt;
-      if (nvgT <= 0) { nvgT = 0; sfx.throwCup(); nvgFly = { x: P.x + 40, y: P.y - 300, vx: 120, vy: -980, r: 0 }; say('ZDJĄŁ GOGLE!', P.x + 40, P.y - 330, '#ffffff'); }
+      if (nvgT <= 0) { nvgT = 0; nextObs = Math.max(nextObs, speed * 0.8); sfx.throwCup(); nvgFly = { x: P.x + 40, y: P.y - 300, vx: 120, vy: -980, r: 0 }; say('ZDJĄŁ GOGLE!', P.x + 40, P.y - 330, '#ffffff'); }
     }
     if (nvgFly) {
       const f = nvgFly; f.vy += 2200 * dt; f.x += f.vx * dt - dx; f.y += f.vy * dt; f.r -= 9 * dt;
@@ -2842,7 +2847,7 @@
       ['Pączkowy czwartek:', 'pączki +1, ale po 3 ciężej się biega. Przeszkody na ten czas znikają.'],
       ['Koperta z premią:', '+10.'],
       ['Soczewka z maszyny:', 'złap ją w skoku = +2. Jeśli spadnie, stłucze się.'],
-      ['Gogle noktowizyjne (co 20–50 maszyn):', 'złap w skoku - przez 6 s cała hala w zielonym widoku NVG.']]],
+      ['Gogle noktowizyjne (co 20–50 maszyn):', 'złap w skoku - przez 8 s cała hala w zielonym widoku NVG, bez żadnych przeszkód - tylko włączasz maszyny.']]],
     ['CO CIĘ SPOTKA NA ZMIANIE (2/2)', [
       ['Kałuża chłodziwa:', 'przez 4 s ślizgasz się i biegniesz szybciej.'],
       ['Awaria prądu:', 'kilka sekund ciemności - widać tylko przeszkody i okna maszyn.'],
