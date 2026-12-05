@@ -115,7 +115,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.05j';
+  const VERSION = '026.12.05k';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -229,17 +229,7 @@
   // klimatyzacja: mróz albo upał (ktoś dorwał pilota)
   let klima = null;
   const KLIMA_TIME = 20, HEAT_MUL = 0.85, GOO_MUL = 0.7, COOL_TIME = 5, DOZE_TIME = 1.6, DOZE_MUL = 0.12;
-  const KLIMA_LINES = {
-    zimno: ['Uwaga! Klimatyzacja ustawiona na Antarktydę. Pingwiny proszone o zgłoszenie się do kierownika.',
-      'Kto ruszał pilota?! Na hali minus pięć! Bluzy granatowe, biegiem!',
-      'Komunikat: chłodziwo zamarzło. Polerujemy na łyżwach.',
-      'Dział BHP przypomina: językiem nie dotykamy maszyn!',
-      'Mietek znowu bawił się pilotem. Mietek, oddaj pilota!'],
-    goraco: ['Uwaga! Klimatyzacja ustawiona na Saharę. Wielbłądy mają pierwszeństwo na wózkach!',
-      'Kto podkręcił grzanie?! Podłoga się topi, nie stawać w jednym miejscu!',
-      'Komunikat: soczewki parują, operatorzy też.',
-      'Stołówka informuje: jajecznicę smażymy dziś na podłodze hali.',
-      'Kierownik nakazuje: nie spać! Nawet jak jest ciepło i przyjemnie!'] };
+  const KLIMA_LINES = { zimno: 'Maciek włączył chłodzenie.', goraco: 'Iwona znowu grzeje.' };
   const cold = () => !!klima && klima.kind === 'zimno' && klima.t < KLIMA_TIME;
   const hot = () => !!klima && klima.kind === 'goraco' && klima.t < KLIMA_TIME;
   const wx0 = m => m.x + (m.def.zone[0] + m.def.zone[1]) / 2 * m.w;
@@ -676,7 +666,7 @@
     rush = null; rushAt = lrint(32, 50); prez = null; prezAt = lrint(95, 125); prezDone = false; dust = null; smokeAt = lrint(24, 40);
     sandwiches = []; sandQ = 0; sandNext = 0; breakfastAt = lrint(14, 30); ate = false; hungry = false; hungrySandAt = 0;
     nightHall = 0; rainNext = 3; calShown = false;
-    klima = null; klimaAt = lrint(45, 70); klimaCold = lr() < 0.5; klimaK = 0; goo = []; gooNext = 0; gooT = 0; coolT = 0; bottles = []; bottleNext = 0; dozeNext = 4;
+    klima = null; klimaAt = lrint(30, 40); klimaCold = lr() < 0.5; klimaK = 0; goo = []; gooNext = 0; gooT = 0; coolT = 0; bottles = []; bottleNext = 0; dozeNext = 4;
     P = { x: PLAYER_X, y: FEET_Y, vy: 0, air: false, inv: 0, buf: 0, anim: 0, treat: null, dj: false, slide: 0, slideQ: false, skid: 0, doze: 0, dozeM: null };
     machines = []; obstacles = []; particles = []; texts = [];
     speed = SPEED0; time = 0; score = 0; lives = LIVES; halfLens = 0; wallX = 0; floorX = 0; shakeT = 0; dyingT = 0;
@@ -710,7 +700,7 @@
   function tryObstacle() {
     let def = pickObstacle();
     // wisząca przeszkoda odrzucona przez okno maszyny: kilka razy próbujemy dalej (inaczej prawie by się nie zdarzały)
-    if (overWanted > 0 && passed >= OVER_FROM) { const ov = OBSTACLES.filter(o => o.over); def = ov[Math.floor(lr() * ov.length)]; }
+    if (overWanted > 0 && passed >= OVER_FROM) { const ov = OBSTACLES.filter(o => o.over && wt(o) > 0); def = ov[Math.floor(lr() * ov.length)]; }
     const x = W + 40;
     // bęben wisi na ścianie: za maszyną byłby niewidoczny - wtedy czekamy, aż maszyna minie (kilka prób), potem inna przeszkoda
     if (wallWanted > 0 && overWanted <= 0) def = OBSTACLES.find(o => o.wall);
@@ -1304,10 +1294,9 @@
     // start: ktoś dorwał pilota
     if (!klima && passed >= klimaAt && free && !prez && !rush && !audit && !power && donutT <= 0 && !donutPending && !dust) {
       const kind = klimaCold ? 'zimno' : 'goraco'; klimaCold = !klimaCold;
-      const who = lr() < 0.5 ? 'MIETEK' : 'KIEROWNIK';
-      klima = { kind, t: 0, hit: false, who };
-      announce(kind === 'zimno' ? 'MRÓZ NA HALI! −5°C' : 'UPAŁ NA HALI! +45°C', 'ui/pilot', KLIMA_LINES[kind][Math.floor(lr() * 5)]);
-      say(who + (who === 'MIETEK' ? ' RUSZAŁ PILOTA!' : ' RUSZAŁ PILOTA!'), W / 2, 330, kind === 'zimno' ? '#7fd3ff' : '#ff8a1e');
+      klima = { kind, t: 0, hit: false, at: passed };
+      announce(kind === 'zimno' ? 'MRÓZ NA HALI! −5°C' : 'UPAŁ NA HALI! +45°C', 'ui/pilot', KLIMA_LINES[kind]);
+      say('KTOŚ ZNOWU ZMIENIŁ TEMPERATURĘ!', W / 2, 330, kind === 'zimno' ? '#7fd3ff' : '#ff8a1e');
       gooNext = 0.8; bottleNext = 2.5; dozeNext = rnd(3, 5); coolT = 0;
       if (kind === 'goraco') photos.push({ x: W + 40, fan: true, y: 450 }, { x: W + 1040, fan: true, y: 450 });
     }
@@ -1371,7 +1360,7 @@
       if (!klima.hit) { grantFlag(klima.kind === 'zimno' ? 'frost' : 'heat'); say('BEZ UDERZENIA! BLUZA W SZAFCE', W / 2, 320, '#4cc35a'); }
       if (lr() < 0.35) setTimeout(() => { if (state === 'play') gzMsg('PROTOKÓŁ ZA PILOTA!'); }, 3500);
     }
-    if (klima.t >= KLIMA_TIME + 4) { klima = null; klimaAt = passed + lrint(70, 100); }
+    if (klima.t >= KLIMA_TIME + 4) { klimaAt = Math.max(passed + 5, klima.at + lrint(50, 60)); klima = null; }
   }
   // szron na maszynach, lód na podłodze, rozpuszczona podłoga (rysowane za operatorem)
   function drawKlimaBack(t) {
@@ -2644,7 +2633,7 @@
       ['Mietek z drugiej zmiany:', 'czasem pomoże włączyć maszynę, a czasem ją podbierze.'],
       ['Zdjęcie ZASŁUŻONY / medal:', 'po 60 włączonych / po 110 minionych maszynach.'],
       ['Fajrant (co ok. 67 maszyn):', 'podsumowanie zmiany, potem tempo +5%. Po trzecim: nadgodziny nocą.']]],
-    ['KLIMATYZACJA (ktoś dorwał pilota)', [
+    ['KLIMATYZACJA (po 30–40 maszynach, potem co 50–60)', [
       ['Mróz (−5°C, 20 s):', 'wszyscy zakładają granatowe bluzy, maszyny pokrywa szron. Po skoku ślizgasz się po lodzie, z sufitu zwisają sople (ślizg pod nimi). Każda maszyna +1.'],
       ['Upał (+45°C, 20 s):', 'wszystko idzie wolniej, a podłoga się topi i klei (jeszcze wolniej).'],
       ['Drzemka w upale:', 'operator zasypia na stojąco przy maszynie - stuknij, żeby go obudzić, inaczej maszyna przepada.'],
