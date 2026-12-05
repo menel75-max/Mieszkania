@@ -117,6 +117,34 @@ def pilot():
     return svg(140, 250, s, "Pilot od klimatyzacji")
 
 
+def glowa_nvg():
+    """Gogle noktowizyjne na oczach (efekt NVG)."""
+    s = path("M -64,-40 C -30,-58 10,-60 40,-54", sw=0, extra=f'stroke="{INK}" stroke-width="16"')
+    s += path("M -64,-40 C -30,-58 10,-60 40,-54", sw=0, extra='stroke="#3b4038" stroke-width="9"')
+    s += path("M -40,-50 C -30,-110 20,-120 40,-80", sw=0, extra=f'stroke="{INK}" stroke-width="14"')
+    s += path("M -40,-50 C -30,-110 20,-120 40,-80", sw=0, extra='stroke="#3b4038" stroke-width="7"')
+    s += rect(22, -82, 52, 50, "#4a5046", W, rx=10)
+    s += rect(66, -76, 48, 20, "#2e322c", W, rx=4) + rect(66, -54, 48, 20, "#2e322c", W, rx=4)
+    s += f'<ellipse cx="114" cy="-66" rx="7" ry="10" fill="#7dff6a" stroke="{INK}" stroke-width="4"/>'
+    s += f'<ellipse cx="114" cy="-44" rx="7" ry="10" fill="#7dff6a" stroke="{INK}" stroke-width="4"/>'
+    s += f'<circle cx="34" cy="-72" r="4" fill="#e1302b"/>'
+    return _head_item(s, "Gogle noktowizyjne na oczach")
+
+
+def nvg():
+    """Gogle noktowizyjne do złapania."""
+    s = path("M 20,60 C 0,40 0,100 30,96 M 160,60 C 180,40 180,100 150,96", sw=0, extra=f'stroke="{INK}" stroke-width="14" fill="none"')
+    s += path("M 20,60 C 0,40 0,100 30,96 M 160,60 C 180,40 180,100 150,96", sw=0, extra='stroke="#3b4038" stroke-width="7" fill="none"')
+    s += rect(24, 40, 132, 62, "#4a5046", W, rx=16)
+    s += rect(80, 18, 20, 26, "#2e322c", W, rx=4)
+    for cx in (56, 124):
+        s += f'<circle cx="{cx}" cy="78" r="30" fill="#2e322c" stroke="{INK}" stroke-width="{W}"/>'
+        s += f'<circle cx="{cx}" cy="78" r="18" fill="#7dff6a" stroke="{INK}" stroke-width="4"/>'
+        s += f'<circle cx="{cx-6}" cy="72" r="5" fill="#eaffe4"/>'
+    s += text(90, 122, "NVG", 18, INK)
+    return svg(180, 132, s, "Gogle noktowizyjne")
+
+
 if __name__ == "__main__":
     files = {
         "soczewka_pelna.svg": lens_full(),
@@ -450,12 +478,12 @@ def glowa_uszy():
 if __name__ == "__main__":
     for name, fn in (("glowa_kask", glowa_kask), ("glowa_czapka", glowa_czapka), ("glowa_gogle", glowa_gogle),
                      ("glowa_nauszniki", glowa_nauszniki), ("glowa_korona", glowa_korona), ("glowa_mikolaj", glowa_mikolaj),
-                     ("glowa_dynia", glowa_dynia), ("glowa_uszy", glowa_uszy)):
+                     ("glowa_dynia", glowa_dynia), ("glowa_uszy", glowa_uszy), ("glowa_nvg", glowa_nvg)):
         with open(os.path.join(OUT, name + ".svg"), "w", encoding="utf-8") as f:
             f.write(fn())
         print("zapisano", name + ".svg")
     for name, content in (("jajko.svg", jajko()), ("cukierek.svg", cukierek()), ("dynia.svg", dynia()),
-                          ("serce.svg", serce()), ("tulipan.svg", tulipan()), ("kielbaska.svg", kielbaska()), ("lody.svg", lody()),
+                          ("serce.svg", serce()), ("nvg.svg", nvg()), ("tulipan.svg", tulipan()), ("kielbaska.svg", kielbaska()), ("lody.svg", lody()),
                           ("grzyb.svg", grzyb()), ("rogal.svg", rogal()), ("wosk.svg", wosk())):
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
             f.write(content)

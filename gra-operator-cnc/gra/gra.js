@@ -119,7 +119,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.05o';
+  const VERSION = '026.12.05p';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -705,7 +705,7 @@
     items = []; photos = [{ x: rnd(40, 120), rot: rnd(-3, 1), graf: true, v: 0, y: 440 }, { x: rnd(760, 1100), rot: rnd(-5, 3) }]; smoke = []; flying = [];
     started = 0; boost = 0; coffees = 0; coffeeMul = 1; chain = 0; slowT = 0; gz = null; lastGz = 0; zakazT = 0; flashA = 0;
     fotoDone = false; medalDone = false; hasMedal = false; foto = null; wallFoto = false; nextItem = lrnd(2, 5); nextPhoto = rnd(8, 15); pauseT = 0; pauseKind = '';
-    specials = []; queued = []; water = []; nextWashAt = lrint(20, 30); nextSleepAt = NIGHT_AT; passed = 0; due = ''; dimUntil = 0; night = false; nightA = 0;
+    specials = []; queued = []; water = []; nextWashAt = lrint(20, 30); nextSleepAt = NIGHT_AT; passed = 0; nvgAt = lrint(20, 50); nvgItem = null; nvgT = 0; nvgFly = null; due = ''; dimUntil = 0; night = false; nightA = 0;
     if (stopWater) { stopWater(); stopWater = null; }
     nextObs = lrnd(600, 1000); newBest = false; recordShown = false; startBest = best;
     let x = rnd(700, 1000);
@@ -726,6 +726,9 @@
   }
   let nextMachineX = 0, cartWanted = false, overWanted = 0, wallWanted = 0;
   let giftNext = 3, wrozba = 0, wrozbaDone = false;
+  // gogle noktowizyjne: co 20-50 maszyn do złapania, 8 s widoku NVG, potem lecą za plecy
+  const NVG_TIME = 8;
+  let nvgAt = 0, nvgItem = null, nvgT = 0, nvgFly = null;
   let klimaAt = 0, klimaCold = true, klimaK = 0, goo = [], gooNext = 0, gooT = 0, coolT = 0, bottles = [], bottleNext = 0, dozeNext = 0, breathT = 0, sweatT = 0;
 
   // Próbuje postawić przeszkodę za prawą krawędzią ekranu. Zwraca 0, jeśli się udało,
@@ -1353,6 +1356,29 @@
     P.doze = 0; P.dozeM = null; dozeNext = rnd(5, 8); sfx.jump();
     say('POBUDKA!', P.x + 60, P.y - 340, '#f2c230');
   }
+  function updateNvg(dt, dx, pb) {
+    if (passed >= nvgAt && !nvgItem && nvgT <= 0 && !items.some(it => it.x > W - 300) && !sandwiches.some(sw => sw.x > W - 300) && !bottles.some(b => b.x > W - 300)) {
+      const a = IMG['ui/nvg']; nvgItem = { x: W + 60, y: ITEM_Y - rnd(0, 30), w: a.w * ITEM_S, h: a.h * ITEM_S, ph: Math.random() * 6 };
+      nvgAt = passed + lrint(20, 50);
+    }
+    if (nvgItem) {
+      const b = nvgItem; b.x -= dx;
+      if (P.air && pb.x1 > b.x + 8 && pb.x0 < b.x + b.w - 8 && pb.y0 < b.y + b.h - 10) {
+        nvgItem = null; nvgT = NVG_TIME; nvgFly = null; sfx.powerUp();
+        burst(b.x + b.w / 2, b.y + b.h / 2, 18, ['#7dff6a', '#eaffe4', '#2e322c'], 340, 100);
+        say('NOKTOWIZJA!', P.x + 40, P.y - 330, '#7dff6a');
+        speak('Ja pierdolę, ale jazda!', OPV());
+      } else if (b.x + b.w < -40) nvgItem = null;
+    }
+    if (nvgT > 0) {
+      nvgT -= dt;
+      if (nvgT <= 0) { nvgT = 0; sfx.throwCup(); nvgFly = { x: P.x + 40, y: P.y - 300, vx: 120, vy: -980, r: 0 }; say('ZDJĄŁ GOGLE!', P.x + 40, P.y - 330, '#ffffff'); }
+    }
+    if (nvgFly) {
+      const f = nvgFly; f.vy += 2200 * dt; f.x += f.vx * dt - dx; f.y += f.vy * dt; f.r -= 9 * dt;
+      if (f.y > FEET_Y + 100 || f.x < -200) nvgFly = null;
+    }
+  }
   function updateKlima(dt, dx, pb, free) {
     // start: ktoś dorwał pilota
     if (!klima && passed >= klimaAt && free && !prez && !rush && !audit && !power && donutT <= 0 && !donutPending && !dust) {
@@ -1383,6 +1409,7 @@
       }
     }
     bottles = bottles.filter(b => !b.got && b.x + b.w > -40);
+    updateNvg(dt, dx, pb);
     if (!klima) return;
     klima.t += dt;
     if (cold()) {
@@ -2347,6 +2374,17 @@
       ctx.save(); ctx.translate(b.x + b.w / 2, b.y + by + b.h / 2); ctx.rotate(Math.sin(t * 3 + b.ph) * 0.15);
       ctx.drawImage(sprite('ui/woda', ITEM_S), -b.w / 2, -b.h / 2, b.w, b.h); ctx.restore();
     }
+    if (nvgItem) {
+      const b = nvgItem, by = Math.sin(t * 4 + b.ph) * 10, g = glow('ui/nvg', ITEM_S);
+      ctx.globalAlpha = 0.65 + 0.3 * Math.sin(t * 6 + b.ph);
+      ctx.drawImage(g, b.x - GLOW_PAD, b.y + by - GLOW_PAD, g.width / Q, g.height / Q); ctx.globalAlpha = 1;
+      ctx.save(); ctx.translate(b.x + b.w / 2, b.y + by + b.h / 2); ctx.rotate(Math.sin(t * 3 + b.ph) * 0.15);
+      ctx.drawImage(sprite('ui/nvg', ITEM_S), -b.w / 2, -b.h / 2, b.w, b.h); ctx.restore();
+    }
+    if (nvgFly) {
+      const f = nvgFly, a = IMG['ui/nvg'], w = a.w * ITEM_S, h = a.h * ITEM_S;
+      ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.r); ctx.drawImage(sprite('ui/nvg', ITEM_S), -w / 2, -h / 2, w, h); ctx.restore();
+    }
     for (const d of donuts) {
       ctx.save(); ctx.translate(d.x + d.w / 2, d.y + d.h / 2 + Math.sin(t * 4 + d.ph) * 8); ctx.rotate(Math.sin(d.rot) * 0.3);
       ctx.drawImage(sprite(d.key || TREAT, ITEM_S), -d.w / 2, -d.h / 2, d.w, d.h); ctx.restore();
@@ -2421,6 +2459,7 @@
       }
       draw(key, ox, oy, S);
       drawHat(pose, ox, oy, S);
+      if (nvgT > 0) drawHeadItem('ui/glowa_nvg', pose, ox, oy, S);
       drawChest(pose, ox, oy, S);
       if (hasMedal) drawMedal(MEDAL[pose] || MEDAL.stoi, ox, oy);
       if (tilt || sliding) ctx.restore();
@@ -2625,6 +2664,47 @@
   }
   // nakrycie głowy z szafki (na obrazku postaci w ox,oy, skala k)
   const hatOk = i => HATS[i] && HATS[i][3](bestEver);
+  function drawHeadItem(key, pose, ox, oy, k) {
+    const hd = HEADS[pose] || HEADS.stoi;
+    ctx.save(); ctx.translate(ox + hd[0] * k, oy + hd[1] * k); ctx.rotate(hd[2] * Math.PI / 180);
+    ctx.drawImage(sprite(key, k), -130 * k, -190 * k, 260 * k, 260 * k); ctx.restore();
+  }
+  // widok noktowizora: zielony obraz, szum, linie, maska lornetki
+  let nvgMask = null, nvgNoise = null;
+  function nvgA() { return nvgT > 0 && (state === 'play' || state === 'dying') ? Math.min(1, (NVG_TIME - nvgT) / 0.25, nvgT / 0.3) : 0; }
+  function drawNVG(t, hud) {
+    const a = nvgA(); if (a <= 0) return;
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.globalCompositeOperation = 'color'; ctx.fillStyle = '#3cff50'; ctx.fillRect(0, 0, W, H);
+    if (hud) { ctx.restore(); return; }
+    ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#8fe88a'; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(20,${70 + 20 * Math.sin(t * 31)},20,0.45)`; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'source-over';
+    if (!nvgNoise) {
+      nvgNoise = document.createElement('canvas'); nvgNoise.width = nvgNoise.height = 200;
+      const c = nvgNoise.getContext('2d'), im = c.createImageData(200, 200);
+      for (let i = 0; i < im.data.length; i += 4) { const v = Math.random(); im.data[i] = 180 * v; im.data[i + 1] = 255 * v; im.data[i + 2] = 160 * v; im.data[i + 3] = v > 0.55 ? 90 * v : 0; }
+      c.putImageData(im, 0, 0);
+      nvgMask = document.createElement('canvas'); nvgMask.width = 800; nvgMask.height = 450;
+      const m = nvgMask.getContext('2d'); m.fillStyle = '#000'; m.fillRect(0, 0, 800, 450); m.globalCompositeOperation = 'destination-out';
+      for (const cx of [270, 530]) {
+        const g = m.createRadialGradient(cx, 225, 150, cx, 225, 262); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.8, 'rgba(0,0,0,0.85)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        m.fillStyle = g; m.beginPath(); m.arc(cx, 225, 262, 0, Math.PI * 2); m.fill();
+      }
+    }
+    const ox = -Math.random() * 400, oy = -Math.random() * 400;
+    for (let x = ox; x < W; x += 400) for (let y = oy; y < H; y += 400) ctx.drawImage(nvgNoise, x, y, 400, 400);
+    ctx.fillStyle = 'rgba(0,40,0,0.22)'; for (let y = (t * 60) % 6; y < H; y += 6) ctx.fillRect(0, y, W, 2);
+    const by = ((t * 260) % (H + 200)) - 100; ctx.fillStyle = 'rgba(180,255,170,0.07)'; ctx.fillRect(0, by, W, 60);
+    ctx.drawImage(nvgMask, 0, 0, W, H);
+    ctx.font = 'bold 26px "Courier New", monospace'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillStyle = '#b8ff9e';
+    ctx.fillText('NVG  GEN III   ' + Math.ceil(nvgT) + ' s', W / 2, H - 60);
+    if (Math.floor(t * 2) % 2) { ctx.fillStyle = '#ff3b30'; ctx.beginPath(); ctx.arc(W / 2 - 170, H - 60, 8, 0, Math.PI * 2); ctx.fill(); }
+    ctx.strokeStyle = 'rgba(184,255,158,0.5)'; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.moveTo(W / 2 - 40, H / 2); ctx.lineTo(W / 2 - 12, H / 2); ctx.moveTo(W / 2 + 12, H / 2); ctx.lineTo(W / 2 + 40, H / 2);
+    ctx.moveTo(W / 2, H / 2 - 40); ctx.lineTo(W / 2, H / 2 - 12); ctx.moveTo(W / 2, H / 2 + 12); ctx.lineTo(W / 2, H / 2 + 40); ctx.stroke();
+    ctx.restore();
+  }
   function drawHat(pose, ox, oy, k, idx) {
     const i = idx === undefined ? hat : idx;
     if (!i || !hatOk(i)) return;
@@ -2761,7 +2841,8 @@
       ['Kanapki (przerwa śniadaniowa):', 'każda +1. Kto do fajrantu nic nie zje, jest głodny i słabiej skacze.'],
       ['Pączkowy czwartek:', 'pączki +1, ale po 3 ciężej się biega. Przeszkody na ten czas znikają.'],
       ['Koperta z premią:', '+10.'],
-      ['Soczewka z maszyny:', 'złap ją w skoku = +2. Jeśli spadnie, stłucze się.']]],
+      ['Soczewka z maszyny:', 'złap ją w skoku = +2. Jeśli spadnie, stłucze się.'],
+      ['Gogle noktowizyjne (co 20–50 maszyn):', 'złap w skoku - przez 8 s cała hala w zielonym widoku NVG.']]],
     ['CO CIĘ SPOTKA NA ZMIANIE (2/2)', [
       ['Kałuża chłodziwa:', 'przez 4 s ślizgasz się i biegniesz szybciej.'],
       ['Awaria prądu:', 'kilka sekund ciemności - widać tylko przeszkody i okna maszyn.'],
@@ -3160,7 +3241,9 @@
     drawWorld(clock);
     if (state === 'play' || state === 'dying') drawKlimaFront(clock);
     if (dust && state === 'play') drawDust();
+    drawNVG(clock, false);
     if (state !== 'start' && state !== 'menu') drawHUD();
+    drawNVG(clock, true);
     drawNews(dt);
     if (recordFlash > 0 && state === 'play') {
       const a = Math.min(1, recordFlash / 0.4), sc = 1 + Math.max(0, recordFlash - 1.8) * 1.5;
@@ -3313,7 +3396,7 @@
     get pause() { return pauseT; }, get speed() { return speed; }, get boost() { return boost; }, get photos() { return photos; },
     get specials() { return specials; }, get pauseKind() { return pauseKind; }, get night() { return nightA; }, get passed() { return passed; }, set passed(v) { passed = v; }, get locked() { return locked(); },
     get gz() { return gz; }, get started2() { return started; }, set score(v) { score = v; }, get hasMedal() { return hasMedal; }, get halfLens() { return halfLens; }, set lives(v) { lives = v; },
-    get streak() { return streak; }, get klima() { return klima; }, klimaInfo() { return klimaAt + (klimaCold ? 'Z' : 'G'); }, set klimaAt(v) { klimaAt = v; }, get klimaK() { return klimaK; }, get P() { return P; }, get goo() { return goo; }, get bottles() { return bottles; }, get coolT() { return coolT; }, set streak(v) { streak = v; }, get gangOn() { return gangOn; }, get lockTab() { return lockTab; }, get wear() { return wear; }, get mult() { return mult; }, get djT() { return djT; }, set djT(v) { djT = v; },
+    get streak() { return streak; }, get nvgT() { return nvgT; }, set nvgAt(v) { nvgAt = v; }, get nvgItem() { return nvgItem; }, get klima() { return klima; }, klimaInfo() { return klimaAt + (klimaCold ? 'Z' : 'G'); }, set klimaAt(v) { klimaAt = v; }, get klimaK() { return klimaK; }, get P() { return P; }, get goo() { return goo; }, get bottles() { return bottles; }, get coolT() { return coolT; }, set streak(v) { streak = v; }, get gangOn() { return gangOn; }, get lockTab() { return lockTab; }, get wear() { return wear; }, get mult() { return mult; }, get djT() { return djT; }, set djT(v) { djT = v; },
     get donuts() { return donuts; }, get env() { return env; }, get mietek() { return mietek; }, get duet() { return duet; },
     get news() { return news; }, get donutPending() { return donutPending; }, get donutT() { return donutT; }, get paused() { return paused; }, get clockMin() { return clockMin; }, get rank() { return rank; },
     get female() { return female; }, get daily() { return daily; }, get G() { return G; }, get toasts() { return toasts; },
