@@ -109,7 +109,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.05g';
+  const VERSION = '026.12.05h';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -132,22 +132,24 @@
   const rankOf = s => RANKS.filter(r => s >= r[0]).pop()[1];
   // krótkie komunikaty radiowęzła (czytane w przerwach, kiedy gra stoi)
   const RADIO_TEXTS = [
-    'Zgubiono klucz do szafki 7. Znalazca może zatrzymać.',
+    'Zebranie na płaskiej! Biegiem!',
     'Kanapki w lodówce są wspólne tylko w teorii.',
     'Okulary nosi się na oczach, nie na czole!',
-    'Jutro audyt ISO. Udawajcie, że zawsze tak jest.',
+    'Jutro audyt ISO, pochowajcie szmaty!',
     'Automat z kawą nie wydaje reszty. Ani kawy.',
-    'Zaginął gołąb kontroler. Odpowiada na imię Zbyszek.',
+    'Kontrola ma dziś zły dzień, widzi rysy.',
     'Nie polerujemy soczewek rękawem!',
     'Stołówka poleca: zupa dnia z wczoraj.',
     'Ćwiczenia przeciwpożarowe: jak się zapali.',
     'Prosimy nie karmić wariata z BHP.',
     'Premia kwartalna przesunięta o kwartał. Znowu.',
     'Dział jakości informuje: jakość jest. Gdzieś.',
-    'Kto zostawił śrubę w maszynie, niech się przyzna.',
-    'Wózek widłowy to nie taksówka!',
-    'Kierownik prosi: nie włączać maszyn myślami.',
-    'Polonez prezesa znowu blokuje bramę.',
+    'Niebieska włóknina nie do śmietnika!',
+    'Misiek nie podwozi ludzi, tylko soczewki.',
+    'Kierownik nie prosi, on nakazuje!',
+    'Osoby, które zostawiły samochód na drodze pożarowej, wracają do domu autobusem.',
+    'Zaginął technolog. Reaguje na imię Zbyszek.',
+    'Zgubiłem klucze i już nie kręcę. – Marek',
   ];
   const DUET = [['k', 'TO MÓJ OPERATOR!'], ['g', 'ALE MOJE BHP!'], ['k', 'NORMA SIĘ SAMA NIE ZROBI!'], ['g', 'PROTOKÓŁ PANU WYPISZĘ!']];
   // osiągnięcia: id, nazwa, opis
@@ -227,7 +229,7 @@
   }
   const HIT_TEXTS = ['AUĆ!', 'NO ŻESZ...', 'KTO TO TU POSTAWIŁ?!', 'MOJE KOLANO!', 'ZNOWU?!'];
   const START_TEXTS = ['CHODZI!', 'JEDZIE!', 'POLERUJE!', 'JAZDA!'];
-  const MISS_TEXTS = ['MASZYNA STOI!', 'PRZESTÓJ!', 'KIEROWNIK WIDZIAŁ!', 'A KTO TO WŁĄCZY?!'];
+  const MISS_TEXTS = ['MASZYNA STOI!', 'PRZESTÓJ!', 'ZAPAMIĘTAM!', 'A KTO TO WŁĄCZY?!'];
   const RECORD_TEXT = 'OPERATOR ROKU KU**A!';
   const DEATH_SHAKE = 3;        // sekundy trzęsienia po utracie ostatniej soczewki
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -1158,8 +1160,8 @@
     } else if (!rush.done && rush.t >= RUSH_TIME) {
       rush.done = 'fail'; rush.end = rush.t; score = Math.max(0, score - RUSH_FINE); counterFlash = 1; sfx.miss();
       say('-' + RUSH_FINE + ' ZLECENIE PRZEPADŁO', W - 260, 190, '#e1302b');
-      news = { str: 'KLIENT CZEKA, A WY CO?! KIEROWNIK PROSI NA DYWANIK!', big: false, t: 0, dur: 3.6 }; sfx.chime();
-      setTimeout(() => speak('Klient czeka, a wy co?! Do mnie na dywanik!', 'boss'), 900);
+      news = { str: 'KIEROWNIK: DO MNIE NA DYWANIK!', big: false, t: 0, dur: 3.6 }; sfx.chime();
+      setTimeout(() => speak('Do mnie na dywanik!', 'boss'), 900);
     }
     if (rush.done && rush.t > rush.end + 1.5) rush = null;
   }
@@ -1167,7 +1169,7 @@
   function updatePrez(dt) {
     if (!prez && !prezDone && passed >= prezAt && !specials.length && !due && !audit && !power && !rush && donutT <= 0 && !donutPending) {
       prez = { t: 0, bad: 0, done: false }; prezDone = true;
-      announce('WIZYTACJA PREZESA!', 'postac/prezes', 'Uwaga! Prezes na hali! Wszystko ma lśnić!', 'boss');
+      announce('WIZYTACJA PREZESA!', 'postac/prezes', 'Uwaga! Prezes na hali!', 'boss');
       setTimeout(() => { if (prez) speak('Zobaczymy, co tu się wyprawia.', 'prezes', true); }, 3200);
     }
     if (!prez) return;
@@ -1175,7 +1177,7 @@
     if (!prez.done && prez.t >= PREZ_TIME) {
       prez.done = true;
       if (!prez.bad) { score += PREZ_BONUS; sfx.record(); say('PREZES ZADOWOLONY! +' + PREZ_BONUS, W / 2, 260, '#4cc35a'); speak('Premia dla całej zmiany!', 'prezes'); }
-      else { say('PREZES NIEZADOWOLONY...', W / 2, 260, '#e1302b'); speak('Panie kierowniku, do mnie na dywanik!', 'prezes'); speak('Tak jest, panie prezesie...', 'boss', true); }
+      else { say('PREZES NIEZADOWOLONY...', W / 2, 260, '#e1302b'); speak('O podwyżkach zapomnijcie!', 'prezes'); }
     }
     if (prez.t > PREZ_TIME + 2) prez = null;
   }
@@ -1534,7 +1536,7 @@
       if (el >= 0.1 && pauseFx === 0) { pauseFx = 1; fanfare(true); }
       if (el >= 2.0 && pauseFx === 1) { pauseFx = 2; hasMedal = true; sfx.medal(); say('MEDAL!', P.x + 40, P.y - 330, '#f2c230');
         burst(P.x + 10, P.y - 150, 20, ['#f2c94c', '#ffffff', '#e1302b'], 380, 160); }
-      if (el >= 2.9 && pauseFx === 2) { pauseFx = 3; sfx.pat(); say('DOBRA ROBOTA!', P.x - 140, P.y - 380, '#ffffff'); speak('Dobra robota!', 'boss'); }
+      if (el >= 2.9 && pauseFx === 2) { pauseFx = 3; sfx.pat(); say('OBY TAK DALEJ!', P.x - 140, P.y - 380, '#ffffff'); speak('Oby tak dalej!', 'boss'); }
     }
     if (pauseKind === 'fajrant' && el >= 0.05 && pauseFx === 0) { pauseFx = 1; sfx.siren(); }
     if (pauseKind === 'spi') {
@@ -1573,7 +1575,7 @@
         shiftMul *= SHIFT_MUL; say('TEMPO +5%', P.x + 60, P.y - 330, '#4cc35a');
         shiftStart = { started, missed: G.missed || 0, streak: 0, score };
       }
-      if (pauseKind === 'medal') { say('DO ROBOTY!', P.x + 80, P.y - 330, '#4cc35a'); speak('Do roboty!', 'boss'); }
+      if (pauseKind === 'medal') { say('DO ROBOTY!', P.x + 80, P.y - 330, '#4cc35a'); }
       if (queued.length) { startPause(queued.shift()); return; }
       if (pauseKind === 'kawa') {
         coffees++; chain++; coffeeMul *= COFFEE_MUL; boost = Math.round((coffeeMul - 1) * 100);
