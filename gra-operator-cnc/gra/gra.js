@@ -35,7 +35,7 @@
   const SPEED_CAP = 1500;                   // twardy limit tempa (żeby dało się grać)
   const SLOW_MUL = 0.85, SLOW_TIME = 5;     // po papierosie: 5 s wolniej o 15%
   const GZ_EVERY = 25, GZ_TIME = 2.8, GZ_FINE = 5;   // Grażyna z BHP: nie częściej niż co 25 maszyn, kara -5
-  const FOTO_AT = 90, MEDAL_AT = 140;
+  const FOTO_AT = 60, MEDAL_AT = 110;
   const NICE_TEXTS = ['ŁADNIE DZIŚ WYGLĄDASZ!', 'WZOROWY OPERATOR!', 'OKULARY SĄ? BRAWO!', 'UWAŻAJ NA SIEBIE, ZŁOTKO!',
     'TAK TRZYMAĆ!', 'PRZYNIOSŁAM CI DROŻDZÓWKĘ!', 'ALE TU CZYSTO!'];
   // punkty medalu na obrazkach operatora: [lewa wstążka x,y, prawa x,y, medal x,y]
@@ -87,7 +87,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.05b';
+  const VERSION = '026.12.05c';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -2390,7 +2390,7 @@
     [['ui/materac'], 'Co 50 maszyn: NOCNA ZMIANA', '5 s drzemki = +½ soczewki (2 drzemki = cała)'],
     [['przeszkody/suwnica'], 'Od 10 maszyn: WISZĄCE PRZESZKODY', 'ślizg pod spodem: przesuń w dół / strzałka w dół'],
     [['postac/grazyna'], 'GRAŻYNA z BHP zagląda znienacka', 'przyłapie na fajce = −5 maszyn'],
-    [['tlo/zasluzony'], '90 maszyn: zdjęcie ZASŁUŻONY', '140 maszyn: medal od kierownika'],
+    [['tlo/zasluzony'], '60 maszyn: zdjęcie ZASŁUŻONY', '110 maszyn: medal od kierownika'],
     [['ui/paczek', 'ui/koperta'], 'SERIA bez ominięcia: ×2 (10), ×3 (25)', 'po kawie 8 s podwójny skok • P pauza • M muzyka • L lektor'],
   ];
   function drawVersion() {
