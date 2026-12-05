@@ -145,6 +145,28 @@ def nvg():
     return svg(180, 132, s, "Gogle noktowizyjne")
 
 
+def prezent():
+    """Prezent od Mikołaja (Mikołajki)."""
+    s = rect(10, 46, 120, 84, "#e1302b", W, rx=6)
+    s += rect(4, 30, 132, 26, "#c8231f", W, rx=5)
+    s += rect(60, 30, 20, 100, "#f2c230", 4)
+    s += path("M 70,30 C 40,0 20,14 34,28 C 44,36 60,32 70,30 C 80,32 96,36 106,28 C 120,14 100,0 70,30 Z", "#f2c230", 5)
+    s += f'<circle cx="70" cy="30" r="8" fill="#e0ac1c" stroke="{INK}" stroke-width="4"/>'
+    return svg(140, 136, s, "Prezent")
+
+
+def rozga():
+    """Rózga dla niegrzecznych (Mikołajki)."""
+    s = ""
+    for x1, y1, x2, y2 in ((70, 140, 20, 14), (70, 140, 46, 6), (70, 140, 74, 4), (70, 140, 100, 10), (70, 140, 122, 22)):
+        s += path(f"M {x1},{y1} L {x2},{y2}", sw=0, extra=f'stroke="{INK}" stroke-width="9"')
+        s += path(f"M {x1},{y1} L {x2},{y2}", sw=0, extra='stroke="#7a4a26" stroke-width="4"')
+    s += path("M 30,52 l -12,-6 M 56,40 l -10,-10 M 92,44 l 12,-8 M 110,60 l 12,-4", sw=0, extra=f'stroke="{INK}" stroke-width="6"')
+    s += rect(50, 96, 40, 22, "#e1302b", W, rx=4)
+    s += path("M 70,107 C 50,90 40,112 58,112 M 70,107 C 90,90 100,112 82,112", sw=4, fill="none")
+    return svg(140, 150, s, "Rózga")
+
+
 if __name__ == "__main__":
     files = {
         "soczewka_pelna.svg": lens_full(),
@@ -483,7 +505,7 @@ if __name__ == "__main__":
             f.write(fn())
         print("zapisano", name + ".svg")
     for name, content in (("jajko.svg", jajko()), ("cukierek.svg", cukierek()), ("dynia.svg", dynia()),
-                          ("serce.svg", serce()), ("nvg.svg", nvg()), ("tulipan.svg", tulipan()), ("kielbaska.svg", kielbaska()), ("lody.svg", lody()),
+                          ("serce.svg", serce()), ("nvg.svg", nvg()), ("prezent.svg", prezent()), ("rozga.svg", rozga()), ("tulipan.svg", tulipan()), ("kielbaska.svg", kielbaska()), ("lody.svg", lody()),
                           ("grzyb.svg", grzyb()), ("rogal.svg", rogal()), ("wosk.svg", wosk())):
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
             f.write(content)

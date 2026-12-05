@@ -65,7 +65,8 @@
     ['ui/glowa_kask', 'KASK BHP', '50 maszyn na zmianie', b => b.started >= 50],
     ['ui/glowa_gogle', 'GOGLE', 'seria 15 maszyn', b => b.streak >= 15],
     ['ui/glowa_nauszniki', 'NAUSZNIKI', 'seria 25 maszyn', b => b.streak >= 25],
-    ['ui/glowa_korona', 'KORONA', 'wynik 200', b => b.score >= 200]];
+    ['ui/glowa_korona', 'KORONA', 'wynik 200', b => b.score >= 200],
+    ['ui/glowa_mikolaj', 'CZAPKA MIKOŁAJA', 'grzeczny w Mikołajki', b => !!b.mikolaj]];
   // reszta szafki (b.total = maszyny uruchomione łącznie we wszystkich grach)
   const SLIPS = [['#fefefe', 'BIAŁE', '', () => true],
     ['#e1302b', 'CZERWONE', 'wynik 50', b => b.score >= 50],
@@ -119,7 +120,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.05v';
+  const VERSION = '026.12.05w';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -151,7 +152,8 @@
     CAL.lato = m === 7 || m === 8;                         // lato: lody, częściej upał
     CAL.grzyby = m === 9;                                  // wrzesień: grzybobranie
     CAL.niepodl = m === 11 && d >= 10 && d <= 12;          // 11 listopada: rogale, flagi
-    CAL.andrzejki = m === 11 && d >= 25; }                 // andrzejki: wróżba z wosku
+    CAL.andrzejki = m === 11 && d >= 25;                   // andrzejki: wróżba z wosku
+    CAL.mikolajki = m === 12 && d === 6; }                 // Mikołajki: prezenty i rózgi                 // andrzejki: wróżba z wosku
   // fanty sezonowe lecące przez całą zmianę: [grafika, napis, punkty]
   const GIFT = CAL.walentynki ? ['ui/serce', 'SERDUSZKO!', 1] : CAL.kobiet ? ['ui/tulipan', 'TULIPAN!', 1] : CAL.majowka ? ['ui/kielbaska', 'KIEŁBASKA!', 1]
     : (CAL.wakacje || CAL.lato) ? ['ui/lody', 'LODY!', 1] : CAL.grzyby ? ['ui/grzyb', 'PRAWDZIWEK!', 1] : CAL.niepodl ? ['ui/rogal', 'ROGAL!', 1] : null;
@@ -697,7 +699,7 @@
     rush = null; rushAt = lrint(32, 50); prez = null; prezAt = lrint(70, 85); prezDone = false; dust = null; smokeAt = lrint(24, 40);
     sandwiches = []; sandQ = 0; sandNext = 0; breakfastAt = lrint(14, 30); ate = false; hungry = false; hungrySandAt = 0;
     nightHall = 0; rainNext = 3; calShown = false;
-    giftNext = 3; wrozba = 5 * lrint(8, 24); wrozbaDone = false;
+    giftNext = 3; wrozba = 5 * lrint(8, 24); wrozbaDone = false; santa = null; santaNext = 5; mikoVerdict = '';
     klima = null; klimaAt = 25 + Math.floor(Math.random() * 11); klimaCold = Math.random() < (CAL.lato ? 0.25 : 0.5);   // pierwsza klima: zawsze losowo (także w wyzwaniu dnia) klimaK = 0; goo = []; gooNext = 0; gooT = 0; coolT = 0; bottles = []; bottleNext = 0; dozeNext = 4;
     P = { x: PLAYER_X, y: FEET_Y, vy: 0, air: false, inv: 0, buf: 0, anim: 0, treat: null, dj: false, slide: 0, slideQ: false, skid: 0, doze: 0, dozeM: null };
     machines = []; obstacles = []; particles = []; texts = [];
@@ -725,7 +727,7 @@
     return x + a.w * MK + gap;
   }
   let nextMachineX = 0, cartWanted = false, overWanted = 0, wallWanted = 0;
-  let giftNext = 3, wrozba = 0, wrozbaDone = false;
+  let giftNext = 3, wrozba = 0, wrozbaDone = false, santa = null, santaNext = 6, mikoVerdict = '';
   // gogle noktowizyjne: co 20-50 maszyn do złapania, 8 s (bez przeszkód) widoku NVG, potem lecą za plecy
   const NVG_TIME = 8;
   let nvgAt = 0, nvgItem = null, nvgT = 0, nvgFly = null;
@@ -1074,6 +1076,11 @@
       if (!d.got && P.air && pb.x1 > d.x + 6 && pb.x0 < d.x + d.w - 6 && pb.y0 < d.y + d.h - 10) {
         d.got = true; sfx.munch();
         burst(d.x + d.w / 2, d.y + d.h / 2, 10, ['#f6b8d0', '#d9893b', '#ffffff'], 260, 80);
+        if (d.miko === 'rozga') {
+          slowT = Math.max(slowT, 3); say('RÓZGA! WOLNIEJ...', P.x + 40, P.y - 330, '#9aa0a6'); sfx.miss();
+          speak('Rózga! Ktoś był niegrzeczny.', 'boss', false, true); continue;
+        }
+        if (d.miko) { score += 3; say('PREZENT! +3', P.x + 40, P.y - 330, '#f2c230'); continue; }
         if (d.gift) {             // fant sezonowy: tylko punkty
           const pts = GIFT[2] + (CAL.kobiet && female ? 1 : 0); score += pts;
           say(GIFT[1] + ' +' + pts, P.x + 40, P.y - 330, '#ff9ec7'); continue;
@@ -1324,10 +1331,47 @@
     sandwiches = sandwiches.filter(sw => !sw.got && sw.x + sw.w > -40);
   }
   // kalendarz zakładowy: święta, prima aprilis, tłusty czwartek
+  // Mikołajki: Mikołaj (kierownik w czapce, z workiem) idzie korytarzem i rzuca prezenty - co czwarty to rózga
+  function updateSanta(dt) {
+    if (!santa) {
+      if ((santaNext -= dt) <= 0 && !prez && pauseT <= 0) { santa = { x: W + 220, t: 0, next: 0.9 }; speak('Ho ho ho! Kto był grzeczny, łapie prezenty!', 'boss', false, true); }
+      return;
+    }
+    const sa = santa; sa.t += dt; sa.x -= 250 * dt;
+    if ((sa.next -= dt) <= 0) {
+      sa.next = rnd(0.7, 1.1);
+      if (sa.x > P.x + 260 && sa.x < W - 40 && !donuts.some(d => Math.abs(d.x - sa.x) < 130)) {
+        const rz = Math.random() < 0.25, key = rz ? 'ui/rozga' : 'ui/prezent', a = IMG[key];
+        donuts.push({ x: sa.x - 60, y: rnd(320, 410), w: a.w * ITEM_S, h: a.h * ITEM_S, ph: Math.random() * 6, rot: Math.random() * 6, rain: true, key, miko: rz ? 'rozga' : 'prezent' });
+        burst(sa.x - 40, MACH_BASE_Y - 220, 8, rz ? ['#7a4a26', '#e1302b'] : ['#e1302b', '#f2c230', '#ffffff'], 220, 60);
+      }
+    }
+    if (sa.x < -320) { santa = null; santaNext = rnd(8, 13); }
+  }
+  function drawSanta() {
+    const sa = santa, k = S * 0.9, fy = MACH_BASE_Y + 34, a = IMG['postac/kierownik_lewo'], bob = pauseT > 0 ? 0 : Math.abs(Math.sin(sa.t * 8)) * -5;
+    const ox = sa.x - 235 * k, oy = fy - 590 * k + bob;
+    ctx.fillStyle = '#9a6a35'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 5;            // worek na plecach
+    ctx.beginPath(); ctx.ellipse(ox + 330 * k, oy + 300 * k, 78 * k, 96 * k, 0.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ox + 300 * k, oy + 212 * k); ctx.lineTo(ox + 360 * k, oy + 222 * k); ctx.stroke();
+    ctx.drawImage(sprite('postac/kierownik_lewo', k), ox, oy, a.w * k, a.h * k);
+    ctx.save(); ctx.translate(ox + 226 * k, oy + 172 * k); ctx.rotate(-0.12);
+    ctx.drawImage(sprite('ui/glowa_mikolaj', k), -130 * k, -190 * k, 260 * k, 260 * k); ctx.restore();
+    if (sa.t < 2.5 || Math.floor(sa.t / 1.6) % 3 === 0) outlined(sa.t < 2.5 ? 'MIKOŁAJ!' : 'HO HO HO!', sa.x, fy - 380, 28, '#ff6b5e');
+  }
+  // ocena Mikołaja na koniec zmiany
+  function mikoJudge() {
+    if (!CAL.mikolajki || started < 1) return;
+    const missed = G.missed || 0;
+    mikoVerdict = started >= 20 && missed <= Math.max(2, Math.floor(started * 0.1)) ? 'g' : 'n';
+    if (mikoVerdict === 'g') { grantFlag('mikolaj'); setTimeout(() => speak('Grzeczny! Prezent w szafce!', 'boss', false, false, true), 1200); }
+    else { protocol[3] = 'Wnioski: Mikołaj przyznaje rózgę.'; setTimeout(() => speak('Niegrzeczny! Rózga w protokole.', 'boss', false, false, true), 1200); }
+  }
   function updateCalendar(dt, dx, pb) {
     if (!calShown && time > 1.2 && !news) {
       calShown = true;
-      if (CAL.xmas) announce('WESOŁYCH ŚWIĄT!', 'ui/glowa_mikolaj', 'Wesołych świąt od zarządu! Premii nie będzie.', 'boss');
+      if (CAL.mikolajki) announce('MIKOŁAJKI!', 'ui/prezent', 'Mikołajki! Mikołaj sprawdza, kto był grzeczny na zmianie. Kierownik też.', 'boss');
+      else if (CAL.xmas) announce('WESOŁYCH ŚWIĄT!', 'ui/glowa_mikolaj', 'Wesołych świąt od zarządu! Premii nie będzie.', 'boss');
       else if (CAL.april) announce('PRIMA APRILIS!', 'ui/paczek', 'Prima aprilis! Dziś przeszkody jadą w drugą stronę!');
       else if (CAL.fat) announce('TŁUSTY CZWARTEK!', 'ui/paczek', 'Tłusty czwartek! Pączki przez całą zmianę!');
       else if (CAL.easter) announce('WESOŁEGO ALLELUJA!', 'ui/jajko', 'Wesołych świąt wielkanocnych! Zamiast pączków łapiemy pisanki!', 'boss');
@@ -1347,6 +1391,7 @@
       wrozbaDone = true; score += 10; counterFlash = 1; sfx.record();
       say('WRÓŻBA SPEŁNIONA! +10', W / 2, 260, '#f2c230'); speak('Wróżba spełniona! Wosk nie kłamie.');
     }
+    if (CAL.mikolajki) updateSanta(dt);
     // fanty sezonowe (serduszka, tulipany, kiełbaski, lody, grzyby, rogale)
     if (GIFT && donutT <= 0 && (giftNext -= dt) <= 0) {
       giftNext = rnd(2.4, 3.8);
@@ -1603,8 +1648,8 @@
   // low = mało ważne (okrzyk przy maszynie): nie przerywa, gdy ktoś już mówi
   // lektor: kwestia, która zaczęła się pierwsza, wybrzmiewa do końca - kolejne w tym czasie są pomijane
   let talking = false, talkTimer = 0;
-  function speak(str, who, queue, low) {
-    if (!hasTts || !lektor || !musicOn || paused || state !== 'play') return;
+  function speak(str, who, queue, low, any) {
+    if (!hasTts || !lektor || !musicOn || paused || (state !== 'play' && !any)) return;
     try { if (talking || speechSynthesis.speaking || speechSynthesis.pending) return; } catch (e) { return; }
     if (!plVoice) pickVoice();
     if (!plVoice) return;
@@ -1853,6 +1898,7 @@
   function onOver() {
     rank = rankOf(score);
     makeProtocol();
+    mikoJudge();
     makeShare();
     const qual = score > 0 && (NET.ok || board.length < 10 || score > board[board.length - 1].s);
     if (qual) showName();
@@ -2591,6 +2637,7 @@
     }
 
     if (prez) drawPrez(t);
+    if (santa) drawSanta();
     // audytor ISO chodzi krok za operatorem
     if (audit) {
       const el = audit.t, walk = Math.abs(Math.sin(el * 9)) * -6, spot = P.x - 250;
@@ -2967,7 +3014,7 @@
     if (state === 'menu') return [
       { id: 'm', x: 90, y: 150, w: 300, h: 380 }, { id: 'k', x: 420, y: 150, w: 300, h: 380 },
       { id: 'normal', x: 90, y: 560, w: 630, h: 100 }, { id: 'daily', x: 90, y: 680, w: 630, h: 170 },
-      ...LOCKER[lockTab][1].map((h, i) => ({ id: 'loc' + i, x: 800 + i * 124, y: 742, w: 114, h: 112 })),
+      ...LOCKER[lockTab][1].map((h, i, l) => { const st = Math.min(124, 800 / l.length); return { id: 'loc' + i, x: 800 + i * st, y: 742, w: st - 10, h: 112 }; }),
       ...LOCKER.map((l, i) => ({ id: 'tab' + i, x: 962 + i * 118, y: 690, w: 112, h: 44 })), HELP_BTN,
       ...(NET.ok ? BOARD_TABS.map((t, i) => ({ id: 'bt' + i, x: 826 + i * 178, y: 88, w: 170, h: 34 })) : [])];
     if (state === 'over') return [
@@ -3046,7 +3093,7 @@
       ['Osiągnięcia:', 'jest ich 12. Szafka: czapki, klapki, kubki, naklejki gangu i bluzy do odblokowania za wyniki i łączną liczbę maszyn.'],
       ['Pracownik Miesiąca:', 'wspólna tablica: miesiąc, tydzień, rekordy i wyzwanie dnia. Złota korona = Pracownik Tygodnia (zwycięzca poprzedniego tygodnia). W grze widać, kogo wyprzedzasz, a radio wymienia najlepszych.'],
       ['Pochwal się:', 'obrazek z wynikiem i protokołem powypadkowym do wysłania znajomym.'],
-      ['Kalendarz:', 'w grudniu gra jest świąteczna, w tłusty czwartek przez całą grę lecą pączki, w tygodniu przed Wielkanocą łapiesz pisanki, 1 kwietnia przeszkody jadą w drugą stronę, w październiku jest Halloween (dynie, nietoperze, pająk z BHP i cukierki). Do tego: Nowy Rok (fajerwerki, kac), walentynki (serduszka, Grażyna nie karze), Dzień Kobiet (tulipany, operatorka +2), majówka (grill i kiełbaski), wakacje (basen i lody), lato (lody, częściej upał), wrzesień (grzyby), 11 listopada (rogale) i andrzejki (wróżba z wosku: +10).']]],
+      ['Kalendarz:', 'w grudniu gra jest świąteczna, w tłusty czwartek przez całą grę lecą pączki, w tygodniu przed Wielkanocą łapiesz pisanki, 1 kwietnia przeszkody jadą w drugą stronę, w październiku jest Halloween (dynie, nietoperze, pająk z BHP i cukierki). Do tego: Nowy Rok (fajerwerki, kac), walentynki (serduszka, Grażyna nie karze), Dzień Kobiet (tulipany, operatorka +2), majówka (grill i kiełbaski), wakacje (basen i lody), lato (lody, częściej upał), wrzesień (grzyby), 11 listopada (rogale) i andrzejki (wróżba z wosku: +10). 6 grudnia Mikołajki: Mikołaj rzuca prezenty (+3) i rózgi (wolniej), a grzeczni (mało ominiętych maszyn) dostają czapkę Mikołaja.']]],
   ];
   let helpOpen = false, helpPage = 0;
   const helpBtns = () => [{ id: 'hprev', x: 60, y: 806, w: 250, h: 74 }, { id: 'hclose', x: 620, y: 806, w: 360, h: 74 }, { id: 'hnext', x: 1290, y: 806, w: 250, h: 74 }];
@@ -3158,7 +3205,7 @@
       ctx.beginPath(); ctx.roundRect ? ctx.roundRect(b.x, b.y, b.w, b.h, 10) : ctx.rect(b.x, b.y, b.w, b.h); ctx.fill(); ctx.stroke();
       ctx.globalAlpha = ok ? 1 : 0.25;
       if (lockTab === 0) {
-        if (i > 0) ctx.drawImage(sprite(it[0], 0.5), 0, 0, IMG[it[0]].w * 0.5 * Q, 100 * Q, b.x + 2, b.y + 4, 110, 100 * 110 / 130);
+        if (i > 0) ctx.drawImage(sprite(it[0], 0.5), 0, 0, IMG[it[0]].w * 0.5 * Q, 100 * Q, b.x + 2, b.y + 4, b.w - 4, 100 * (b.w - 4) / 130);
         else outlined('—', b.x + b.w / 2, b.y + 44, 34, '#9aa0a6');
       } else if (lockTab === 1) drawSlipIcon(b.x + b.w / 2, b.y + 44, it[0] === '#fefefe' ? '#ffffff' : it[0]);
       else if (lockTab === 2) { const key = cupKey('ui/kawa', i), a = IMG[key], k = 0.44; ctx.drawImage(sprite(key, k), b.x + b.w / 2 - a.w * k / 2, b.y + 4, a.w * k, a.h * k); }
@@ -3407,6 +3454,7 @@
     else outlined('Rekord: ' + best, cx, 478, 30, '#ffffff');
     let y = 528;
     if (daily) { outlined('WYZWANIE DNIA: ' + (goalDone ? 'ZALICZONE ✔' : 'NIEZALICZONE'), cx, y, 24, goalDone ? '#4cc35a' : '#9aa0a6'); y += 36; }
+    if (mikoVerdict) { outlined(mikoVerdict === 'g' ? 'MIKOŁAJ: GRZECZNY! CZAPKA W SZAFCE' : 'MIKOŁAJ: NIEGRZECZNY - RÓZGA', cx, y, 24, mikoVerdict === 'g' ? '#4cc35a' : '#ff6b5e'); y += 36; }
     if (NET.sending) outlined('Wysyłanie wyniku na tablicę...', cx, y, 22, '#7fd3ff');
     else if (NET.pos >= 0) outlined('#' + (NET.pos + 1) + ' w tym miesiącu na tablicy wspólnej!', cx, y, 22, '#f2c230');
     else if (boardPos >= 0) outlined('#' + (boardPos + 1) + ' na tablicy PRACOWNIK MIESIĄCA!', cx, y, 22, '#f2c230');
