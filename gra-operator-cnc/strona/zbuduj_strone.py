@@ -7,7 +7,7 @@ Domyślny adres: https://automatygang.github.io/
 Adres jest potrzebny tylko do podglądu linku (Messenger, Facebook itp.).
 Wynik: strona/gotowa_strona/ oraz strona/automaty_gang_strona.zip
 """
-import os, shutil, sys, json, zipfile
+import os, shutil, sys, json, zipfile, hashlib
 
 TU = os.path.dirname(os.path.abspath(__file__))
 GRA = os.path.join(TU, '..', 'gra')
@@ -51,6 +51,11 @@ def main():
     html = open(os.path.join(GRA, 'index.html'), encoding='utf-8').read()
     assert '</title>' in html
     html = html.replace('</title>\n', '</title>\n' + HEAD, 1)
+    # wersja w adresie plików: przeglądarka nie użyje starej kopii z pamięci podręcznej
+    for f in ('zasoby.js', 'gra.js'):
+        v = hashlib.sha1(open(os.path.join(GRA, f), 'rb').read()).hexdigest()[:10]
+        assert f'src="{f}"' in html
+        html = html.replace(f'src="{f}"', f'src="{f}?v={v}"')
     open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8').write(html)
     for f in ('gra.js', 'zasoby.js'):
         shutil.copy(os.path.join(GRA, f), OUT)
