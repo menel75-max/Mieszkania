@@ -123,7 +123,7 @@ def coffee_cup():
     s = ""
     for x in (40, 62, 84):
         s += path(f"M {x},30 c -8,-8 8,-12 0,-20 c -8,-8 8,-12 0,-18", sw=4, extra='stroke="#9aa0a6"')
-    s += path("M 22,56 L 104,56 L 94,170 L 32,170 Z", "#ffffff")
+    s += path("M 22,56 L 104,56 L 94,170 L 32,170 Z", "#fffffd")   # kubek (odcień do przemalowania)
     s += rect(14, 40, 98, 20, "#5b3b26", W, rx=6)
     s += rect(36, 36, 54, 8, "#5b3b26", 4, rx=3)
     s += path("M 27,96 L 99,96 L 96,132 L 30,132 Z", "#c9a074", 4)

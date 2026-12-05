@@ -237,48 +237,54 @@ def kubek():
 
 
 def waz():
-    """Bęben z wężem ogrodowym (pomarańczowo-czarny) rzucony na podłogę; wąż ciągnie się w lewo do pistoletu."""
+    """Bęben z wężem ogrodowym (pomarańczowo-czarny) przykręcony wysoko do ściany;
+    wąż zwisa z prowadnicy i układa się na podłodze aż do pistoletu."""
     OR, OR_D, BK, BK2, HS, HS_D = "#f07a1a", "#c85e0e", "#2a2a2c", "#45454a", "#e9e2cf", "#c9bfa4"
     def hose(d, w=13):
         return (f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="{w+10}" stroke-linecap="round" stroke-linejoin="round"/>'
                 f'<path d="{d}" fill="none" stroke="{HS}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>'
                 f'<path d="{d}" fill="none" stroke="{HS_D}" stroke-width="3" stroke-dasharray="6 9" stroke-linecap="round"/>')
     s = ""
-    # wąż leżący na podłodze, od prowadnicy bębna do pistoletu
-    s += hose("M 236,206 C 214,222 196,230 168,226 C 132,220 124,208 96,214 C 72,219 64,228 46,226")
-    # pistolet zraszający (pomarańczowy z czarnymi pierścieniami)
-    s += path("M 46,218 L 30,216 L 30,236 L 46,234 Z", BK, 4)
-    s += path("M 30,214 L -0,220 L 2,232 L 30,238 Z", OR, 4)
-    s += path("M 12,218 L 12,234", sw=3)
-    s += f'<ellipse cx="24" cy="238" rx="22" ry="4" fill="#bfe3f2" stroke="{INK}" stroke-width="2.5"/>'
-    # stopka bębna
-    s += rect(212, 214, 196, 18, BK, 5, rx=8)
-    # tylna obudowa (czarna)
-    s += f'<circle cx="310" cy="124" r="100" fill="{BK}" stroke="{INK}" stroke-width="{W}"/>'
-    # pomarańczowa skorupa z czarnym klinem jak na zdjęciu
-    s += path("M 230,70 C 260,26 340,16 384,52 C 414,80 420,140 396,180 C 372,218 300,232 254,204 "
+    # cień bębna na ścianie
+    s += f'<ellipse cx="146" cy="176" rx="104" ry="104" fill="#000" opacity="0.18"/>'
+    # płyta montażowa przykręcona do ściany (wystaje nad i pod bębnem)
+    s += rect(84, 10, 112, 286, "#8f979f", W, rx=10)
+    for (cx, cy) in ((100, 26), (180, 26), (100, 280), (180, 280)):
+        s += f'<circle cx="{cx}" cy="{cy}" r="7" fill="#c9d0d6" stroke="{INK}" stroke-width="3"/>'
+        s += path(f"M {cx-4},{cy} L {cx+4},{cy}", sw=2)
+    # wąż zwisający z prowadnicy i leżący na podłodze (za bębnem zaczyna się prowadnica)
+    s += hose("M 62,262 C 52,330 70,420 66,500 C 62,552 86,574 132,576 C 196,578 226,560 276,566 "
+              "C 330,572 340,586 380,578 C 404,573 412,574 420,574")
+    # pistolet zraszający na końcu węża (pomarańczowy z czarnymi pierścieniami)
+    s += path("M 418,566 L 434,564 L 434,586 L 418,584 Z", BK, 4)
+    s += path("M 434,562 L 464,568 L 462,582 L 434,588 Z", OR, 4)
+    s += path("M 452,566 L 452,584", sw=3)
+    s += f'<ellipse cx="442" cy="592" rx="26" ry="5" fill="#bfe3f2" stroke="{INK}" stroke-width="2.5"/>'
+    # bęben (ten sam co na zdjęciu) - przesunięty na płytę na ścianie
+    g = ""
+    g += f'<circle cx="310" cy="124" r="100" fill="{BK}" stroke="{INK}" stroke-width="{W}"/>'
+    g += path("M 230,70 C 260,26 340,16 384,52 C 414,80 420,140 396,180 C 372,218 300,232 254,204 "
               "C 222,184 208,120 230,70 Z", OR, W)
-    s += path("M 250,96 C 282,72 346,70 372,104 L 352,122 C 330,98 290,98 266,116 Z", BK2, 4)
-    s += path("M 236,150 C 250,190 300,214 350,200", sw=4, extra=f'stroke="{OR_D}"')
-    # kratka wentylacyjna
+    g += path("M 250,96 C 282,72 346,70 372,104 L 352,122 C 330,98 290,98 266,116 Z", BK2, 4)
+    g += path("M 236,150 C 250,190 300,214 350,200", sw=4, extra=f'stroke="{OR_D}"')
     for i in range(5):
         for j in range(3):
-            s += f'<circle cx="{352 + j*11 - i*3}" cy="{130 + i*11}" r="3" fill="{BK}"/>'
+            g += f'<circle cx="{352 + j*11 - i*3}" cy="{130 + i*11}" r="3" fill="{BK}"/>'
     for i in range(4):
-        s += f'<circle cx="{262 + i*10}" cy="{176 + i*6}" r="3" fill="{BK}"/>'
-    # piasta bębna
-    s += f'<circle cx="306" cy="136" r="50" fill="{BK}" stroke="{INK}" stroke-width="{W}"/>'
-    s += f'<circle cx="306" cy="136" r="38" fill="{OR}" stroke="{INK}" stroke-width="5"/>'
-    s += rect(290, 120, 32, 32, OR_D, 4, rx=6)
-    # zwoje węża owinięte wokół przodu (jak na zdjęciu)
-    s += hose("M 254,182 C 220,150 236,62 300,56 C 362,50 392,100 380,150 C 370,196 320,214 284,200", 11)
-    s += hose("M 262,170 C 238,140 252,78 304,72 C 352,68 374,108 364,146", 11)
-    # prowadnica, z której wychodzi wąż
-    s += rect(222, 192, 30, 24, BK, 4, rx=6)
-    # uchwyt na górze z pomarańczowym przyciskiem
-    s += path("M 262,34 C 266,14 352,8 360,28 L 352,40 C 340,26 280,30 272,44 Z", BK, 5)
-    s += rect(332, 16, 22, 10, OR, 3, rx=3)
-    return svg(420, 244, s, "Bęben z wężem ogrodowym")
+        g += f'<circle cx="{262 + i*10}" cy="{176 + i*6}" r="3" fill="{BK}"/>'
+    g += f'<circle cx="306" cy="136" r="50" fill="{BK}" stroke="{INK}" stroke-width="{W}"/>'
+    g += f'<circle cx="306" cy="136" r="38" fill="{OR}" stroke="{INK}" stroke-width="5"/>'
+    g += rect(290, 120, 32, 32, OR_D, 4, rx=6)
+    g += hose("M 254,182 C 220,150 236,62 300,56 C 362,50 392,100 380,150 C 370,196 320,214 284,200", 11)
+    g += hose("M 262,170 C 238,140 252,78 304,72 C 352,68 374,108 364,146", 11)
+    # prowadnica, z której wąż schodzi w dół
+    g += rect(222, 196, 30, 34, BK, 4, rx=6)
+    g += path("M 262,34 C 266,14 352,8 360,28 L 352,40 C 340,26 280,30 272,44 Z", BK, 5)
+    g += rect(332, 16, 22, 10, OR, 3, rx=3)
+    s += f'<g transform="translate(-170,40)">{g}</g>'
+    # kapiąca woda z pistoletu
+    s += path("M 470,574 C 474,582 478,582 476,590", sw=0, extra='stroke="#7fc8ea" stroke-width="3" fill="none"')
+    return svg(480, 600, s, "Bęben z wężem ogrodowym na ścianie")
 
 
 def suwnica():

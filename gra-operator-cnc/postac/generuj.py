@@ -20,7 +20,7 @@ NOSE = "#e2675a"       # czerwony nochal
 SHIRT = "#f7f6f0"      # biały t-shirt
 STAIN = "#d9cc9c"      # plamy (pot, chłodziwo, poler)
 PANTS = "#eceef2"      # białe spodnie robocze
-SLIPPER = "#ffffff"    # białe klapki
+SLIPPER = "#fefefe"    # białe klapki (unikalny odcień - gra przemalowuje klapki z szafki)
 SOLE = "#c9ced6"
 HAIR = "#3e3127"
 STUBBLE = "#5b4a3c"
@@ -426,7 +426,7 @@ def pose_treat(kind):
         b += arm(SF, (SF[0]+60, SF[1]+64), hand, "limp")
         # papierowy kubek przy ustach
         b += (f'<g transform="translate({mx+6:.1f},{my+2:.1f}) rotate(-28)">'
-              f'<path d="M 0,-22 L 40,-22 L 35,28 L 5,28 Z" fill="#fff" stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
+              f'<path d="M 0,-22 L 40,-22 L 35,28 L 5,28 Z" fill="#fffffd" stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
               f'<rect x="-3" y="-30" width="46" height="10" rx="3" fill="#6b4a33" stroke="{INK}" stroke-width="4"/>'
               f'<rect x="3" y="-6" width="34" height="16" fill="#c9a074" stroke="{INK}" stroke-width="3"/>'
               f'</g>')
