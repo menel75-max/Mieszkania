@@ -119,7 +119,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.05t';
+  const VERSION = '026.12.05u';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -1757,20 +1757,24 @@
   function showName() {
     if (!nameBox) {
       nameBox = document.createElement('div'); nameBox.className = 'dom-ui';
-      nameBox.style.cssText = uiCss + 'background:rgba(27,23,20,.92);border:3px solid #f2c230;border-radius:12px;padding:10px 14px;' +
-        'display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;color:#fff;max-width:92vw;';
-      nameBox.innerHTML = '<b style="color:#f2c230">PRACOWNIK MIESIĄCA! Imię:</b>' +
-        '<input maxlength="14" style="font-size:18px;padding:6px 8px;width:11em;border-radius:6px;border:2px solid #1b1714">' +
-        '<button style="font-size:16px;font-weight:bold;padding:7px 12px;border-radius:6px;border:2px solid #1b1714;background:#4cc35a;color:#fff">ZAPISZ NA TABLICY</button>';
+      nameBox.style.cssText = uiCss + 'background:rgba(27,23,20,.92);border:3px solid #f2c230;border-radius:12px;padding:.45em .7em;' +
+        'display:flex;gap:.5em;align-items:center;flex-wrap:nowrap;justify-content:center;color:#fff;max-width:96vw;box-sizing:border-box;white-space:nowrap;';
+      nameBox.innerHTML = '<b style="color:#f2c230">IMIĘ NA TABLICĘ:</b>' +
+        '<input maxlength="14" style="font-size:1.1em;padding:.3em .45em;width:9em;min-width:5em;flex:0 1 auto;border-radius:6px;border:2px solid #1b1714">' +
+        '<button style="font-size:1em;font-weight:bold;padding:.4em .8em;border-radius:6px;border:2px solid #1b1714;background:#4cc35a;color:#fff;flex:0 0 auto">ZAPISZ</button>';
       const inp = nameBox.querySelector('input');
       nameBox.querySelector('button').addEventListener('click', saveName);
       inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') saveName(); });
       document.body.appendChild(nameBox);
     }
-    const dpr = cv.width / innerWidth;
-    nameBox.style.top = Math.round((OY + 735 * Q) / dpr) + 'px';
+    // rozmiar i miejsce liczone ze skali planszy: zawsze w jednym rzędzie, pod przyciskami i w całości na ekranie
+    const dpr = cv.width / innerWidth, k = Q / dpr;
+    nameBox.style.fontSize = Math.max(12, Math.min(20, 26 * k)) + 'px';
+    nameBox.style.top = Math.round((OY + 702 * Q) / dpr) + 'px';
     nameBox.querySelector('input').value = LS.get('imie', '');
     nameBox.style.display = 'flex'; nameOpen = true;
+    const r = nameBox.getBoundingClientRect();
+    if (r.bottom > innerHeight - 4) nameBox.style.top = Math.max(0, Math.round(innerHeight - r.height - 4)) + 'px';
   }
   function hideName() { if (nameBox) nameBox.style.display = 'none'; nameOpen = false; }
   function saveName() {
