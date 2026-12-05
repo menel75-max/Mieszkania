@@ -115,7 +115,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.05l';
+  const VERSION = '026.12.05m';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -228,12 +228,12 @@
   const CART = OBSTACLES.find(o => o.move);
   // klimatyzacja: mróz albo upał (ktoś dorwał pilota)
   let klima = null;
-  const KLIMA_TIME = 20, HEAT_MUL = 0.85, GOO_MUL = 0.7, COOL_TIME = 5, DOZE_TIME = 1.6, DOZE_MUL = 0.12;
+  const KLIMA_TIME = 6, HEAT_MUL = 0.85, GOO_MUL = 0.7, COOL_TIME = 5, DOZE_TIME = 1.6, DOZE_MUL = 0.12;
   const KLIMA_LINES = { zimno: 'Maciek włączył chłodzenie.', goraco: 'Iwona znowu grzeje.' };
   const cold = () => !!klima && klima.kind === 'zimno' && klima.t < KLIMA_TIME;
   const hot = () => !!klima && klima.kind === 'goraco' && klima.t < KLIMA_TIME;
   const wx0 = m => m.x + (m.def.zone[0] + m.def.zone[1]) / 2 * m.w;
-  const wt = o => o.frost ? (cold() && klima.t < KLIMA_TIME - 2.5 ? 2.2 : 0) : o.weight === undefined ? 1 : o.weight;
+  const wt = o => o.frost ? (cold() && klima.t < KLIMA_TIME - 1.5 ? 3 : 0) : o.weight === undefined ? 1 : o.weight;
   const OBS_WEIGHT = OBSTACLES.reduce((a, o) => a + wt(o), 0);
   function pickObstacle() {
     const ok = OBSTACLES.filter(o => wt(o) > 0 && (passed >= OVER_FROM || !o.over));
@@ -1293,15 +1293,15 @@
   function updateKlima(dt, dx, pb, free) {
     // start: ktoś dorwał pilota
     if (!klima && passed >= klimaAt && free && !prez && !rush && !audit && !power && donutT <= 0 && !donutPending && !dust) {
-      const kind = klimaCold ? 'zimno' : 'goraco'; klimaCold = !klimaCold;
+      const kind = klimaCold ? 'zimno' : 'goraco'; klimaCold = Math.random() < 0.5;    // każdy tryb losowy
       klima = { kind, t: 0, hit: false, at: passed };
       announce(kind === 'zimno' ? 'MRÓZ NA HALI! −5°C' : 'UPAŁ NA HALI! +45°C', 'ui/pilot', KLIMA_LINES[kind]);
       say('KTOŚ ZNOWU ZMIENIŁ TEMPERATURĘ!', W / 2, 330, kind === 'zimno' ? '#7fd3ff' : '#ff8a1e');
-      gooNext = 0.8; bottleNext = 2.5; dozeNext = rnd(3, 5); coolT = 0;
+      gooNext = 0.3; bottleNext = 1; dozeNext = rnd(1.2, 2.2); coolT = 0;
       if (kind === 'goraco') photos.push({ x: W + 40, fan: true, y: 450 }, { x: W + 1040, fan: true, y: 450 });
     }
     const target = klima && klima.t < KLIMA_TIME ? 1 : 0;
-    klimaK += (target - klimaK) * Math.min(1, dt * (target ? 1.2 : 0.7));
+    klimaK += (target - klimaK) * Math.min(1, dt * (target ? 2.5 : 1));
     coolT = Math.max(0, coolT - dt); gooT = Math.max(0, gooT - dt);
     // lód: poślizg po lądowaniu, potem powrót na miejsce
     if (P.skid > 0) {
@@ -1360,7 +1360,7 @@
       if (!klima.hit) { grantFlag(klima.kind === 'zimno' ? 'frost' : 'heat'); say('BEZ UDERZENIA! BLUZA W SZAFCE', W / 2, 320, '#4cc35a'); }
       if (lr() < 0.35) setTimeout(() => { if (state === 'play') gzMsg('PROTOKÓŁ ZA PILOTA!'); }, 3500);
     }
-    if (klima.t >= KLIMA_TIME + 4) { klimaAt = Math.max(passed + 5, klima.at + lrint(25, 35)); klima = null; }
+    if (klima.t >= KLIMA_TIME + 3) { klimaAt = Math.max(passed + 5, klima.at + lrint(25, 35)); klima = null; }
   }
   // szron na maszynach, lód na podłodze, rozpuszczona podłoga (rysowane za operatorem)
   function drawKlimaBack(t) {
@@ -1755,8 +1755,13 @@
     }
     if (pauseKind === 'pali') {
       // zaciąga się... potem wypuszcza dym z ust
-      if (el >= 1.2 && pauseFx === 0) { pauseFx = 1; sfx.exhale(); }
-      if (el >= 1.2 && el < SMOKE - 0.1 && Math.random() < 0.4) {
+      // pali przez pełne 2 s: od początku dymek z papierosa, w połowie wydech chmurą
+      if (el >= 0.1 && el < SMOKE && Math.random() < 0.3) {
+        const m = mouth('pali');
+        smoke.push({ x: m.x + 30, y: m.y - 6, vx: rnd(20, 80), vy: rnd(-120, -60), r: rnd(4, 6), t: 0, life: rnd(1, 1.6) });
+      }
+      if (el >= 0.9 && pauseFx === 0) { pauseFx = 1; sfx.exhale(); }
+      if (el >= 0.9 && el < SMOKE && Math.random() < 0.4) {
         const m = mouth('pali');
         smoke.push({ x: m.x + 6, y: m.y, vx: rnd(120, 320), vy: rnd(-130, -10), r: rnd(6, 11), t: 0, life: rnd(1.4, 2.2) });
       }
@@ -2634,8 +2639,8 @@
       ['Zdjęcie ZASŁUŻONY / medal:', 'po 60 włączonych / po 110 minionych maszynach.'],
       ['Fajrant (co ok. 67 maszyn):', 'podsumowanie zmiany, potem tempo +5%. Po trzecim: nadgodziny nocą.']]],
     ['KLIMATYZACJA (co 25–35 maszyn)', [
-      ['Mróz (−5°C, 20 s):', 'wszyscy zakładają granatowe bluzy, maszyny pokrywa szron. Po skoku ślizgasz się po lodzie, z sufitu zwisają sople (ślizg pod nimi). Każda maszyna +1.'],
-      ['Upał (+45°C, 20 s):', 'wszystko idzie wolniej, a podłoga się topi i klei (jeszcze wolniej).'],
+      ['Mróz (−5°C, 6 s):', 'wszyscy zakładają granatowe bluzy, maszyny pokrywa szron. Po skoku ślizgasz się po lodzie, z sufitu zwisają sople (ślizg pod nimi). Każda maszyna +1.'],
+      ['Upał (+45°C, 6 s):', 'wszystko idzie wolniej, a podłoga się topi i klei (jeszcze wolniej).'],
       ['Drzemka w upale:', 'operator zasypia na stojąco przy maszynie - stuknij, żeby go obudzić, inaczej maszyna przepada.'],
       ['Zimna woda:', 'w upale łap w skoku butelkę: +1 i 5 s chłodku bez spowolnień.'],
       ['Bez uderzenia:', 'przetrwaj mróz albo upał bez uderzenia, a w szafce czeka nowa bluza.']]],
