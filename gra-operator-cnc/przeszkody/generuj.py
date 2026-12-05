@@ -303,6 +303,25 @@ def sopel():
     return svg(260, 230, s, "Sople na rurze")
 
 
+def pajak():
+    """Wielki pająk na nitce (Halloween) - wisi nad przejściem."""
+    s = ""
+    for sx in (-1, 1):
+        for i, (a, b) in enumerate(((40, -40), (56, -6), (58, 30), (44, 62))):
+            x0 = 120 + sx * 30
+            s += path(f"M {x0},{100 + i*12} C {x0 + sx*a},{70 + i*14 + b*0.3} {x0 + sx*(a+30)},{80 + i*16} {x0 + sx*(a+44)},{120 + i*22 + b*0.4}", sw=9)
+    s += f'<ellipse cx="120" cy="150" rx="58" ry="52" fill="#2a2a2e" stroke="{INK}" stroke-width="{W}"/>'
+    s += f'<ellipse cx="120" cy="88" rx="40" ry="34" fill="#3a3a40" stroke="{INK}" stroke-width="{W}"/>'
+    s += path("M 92,158 L 148,158 M 120,130 L 120,186", sw=0, extra='stroke="#e1302b" stroke-width="8"')
+    for x in (104, 136):
+        s += f'<circle cx="{x}" cy="84" r="13" fill="#ffffff" stroke="{INK}" stroke-width="4"/><circle cx="{x+3}" cy="88" r="6" fill="{INK}"/>'
+    s += path("M 106,108 L 112,118 M 134,108 L 128,118", sw=4)
+    s += rect(84, 196, 72, 30, "#f2c230", 4, rx=4)
+    s += text(120, 218, "BHP!", 18, INK)
+    s += path("M 120,186 L 120,196", sw=3)
+    return svg(240, 232, s, "Pająk na nitce")
+
+
 def suwnica():
     """Ładunek na haku suwnicy: skrzynia z bloczkami szkła (łańcuch do sufitu dorysowuje gra)."""
     s = ""
@@ -426,7 +445,7 @@ if __name__ == "__main__":
     for name, fn in (("kaluza_poleru", kaluza), ("golab_kontroler", golab), ("slimak_soczewka", slimak),
                      ("segregatory_iso", segregatory), ("kubek_kierownika", kubek),
                      ("waz_myjacy", waz), ("skrzynka", skrzynka), ("wozek_soczewki", wozek),
-                     ("suwnica", suwnica), ("kabel", kabel), ("rura_cieknaca", rura), ("sopel", sopel)):
+                     ("suwnica", suwnica), ("kabel", kabel), ("rura_cieknaca", rura), ("sopel", sopel), ("pajak", pajak)):
         with open(os.path.join(OUT, f"{name}.svg"), "w", encoding="utf-8") as f:
             f.write(fn())
         print("zapisano", name + ".svg")

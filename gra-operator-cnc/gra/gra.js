@@ -96,6 +96,8 @@
     ['KUBKI', CUPS, 'kubek', 'nowy kubek'], ['NAKLEJKI', STICKERS, 'naklejka', 'nowa naklejka'], ['BLUZY', SHIRTS, 'bluza', 'nowa bluza']];
   // protokół powypadkowy: co się stało [on, ona]
   const CAUSES = {
+    sopel: ['wbiegł głową w sople z klimatyzacji', 'wbiegła głową w sople z klimatyzacji'],
+    pajak: ['zderzył się z pająkiem z BHP', 'zderzyła się z pająkiem z BHP'],
     kaluza_poleru: ['poślizgnął się na kałuży poleru', 'poślizgnęła się na kałuży poleru'],
     golab_kontroler: ['wdał się w dyskusję z gołębiem kontrolerem jakości', 'wdała się w dyskusję z gołębiem kontrolerem jakości'],
     slimak_soczewka: ['nadepnął na ślimaka niosącego soczewkę', 'nadepnęła na ślimaka niosącego soczewkę'],
@@ -115,7 +117,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.05m';
+  const VERSION = '026.12.05n';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -131,8 +133,18 @@
     return new Date(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1);
   }
   const FAT_THU = (() => { const d = easter(DATE.getFullYear()); d.setDate(d.getDate() - 52); return d; })();
+  const EASTER = easter(DATE.getFullYear()), DAY0 = new Date(DATE.getFullYear(), DATE.getMonth(), DATE.getDate());
+  const daysToEaster = Math.round((EASTER - DAY0) / 864e5);
   const CAL = { xmas: DATE.getMonth() === 11, april: DATE.getMonth() === 3 && DATE.getDate() === 1,
-    fat: DATE.getMonth() === FAT_THU.getMonth() && DATE.getDate() === FAT_THU.getDate() };
+    fat: DATE.getMonth() === FAT_THU.getMonth() && DATE.getDate() === FAT_THU.getDate(),
+    easter: daysToEaster >= -1 && daysToEaster <= 7,          // tydzień przed Wielkanocą, święta i lany poniedziałek
+    halloween: DATE.getMonth() === 9 };                         // cały październik
+  // smakołyk z pączkowego czwartku: na Wielkanoc pisanki, w październiku cukierki
+  const TREAT = CAL.easter ? 'ui/jajko' : CAL.halloween ? 'ui/cukierek' : 'ui/paczek';
+  const TREAT_TXT = CAL.easter ? ['POLOWANIE NA PISANKI!', 'Polowanie na pisanki! Łapcie jajka!', 'PO JAJKACH']
+    : CAL.halloween ? ['CUKIEREK ALBO PSIKUS!', 'Cukierek albo psikus! Łapcie cukierki!', 'PO CUKIERKACH']
+    : ['PĄCZKOWY CZWARTEK!', 'Pączkowy czwartek! Łapcie pączki!', 'PO PĄCZKACH'];
+  const MIETEK_HAT = CAL.xmas ? 'ui/glowa_mikolaj' : CAL.halloween ? 'ui/glowa_dynia' : CAL.easter ? 'ui/glowa_uszy' : '';
   const buzz = pat => { try { if (navigator.vibrate) navigator.vibrate(pat); } catch (e) { /* */ } };
   const RANKS = [[0, 'PRAKTYKANT'], [30, 'OPERATOR'], [80, 'BRYGADZISTA'], [120, 'MISTRZ POLERKI'], [200, 'LEGENDA ZAKŁADU']];
   const rankOf = s => RANKS.filter(r => s >= r[0]).pop()[1];
@@ -222,18 +234,19 @@
     { id: 'suwnica',          hb: [0.12, 0.88, 0, 0.98], over: true, weight: 0.8, stems: [[0.5, 'chain']] },
     { id: 'kabel',            hb: [0.10, 0.90, 0, 0.84], over: true, weight: 0.8, stems: [[0.107, 'cable'], [0.893, 'cable']] },
     { id: 'rura_cieknaca',    hb: [0.14, 0.96, 0, 0.86], over: true, weight: 0.8, stems: [[0.24, 'pipe']] },
+    { id: 'pajak',            hb: [0.18, 0.82, 0, 0.97], over: true, spooky: true, stems: [[0.5, 'thread']] },     // tylko w październiku
     { id: 'sopel',            hb: [0.03, 0.97, 0, 0.94], over: true, frost: true, stems: [[0.5, 'pipe']] },      // tylko w mrozie
     { id: 'wozek_soczewki',   hb: [0.06, 0.94, 0.12], ground: 0.97, weight: 0, move: 190 },   // sam jedzie na operatora
   ];
   const CART = OBSTACLES.find(o => o.move);
   // klimatyzacja: mróz albo upał (ktoś dorwał pilota)
   let klima = null;
-  const KLIMA_TIME = 6, HEAT_MUL = 0.85, GOO_MUL = 0.7, COOL_TIME = 5, DOZE_TIME = 1.6, DOZE_MUL = 0.12;
+  const KLIMA_TIME = 10, HEAT_MUL = 0.85, GOO_MUL = 0.7, COOL_TIME = 5, DOZE_TIME = 1.6, DOZE_MUL = 0.12;
   const KLIMA_LINES = { zimno: 'Maciek włączył chłodzenie.', goraco: 'Iwona znowu grzeje.' };
   const cold = () => !!klima && klima.kind === 'zimno' && klima.t < KLIMA_TIME;
   const hot = () => !!klima && klima.kind === 'goraco' && klima.t < KLIMA_TIME;
   const wx0 = m => m.x + (m.def.zone[0] + m.def.zone[1]) / 2 * m.w;
-  const wt = o => o.frost ? (cold() && klima.t < KLIMA_TIME - 1.5 ? 3 : 0) : o.weight === undefined ? 1 : o.weight;
+  const wt = o => o.spooky ? (CAL.halloween ? 1.2 : 0) : o.frost ? (cold() && klima.t < KLIMA_TIME - 1.5 ? 3 : 0) : o.weight === undefined ? 1 : o.weight;
   const OBS_WEIGHT = OBSTACLES.reduce((a, o) => a + wt(o), 0);
   function pickObstacle() {
     const ok = OBSTACLES.filter(o => wt(o) > 0 && (passed >= OVER_FROM || !o.over));
@@ -1020,7 +1033,7 @@
     // a pączki lecą dopiero, gdy na podłodze przed operatorem nic już nie stoi
     if (!donutDone && !donutPending && passed >= donutAt && free) {
       donutPending = true;
-      announce('PĄCZKOWY CZWARTEK!', 'ui/paczek', 'Pączkowy czwartek! Łapcie pączki!');
+      announce(TREAT_TXT[0], TREAT, TREAT_TXT[1]);
     }
     if (donutPending && !obstacles.some(o => o.x + o.def.hb[1] * o.w > P.x - 60)) {
       donutPending = false; donutDone = true; donutT = 7; donutNext = 0.2;
@@ -1028,7 +1041,7 @@
     if (donutT > 0) {
       donutT -= dt; donutNext -= dt;
       if (donutT <= 0) nextObs = Math.max(nextObs, speed * 0.8);       // po pączkach chwila oddechu
-      if (donutNext <= 0) { donutNext = rnd(0.45, 0.8); const a = IMG['ui/paczek'];
+      if (donutNext <= 0) { donutNext = rnd(0.45, 0.8); const a = IMG[TREAT];
         donuts.push({ x: W + 60, y: rnd(320, 410), w: a.w * ITEM_S, h: a.h * ITEM_S, ph: Math.random() * 6, rot: Math.random() * 6 }); }
     }
     for (const d of donuts) {
@@ -1269,11 +1282,13 @@
       if (CAL.xmas) announce('WESOŁYCH ŚWIĄT!', 'ui/glowa_mikolaj', 'Wesołych świąt od zarządu! Premii nie będzie.', 'boss');
       else if (CAL.april) announce('PRIMA APRILIS!', 'ui/paczek', 'Prima aprilis! Dziś przeszkody jadą w drugą stronę!');
       else if (CAL.fat) announce('TŁUSTY CZWARTEK!', 'ui/paczek', 'Tłusty czwartek! Pączki przez całą zmianę!');
+      else if (CAL.easter) announce('WESOŁEGO ALLELUJA!', 'ui/jajko', 'Wesołych świąt wielkanocnych! Zamiast pączków łapiemy pisanki!', 'boss');
+      else if (CAL.halloween) announce('HALLOWEEN NA HALI!', 'ui/dynia', 'Halloween na hali! Kierownik przebrał się za kierownika.');
     }
-    if (CAL.fat && donutT <= 0 && (rainNext -= dt) <= 0) {       // deszcz pączków przez całą grę (bez ciężkości)
+    if ((CAL.fat || CAL.easter) && donutT <= 0 && (rainNext -= dt) <= 0) {       // deszcz pączków przez całą grę (bez ciężkości)
       rainNext = rnd(1.4, 2.6);
       if (!items.some(it => it.x > W - 300) && !sandwiches.some(sw => sw.x > W - 300) && !env) {
-        const a = IMG['ui/paczek'];
+        const a = IMG[TREAT];
         donuts.push({ x: W + 60, y: rnd(320, 410), w: a.w * ITEM_S, h: a.h * ITEM_S, ph: Math.random() * 6, rot: Math.random() * 6, rain: true });
       }
     }
@@ -1474,22 +1489,27 @@
   const VOICES = { '': [1.05, 0.8], boss: [1.2, 0.45], gz: [1.1, 1.6], mietek: [1.3, 0.7], audyt: [0.9, 0.6], op: [1.15, 0.9], opk: [1.15, 1.35], prezes: [0.85, 0.3], wariat: [1.5, 1.4] };
   const OPV = () => female ? 'opk' : 'op';
   // low = mało ważne (okrzyk przy maszynie): nie przerywa, gdy ktoś już mówi
+  // lektor: kwestia, która zaczęła się pierwsza, wybrzmiewa do końca - kolejne w tym czasie są pomijane
+  let talking = false, talkTimer = 0;
   function speak(str, who, queue, low) {
     if (!hasTts || !lektor || !musicOn || paused || state !== 'play') return;
-    if (low && speechSynthesis.speaking) return;
+    try { if (talking || speechSynthesis.speaking || speechSynthesis.pending) return; } catch (e) { return; }
     if (!plVoice) pickVoice();
     if (!plVoice) return;
     // napisy są WIELKIMI literami - syntezator mógłby je literować, więc czyta zwykłe zdanie
     if (str === str.toUpperCase()) str = str.charAt(0) + str.slice(1).toLowerCase();
     str = str.replace(/\bbhp\b/gi, 'BHP').replace(/\biso\b/gi, 'ISO');
     try {
-      if (!queue) speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(str);
       u.voice = plVoice; u.lang = plVoice.lang; const vc = VOICES[who || ''] || VOICES['']; u.rate = vc[0]; u.pitch = vc[1]; u.volume = 1;
+      const done = () => { talking = false; clearTimeout(talkTimer); };
+      u.onend = done; u.onerror = done;
+      talking = true; clearTimeout(talkTimer);
+      talkTimer = setTimeout(done, 1500 + str.length * 110 / vc[0]);     // zabezpieczenie, gdyby przeglądarka nie zgłosiła końca
       speechSynthesis.speak(u);
     } catch (e) { /* */ }
   }
-  function hush() { if (hasTts) try { speechSynthesis.cancel(); } catch (e) { /* */ } }
+  function hush() { talking = false; clearTimeout(talkTimer); if (hasTts) try { speechSynthesis.cancel(); } catch (e) { /* */ } }
   function toggleLektor() { lektor = !lektor; LS.set('lektor', lektor); if (!lektor) hush(); else speak('Lektor włączony.'); }
 
   function unlock(id) {
@@ -1956,6 +1976,8 @@
         ctx.fillStyle = '#9aa7b4'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4;
         ctx.fillRect(x - 13, -10, 26, y1 + 10); ctx.strokeRect(x - 13, -10, 26, y1 + 10);
         for (let y = 60; y < y1 - 30; y += 170) { ctx.fillStyle = '#6e7a86'; ctx.fillRect(x - 17, y, 34, 12); ctx.strokeRect(x - 17, y, 34, 12); }
+      } else if (kind === 'thread') {
+        ctx.strokeStyle = '#e8e8e8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, -10); ctx.lineTo(x, y1 + 40); ctx.stroke();
       } else if (kind === 'chain') {
         ctx.lineWidth = 4; ctx.strokeStyle = '#1b1714'; ctx.fillStyle = '#8a8f96';
         for (let y = -6, i = 0; y < y1; y += 15, i++) {
@@ -2113,6 +2135,7 @@
     for (let i = 0; i < 2; i++) draw('tlo/hala_podloga', Math.floor(floorX + i * W) - i * 0.5, 740, 1);
     for (let i = 0; i < 2; i++) drawClock(Math.floor(wallX + i * W) - i * 0.5 + 720, 250);
     if (CAL.xmas && state !== 'title') drawXmasLights(t);
+    if (CAL.halloween && state !== 'title') drawHalloween(t);
     // Grażyna zagląda przez okno (zza szyby)
     if (gz && gz.mode === 'okno') drawGrazynaWindow();
     for (const ph of photos) {
@@ -2273,7 +2296,7 @@
     }
     for (const d of donuts) {
       ctx.save(); ctx.translate(d.x + d.w / 2, d.y + d.h / 2 + Math.sin(t * 4 + d.ph) * 8); ctx.rotate(Math.sin(d.rot) * 0.3);
-      ctx.drawImage(sprite('ui/paczek', ITEM_S), -d.w / 2, -d.h / 2, d.w, d.h); ctx.restore();
+      ctx.drawImage(sprite(TREAT, ITEM_S), -d.w / 2, -d.h / 2, d.w, d.h); ctx.restore();
     }
     if (env) {
       const by = Math.sin(t * 3) * 12, g = glow('ui/koperta', ITEM_S);
@@ -2289,9 +2312,9 @@
       ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.beginPath(); ctx.ellipse(M.x + 20, FEET_Y + 4, 62 * (1 - lf * 0.5), 10 * (1 - lf * 0.5), 0, 0, Math.PI * 2); ctx.fill();
       const mox = M.x - 205 * S, moy = M.y - 574 * S + (M.air ? 0 : Math.abs(Math.sin(M.anim * 11)) * -5);
       draw(mk, mox, moy, S);
-      if (CAL.xmas) { const hd = HEADS[mk.replace('postac/kolega_', '')] || HEADS.stoi;
+      if (MIETEK_HAT) { const hd = HEADS[mk.replace('postac/kolega_', '')] || HEADS.stoi;
         ctx.save(); ctx.translate(mox + hd[0] * S, moy + hd[1] * S); ctx.rotate(hd[2] * Math.PI / 180);
-        ctx.drawImage(sprite('ui/glowa_mikolaj', S), -130 * S, -190 * S, 260 * S, 260 * S); ctx.restore(); }
+        ctx.drawImage(sprite(MIETEK_HAT, S), -130 * S, -190 * S, 260 * S, 260 * S); ctx.restore(); }
       if (M.t < 2.6) {          // wbiega z okrzykiem
         const sx = Math.max(220, Math.min(W - 220, M.x + 10)), sc = 1 + Math.max(0, 0.3 - M.t) * 1.5;
         outlined('MAM POLER W ŻYŁACH!', sx, M.y - 400, 36 * sc, '#ffffff');
@@ -2424,6 +2447,31 @@
       outlined(prez.bad ? '*marszczy brwi*' : '*kiwa głową*', base + 30, fy - 330, 24, prez.bad ? '#ff9a8a' : '#d8d4cc');
   }
   // święta: girlanda lampek na ścianie
+  // Halloween: pajęczyny pod sufitem, dynie na parapetach, nietoperze
+  function drawHalloween(t) {
+    const off = ((wallX % 520) + 520) % 520 - 520;
+    for (let x0 = off; x0 < W + 520; x0 += 520) {
+      // pajęczyna w rogu
+      ctx.save(); ctx.translate(x0 + 40, 92); ctx.strokeStyle = 'rgba(240,240,240,0.75)'; ctx.lineWidth = 2;
+      for (let a = 0; a <= 4; a++) { const an = a * Math.PI / 8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(an) * 110, Math.sin(an) * 110); ctx.stroke(); }
+      for (let r = 25; r <= 100; r += 25) { ctx.beginPath(); for (let a = 0; a <= 4; a++) { const an = a * Math.PI / 8, rr = r - (a % 2) * 5; if (a) ctx.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); else ctx.moveTo(rr, 0); } ctx.stroke(); }
+      ctx.restore();
+      // świecąca dynia
+      const px = x0 + 300, py = 640, k = 0.42, a = IMG['ui/dynia'];
+      const gr = ctx.createRadialGradient(px + a.w * k / 2, py + a.h * k / 2, 10, px + a.w * k / 2, py + a.h * k / 2, 90);
+      gr.addColorStop(0, `rgba(255,190,60,${0.45 + 0.15 * Math.sin(t * 9 + x0)})`); gr.addColorStop(1, 'rgba(255,190,60,0)');
+      ctx.fillStyle = gr; ctx.fillRect(px - 60, py - 60, a.w * k + 120, a.h * k + 120);
+      draw('ui/dynia', px, py, k);
+    }
+    // nietoperze
+    for (let i = 0; i < 4; i++) {
+      const x = ((t * (90 + i * 25) + i * 430) % (W + 200)) - 100, y = 170 + i * 45 + Math.sin(t * 3 + i) * 25, f = Math.sin(t * 18 + i) * 10;
+      ctx.fillStyle = '#1b1714'; ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x - 14, y - 10 - f, x - 30, y - 4 - f); ctx.quadraticCurveTo(x - 20, y + 2, x - 14, y + 6); ctx.lineTo(x, y + 4);
+      ctx.lineTo(x + 14, y + 6); ctx.quadraticCurveTo(x + 20, y + 2, x + 30, y - 4 - f); ctx.quadraticCurveTo(x + 14, y - 10 - f, x, y); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y + 2, 6, 0, Math.PI * 2); ctx.fill();
+    }
+  }
   function drawXmasLights(t) {
     const off = ((wallX * 1) % 240 + 240) % 240 - 240, cols = ['#e1302b', '#f2c230', '#4cc35a', '#4aa8ff'];
     for (let x0 = off; x0 < W + 240; x0 += 240) {
@@ -2639,8 +2687,8 @@
       ['Zdjęcie ZASŁUŻONY / medal:', 'po 60 włączonych / po 110 minionych maszynach.'],
       ['Fajrant (co ok. 67 maszyn):', 'podsumowanie zmiany, potem tempo +5%. Po trzecim: nadgodziny nocą.']]],
     ['KLIMATYZACJA (co 25–35 maszyn)', [
-      ['Mróz (−5°C, 6 s):', 'wszyscy zakładają granatowe bluzy, maszyny pokrywa szron. Po skoku ślizgasz się po lodzie, z sufitu zwisają sople (ślizg pod nimi). Każda maszyna +1.'],
-      ['Upał (+45°C, 6 s):', 'wszystko idzie wolniej, a podłoga się topi i klei (jeszcze wolniej).'],
+      ['Mróz (−5°C, 10 s):', 'wszyscy zakładają granatowe bluzy, maszyny pokrywa szron. Po skoku ślizgasz się po lodzie, z sufitu zwisają sople (ślizg pod nimi). Każda maszyna +1.'],
+      ['Upał (+45°C, 10 s):', 'wszystko idzie wolniej, a podłoga się topi i klei (jeszcze wolniej).'],
       ['Drzemka w upale:', 'operator zasypia na stojąco przy maszynie - stuknij, żeby go obudzić, inaczej maszyna przepada.'],
       ['Zimna woda:', 'w upale łap w skoku butelkę: +1 i 5 s chłodku bez spowolnień.'],
       ['Bez uderzenia:', 'przetrwaj mróz albo upał bez uderzenia, a w szafce czeka nowa bluza.']]],
@@ -2651,7 +2699,7 @@
       ['Osiągnięcia:', 'jest ich 12. Szafka: czapki, klapki, kubki, naklejki gangu i bluzy do odblokowania za wyniki i łączną liczbę maszyn.'],
       ['Pracownik Miesiąca:', 'tablica wyników zapisuje się na tym urządzeniu.'],
       ['Pochwal się:', 'obrazek z wynikiem i protokołem powypadkowym do wysłania znajomym.'],
-      ['Kalendarz:', 'w grudniu gra jest świąteczna, 1 kwietnia przeszkody jadą w drugą stronę, w tłusty czwartek przez całą grę lecą pączki.']]],
+      ['Kalendarz:', 'w grudniu gra jest świąteczna, w tłusty czwartek przez całą grę lecą pączki, w tygodniu przed Wielkanocą łapiesz pisanki, 1 kwietnia przeszkody jadą w drugą stronę, a w październiku jest Halloween (dynie, nietoperze, pająk z BHP i cukierki).']]],
   ];
   let helpOpen = false, helpPage = 0;
   const helpBtns = () => [{ id: 'hprev', x: 60, y: 806, w: 250, h: 74 }, { id: 'hclose', x: 620, y: 806, w: 360, h: 74 }, { id: 'hnext', x: 1290, y: 806, w: 250, h: 74 }];
@@ -2886,7 +2934,7 @@
       ry += 40;
     }
     if (djT > 0) { outlined('PODWÓJNY SKOK ' + Math.ceil(djT) + ' s', W - 28, ry, 24, '#7fd3ff', 'right'); ry += 34; }
-    if (fatT > 0) { outlined('PO PĄCZKACH ' + Math.ceil(fatT) + ' s', W - 28, ry, 24, '#ff9ec7', 'right'); ry += 34; }
+    if (fatT > 0) { outlined(TREAT_TXT[2] + ' ' + Math.ceil(fatT) + ' s', W - 28, ry, 24, '#ff9ec7', 'right'); ry += 34; }
     if (slipT > 0) { outlined('ŚLIZG ' + Math.ceil(slipT) + ' s', W - 28, ry, 24, '#5ad1c4', 'right'); ry += 34; }
     if (klima && klima.t < KLIMA_TIME) {
       const c = klima.kind === 'zimno', temp = Math.round(21 + ((c ? -5 : 45) - 21) * klimaK);

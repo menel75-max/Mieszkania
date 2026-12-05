@@ -311,6 +311,43 @@ def glowa_nauszniki():
     return _head_item(s, "Nauszniki")
 
 
+def jajko():
+    """Pisanka (Wielkanoc) - zamiast pączka."""
+    s = f'<path d="M 50,6 C 82,6 96,60 96,86 C 96,116 76,134 50,134 C 24,134 4,116 4,86 C 4,60 18,6 50,6 Z" fill="#ff9ec7" stroke="{INK}" stroke-width="{W}"/>'
+    s += f'<path d="M 8,64 C 30,54 70,54 92,64 L 95,80 C 70,70 30,70 5,80 Z" fill="#f2c230" stroke="{INK}" stroke-width="3"/>'
+    s += f'<path d="M 6,98 C 30,88 70,88 94,98 L 92,110 C 70,102 30,102 8,110 Z" fill="#4cc35a" stroke="{INK}" stroke-width="3"/>'
+    for x, y in ((30, 34), (50, 24), (70, 34), (40, 122), (62, 122)):
+        s += f'<circle cx="{x}" cy="{y}" r="5" fill="#2f6fd6" stroke="{INK}" stroke-width="2"/>'
+    for x in (20, 40, 60, 80):
+        s += f'<path d="M {x-6},84 L {x},76 L {x+6},84" fill="none" stroke="#ffffff" stroke-width="3"/>'
+    s += path("M 26,30 C 30,20 36,16 42,14", sw=0, extra='stroke="#ffffff" stroke-width="5" opacity="0.7"')
+    return svg(100, 140, s, "Pisanka")
+
+
+def cukierek():
+    """Cukierek (Halloween) - zamiast pączka."""
+    s = path("M 34,46 L 4,22 L 10,50 L 2,78 L 34,58 Z", "#e35bd8", W - 1)
+    s += path("M 106,46 L 136,22 L 130,50 L 138,78 L 106,58 Z", "#e35bd8", W - 1)
+    s += f'<ellipse cx="70" cy="52" rx="40" ry="30" fill="#ff8a1e" stroke="{INK}" stroke-width="{W}"/>'
+    for x in (48, 66, 84):
+        s += path(f"M {x},26 C {x+10},40 {x-6},62 {x+6},80", sw=0, extra='stroke="#1b1714" stroke-width="5" fill="none"')
+    s += path("M 46,38 C 52,32 60,30 66,30", sw=0, extra='stroke="#ffffff" stroke-width="5" opacity="0.7"')
+    return svg(140, 100, s, "Cukierek")
+
+
+def dynia():
+    """Dynia z wyciętą buzią (Halloween)."""
+    s = path("M 92,30 C 92,16 100,8 112,4 L 116,14 C 106,18 104,24 104,32 Z", "#4a7a3a", 4)
+    for cx, rx in ((60, 46), (140, 46), (100, 50)):
+        s += f'<ellipse cx="{cx}" cy="96" rx="{rx}" ry="66" fill="#f07a1a" stroke="{INK}" stroke-width="{W}"/>'
+    s += f'<ellipse cx="100" cy="96" rx="34" ry="64" fill="#f58a2a" stroke="{INK}" stroke-width="3"/>'
+    s += poly([(48, 82), (82, 82), (66, 56)], "#ffd84d", 4)
+    s += poly([(118, 82), (152, 82), (134, 56)], "#ffd84d", 4)
+    s += poly([(92, 104), (108, 104), (100, 90)], "#ffd84d", 3)
+    s += path("M 40,116 L 56,132 L 68,118 L 82,136 L 100,120 L 118,136 L 132,118 L 144,132 L 160,116 C 140,150 60,150 40,116 Z", "#ffd84d", 4)
+    return svg(200, 170, s, "Dynia")
+
+
 def glowa_mikolaj():
     s = path("M -20,-148 C -60,-162 -104,-140 -114,-98 L -96,-94 C -86,-122 -54,-134 -4,-124 Z", "#c42a25", W)
     s += path("M -74,-62 C -76,-128 -10,-160 40,-140 C 70,-128 84,-100 80,-68 Z", "#d6312b", W)
@@ -327,9 +364,36 @@ def glowa_korona():
     return _head_item(s, "Papierowa korona Legendy")
 
 
+def glowa_dynia():
+    """Dynia zamiast czapki (Halloween, Mietek)."""
+    s = path("M -6,-170 C -6,-178 0,-184 8,-188 L 12,-180 C 6,-176 4,-172 4,-166 Z", "#4a7a3a", 4)
+    for cx, rx in ((-34, 40), (34, 40), (0, 44)):
+        s += f'<ellipse cx="{cx}" cy="-112" rx="{rx}" ry="56" fill="#f07a1a" stroke="{INK}" stroke-width="{W}"/>'
+    s += poly([(-50, -122), (-22, -122), (-36, -144)], "#ffd84d", 4)
+    s += poly([(22, -122), (50, -122), (36, -144)], "#ffd84d", 4)
+    s += path("M -44,-98 L -30,-86 L -18,-98 L 0,-84 L 18,-98 L 30,-86 L 44,-98 C 30,-68 -30,-68 -44,-98 Z", "#ffd84d", 4)
+    return _head_item(s, "Dynia na głowie")
+
+
+def glowa_uszy():
+    """Uszy zajączka (Wielkanoc, Mietek)."""
+    s = ""
+    for sx, rot in ((-1, -14), (1, 12)):
+        s += (f'<g transform="translate({sx*30},-104) rotate({rot})">'
+              f'<ellipse cx="0" cy="-34" rx="19" ry="48" fill="#ffffff" stroke="{INK}" stroke-width="{W}"/>'
+              f'<ellipse cx="0" cy="-30" rx="8" ry="34" fill="#ff9ec7"/></g>')
+    s += path("M -62,-92 C -30,-114 30,-114 62,-92", sw=10)
+    return _head_item(s, "Uszy zajączka")
+
+
 if __name__ == "__main__":
     for name, fn in (("glowa_kask", glowa_kask), ("glowa_czapka", glowa_czapka), ("glowa_gogle", glowa_gogle),
-                     ("glowa_nauszniki", glowa_nauszniki), ("glowa_korona", glowa_korona), ("glowa_mikolaj", glowa_mikolaj)):
+                     ("glowa_nauszniki", glowa_nauszniki), ("glowa_korona", glowa_korona), ("glowa_mikolaj", glowa_mikolaj),
+                     ("glowa_dynia", glowa_dynia), ("glowa_uszy", glowa_uszy)):
         with open(os.path.join(OUT, name + ".svg"), "w", encoding="utf-8") as f:
             f.write(fn())
         print("zapisano", name + ".svg")
+    for name, content in (("jajko.svg", jajko()), ("cukierek.svg", cukierek()), ("dynia.svg", dynia())):
+        with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
+            f.write(content)
+        print("zapisano", name)
