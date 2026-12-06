@@ -464,6 +464,36 @@ def pose_run2():
     return svg(b, "Operator CNC - biegnie (klatka 2)")
 
 
+def pose_run3():
+    """Trzecia klatka biegu - lustro klatki 1: dalsza noga z przodu, bliższa wyrzucona do tyłu."""
+    hip, rot, hr = (196, 396), 16, 16
+    SB, SF = tf(hip, rot, (-14, -114)), tf(hip, rot, (30, -110))
+    b = speed_lines() + shadow(220, 110)
+    b += arm(SB, (SB[0]-56, SB[1]+48), (SB[0]-98, SB[1]+10), "fist")      # do tyłu
+    b += leg((184, 412), (246, 452), (242, 536), 6)                       # dalsza noga ląduje z przodu
+    b += torso(hip, rot)
+    b += leg((218, 408), (168, 454), (114, 486), -42)                     # bliższa noga z tyłu
+    b += neck_collar(hip, rot)
+    b += head(head_on_neck(hip, rot, hr), hr, "angry")
+    b += arm(SF, (SF[0]+52, SF[1]+64), (SF[0]+102, SF[1]+30), "fist")     # do przodu
+    return svg(b, "Operator CNC - biegnie (klatka 3)")
+
+
+def pose_run4():
+    """Czwarta klatka biegu - lustro klatki 2: dalsza noga podporowa, bliższa zgięta z tyłu."""
+    hip, rot, hr = (196, 384), 14, 14
+    SB, SF = tf(hip, rot, (-14, -114)), tf(hip, rot, (30, -110))
+    b = speed_lines() + shadow(220, 90)
+    b += arm(SB, (SB[0]+12, SB[1]+70), (SB[0]+56, SB[1]+66), "fist")      # w połowie drogi do przodu
+    b += leg((184, 400), (222, 454), (208, 536), 4)                       # dalsza noga podporowa
+    b += torso(hip, rot)
+    b += leg((218, 396), (176, 452), (128, 428), -62)                     # bliższa noga zgięta z tyłu
+    b += neck_collar(hip, rot)
+    b += head(head_on_neck(hip, rot, hr), hr, "angry")
+    b += arm(SF, (SF[0]-20, SF[1]+68), (SF[0]-56, SF[1]+56), "fist")      # w połowie drogi do tyłu
+    return svg(b, "Operator CNC - biegnie (klatka 4)")
+
+
 def pose_jump():
     hip, rot, hr = (200, 340), -4, -6
     SB, SF = tf(hip, rot, (-20, -116)), tf(hip, rot, (32, -114))
@@ -523,7 +553,7 @@ def pose_sleep():
 
 
 if __name__ == "__main__":
-    for name, fn in (("stoi", pose_stand), ("biegnie", pose_run), ("biegnie2", pose_run2), ("skacze", pose_jump),
+    for name, fn in (("stoi", pose_stand), ("biegnie", pose_run), ("biegnie2", pose_run2), ("biegnie3", pose_run3), ("biegnie4", pose_run4), ("skacze", pose_jump),
                      ("pali", lambda: pose_treat("pali")), ("pije", lambda: pose_treat("pije")),
                      ("myje", pose_wash), ("spi", pose_sleep)):
         with open(os.path.join(OUT, f"{name}.svg"), "w", encoding="utf-8") as f:

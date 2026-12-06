@@ -378,7 +378,7 @@ if __name__ == "__main__":
         f.write(zasluzony())
     print("zapisano ../tlo/zasluzony.svg")
 
-    POSES = {"stoi": g.pose_stand, "biegnie": g.pose_run, "biegnie2": g.pose_run2, "skacze": g.pose_jump,
+    POSES = {"stoi": g.pose_stand, "biegnie": g.pose_run, "biegnie2": g.pose_run2, "biegnie3": g.pose_run3, "biegnie4": g.pose_run4, "skacze": g.pose_jump,
              "pali": lambda: g.pose_treat("pali"), "pije": lambda: g.pose_treat("pije"),
              "myje": g.pose_wash, "spi": g.pose_sleep}
     # operatorka: blond kucyk, bez zarostu i bez czerwonego nochala
@@ -392,7 +392,7 @@ if __name__ == "__main__":
     # kolega z drugiej zmiany: rudy, z wąsem, w niebieskim kombinezonie
     g.FEMALE, g.MUSTACHE, g.HAIR = False, True, "#a8582c"
     g.SHIRT, g.PANTS, g.NOSE = "#5b8fd6", "#3a5f9e", "#e88a70"
-    for name in ("biegnie", "biegnie2", "skacze"):
+    for name in ("biegnie", "biegnie2", "biegnie3", "biegnie4", "skacze"):
         with open(os.path.join(OUT, f"kolega_{name}.svg"), "w", encoding="utf-8") as f:
             f.write(POSES[name]().replace("Operator CNC", "Kolega z drugiej zmiany"))
     print("zapisano kolega_*.svg")
