@@ -8,21 +8,21 @@ const val = (v) => (v && typeof v === 'object' ? v.value ?? v.amount ?? v.total 
 export function parseGethome(state) {
   const list = state?.offerList?.offers?.offers || [];
   return list.map((x) => {
+    const p = x.property || {};
     const price = val(x.price) ?? pick(x, /^(price|total_price|price_value)$/i);
-    const area = val(x.size) ?? val(x.area) ?? pick(x, /^(size|area|surface|size_value)$/i);
+    const area = p.size ?? val(x.size) ?? val(x.area);
     const slug = x.slug || pick(x, /slug/i);
-    const loc = x.location || {};
     return {
-      sourceId: String(x.id ?? x.uuid ?? slug),
+      sourceId: String(x.id ?? slug),
       url: slug ? `https://gethome.pl/oferta/${slug}/` : null,
-      title: x.name || x.title || pick(x, /title|name/i),
+      title: x.name || x.title || null,
       description: x.description,
       price,
       area,
-      rooms: x.room_number ?? x.rooms ?? pick(x, /room/i),
-      floor: x.floor ?? pick(x, /^floor$/i),
-      street: loc.street?.name || loc.street || null,
-      locality: [loc.city?.name, loc.town?.name, loc.name, loc.short_name, typeof loc === 'string' ? loc : null, x.location_name, JSON.stringify(loc)].filter(Boolean).join(' '),
+      rooms: p.room_number ?? x.room_number ?? x.rooms,
+      floor: p.floor ?? x.floor,
+      street: p.address_details?.street || null,
+      locality: p.address_details?.city || p.location?.short_name || '',
       lat: x.coordinates?.lat,
       lng: x.coordinates?.lon,
       image: x.pictures?.[0]?.o_img_500 || null,

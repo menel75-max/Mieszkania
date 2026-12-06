@@ -176,7 +176,7 @@ test('Sprzedajemy: tylko mieszkania na sprzedaż z miasta', () => {
 });
 
 test('Gethome: oferty ze stanu strony', () => {
-  const st = { offerList: { offers: { pageCount: 1, offers: [{ id: 'a1', slug: 'sprzedam-mieszkanie-miedzyrzec-podlaski-brzeska-49m2-2112281', price: { total: 299000 }, size: 48.8, room_number: 2, floor: 0,
+  const st = { offerList: { offers: { pageCount: 1, offers: [{ id: 'a1', slug: 'sprzedam-mieszkanie-miedzyrzec-podlaski-brzeska-49m2-2112281', price: { total: 299000 }, property: { size: 48.8, room_number: 2, floor: 0, address_details: { city: 'Międzyrzec Podlaski', street: 'Brzeska' } },
     coordinates: { lon: 22.8, lat: 51.99 }, created_at: '2025-08-22T12:32:10Z', description: 'opis', pictures: [{ o_img_500: 'https://thumbs.gethome.pl/x.jpg' }], agency: { name: 'SBN' } }] } } };
   const [o] = parseGethome(st);
   assert.equal(o.url, 'https://gethome.pl/oferta/sprzedam-mieszkanie-miedzyrzec-podlaski-brzeska-49m2-2112281/');
@@ -185,4 +185,5 @@ test('Gethome: oferty ze stanu strony', () => {
   assert.equal(n.area, 48.8);
   assert.equal(n.rooms, 2);
   assert.equal(n.floor, 0);
+  assert.equal(n.street, 'Brzeska');
 });
