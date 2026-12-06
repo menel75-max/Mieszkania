@@ -32,51 +32,49 @@ function findArr(o, pred, path = '$', seen = new Set()) {
   return null;
 }
 
-// 1) Gethome: tablica ofert w __INITIAL_STATE__
+
+// Runda 4
 {
   const html = await get('https://gethome.pl/mieszkania/na-sprzedaz/radzyn-podlaski/');
   const st = windowJson(html, 'window.__INITIAL_STATE__');
-  console.log(`state keys: ${st ? Object.keys(st).join(',') : 'brak'}`);
-  const r = st && findArr(st, (x) => Object.keys(x).some((k) => /price/i.test(k)) && Object.keys(x).some((k) => /area|size|rooms|slug|id/i.test(k)));
-  if (r) { console.log(`oferty @ ${r[0]} n=${r[1].length}`); out('oferta[0]', JSON.stringify(r[1][0]), 3500); console.log('miasta: ' + r[1].map((x) => JSON.stringify(x).match(/"(?:city|town|locality)[^"]*":"([^"]+)"/)?.[1]).join(' | ')); }
+  const ol = st?.offerList;
+  out('offerList', JSON.stringify(ol).slice(0, 300), 300);
+  const r = findArr(ol, (x) => typeof x === 'object' && Object.keys(x).length > 5);
+  if (r) { console.log(`oferty @ ${r[0]} n=${r[1].length}`); out('oferta[0]', JSON.stringify(r[1][0]), 4000); }
 }
-// 2) Lento: karta oferty
 {
-  const html = await get('https://radzyn-podlaski.lento.pl/nieruchomosci/mieszkania/sprzedaz.html');
-  const s = strip(html);
-  const i = s.search(/href="https:\/\/radzyn-podlaski\.lento\.pl\/[^"]+,\d+\.html"/);
-  out(`karta @${i}`, s.slice(Math.max(0, i - 1500), i + 2500), 4000);
-  console.log('linki: ' + [...new Set([...html.matchAll(/href="(https:\/\/[a-z-]+\.lento\.pl\/[^"]+,\d+\.html)"/g)].map((m) => m[1]))].join(' | '));
+  const html = await get('https://m.szybko.pl/l/na-sprzedaz/mieszkanie/miedzyrzec-podlaski');
+  console.log('not-found: ' + html.includes('not-found'));
 }
-// 3) Szybko: lista /o/ z miastami
+for (const u of ['https://sprzedajemy.pl/radzyn-podlaski/nieruchomosci/mieszkania', 'https://sprzedajemy.pl/radzyn-podlaski/nieruchomosci']) {
+  const html = await get(u);
+  const s = strip(html); const i = s.search(/href="\/[a-z0-9-]+-nr\d+"/);
+  console.log('oferty: ' + [...new Set([...html.matchAll(/href="(\/[^"]+-nr\d+)"/g)].map((m) => m[1]))].slice(0, 12).join(' | '));
+  if (i > 0) out('karta', s.slice(Math.max(0, i - 600), i + 2200), 2800);
+}
 {
-  const html = await get('https://m.szybko.pl/l/na-sprzedaz/mieszkanie/radzyn-podlaski');
-  console.log('oferty: ' + [...new Set([...html.matchAll(/href="([^"]*\/o\/na-sprzedaz\/[^"]+)"/g)].map((m) => decodeURIComponent(m[1])))].slice(0, 25).join(' | '));
-  const s = strip(html); const i = s.search(/\/o\/na-sprzedaz\//);
-  out(`karta @${i}`, s.slice(Math.max(0, i - 800), i + 2000), 2800);
+  const html = await get('https://sprzedawacz.pl/nieruchomosci/mieszkania/sprzedaz/?q=Radzy%C5%84+Podlaski');
+  const s = strip(html); const i = s.search(/href="https:\/\/sprzedawacz\.pl\/ogloszenia\//);
+  console.log('oferty: ' + [...new Set([...html.matchAll(/href="(https:\/\/sprzedawacz\.pl\/ogloszenia\/[^"]+)"/g)].map((m) => m[1]))].slice(0, 12).join(' | '));
+  out('karta', s.slice(Math.max(0, i - 800), i + 2200), 3000);
 }
-// 4) WGN: czy są oferty z miasta
-for (const u of ['https://wgn.pl/sprzedaz/mieszkanie/radzyn-podlaski', 'https://wgn.pl/sprzedaz/mieszkanie/miedzyrzec-podlaski']) {
-  const html = await get(u);
-  for (const m of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)) if (m[2].length > 3000) console.log(`  -- script ${m[1].trim().slice(0, 60)} len=${m[2].length}: ${redact(m[2].slice(0, 200)).replace(/\s+/g, ' ')}`);
-  console.log('oferty: ' + [...new Set([...html.matchAll(/href="([^"]*\/(?:oferta|nieruchomosc|sprzedaz\/mieszkanie\/[^"]+\/)[^"]*\d{4,}[^"]*)"/g)].map((m) => m[1]))].slice(0, 15).join(' | '));
-  const s = strip(html); const i = s.search(/ zł/);
-  out(`fragment @${i}`, s.slice(Math.max(0, i - 1500), i + 1200), 2700);
+{
+  const html = await get('https://www.krn.pl/mieszkania/sprzedaz/miedzyrzec-podlaski');
+  const s = strip(html); const i = s.search(/href="https:\/\/www\.krn\.pl\/oferta\//);
+  console.log('oferty: ' + [...new Set([...html.matchAll(/href="(https:\/\/www\.krn\.pl\/oferta\/[^"]+)"/g)].map((m) => m[1]))].slice(0, 12).join(' | '));
+  if (i > 0) out('karta', s.slice(Math.max(0, i - 800), i + 2200), 3000);
 }
-// 5) Wzorce adresów pozostałych serwisów
-for (const u of [
-  'https://sprzedajemy.pl/radzyn-podlaski/nieruchomosci/mieszkania/sprzedaz',
-  'https://sprzedajemy.pl/miedzyrzec-podlaski/nieruchomosci/mieszkania/sprzedaz',
-  'https://sprzedawacz.pl/nieruchomosci/mieszkania/sprzedaz/radzyn-podlaski/',
-  'https://sprzedawacz.pl/nieruchomosci/mieszkania/sprzedaz/?q=Radzy%C5%84+Podlaski',
-  'https://www.krn.pl/mieszkania/sprzedaz/radzyn-podlaski',
-  'https://nieruchomosciowi.pl/oferty/radzyn-podlaski/mieszkania/na-sprzedaz',
-  'https://nieruchomosciowi.pl/oferty/miedzyrzec-podlaski/mieszkania/na-sprzedaz',
-  'https://domplace.pl/sprzedaz/mieszkanie/radzyn-podlaski',
-  'https://freedom.pl/mieszkania/radzyn-podlaski/lu/', 'https://freedom.pl/mieszkania/miedzyrzec-podlaski/lu/', 'https://freedom.pl/mieszkania/miedzyrzec-podlaski/lb/',
-]) {
+{
+  const html = await get('https://domplace.pl/wyniki/sprzedaz/mieszkanie/lubelskie/radzynski/radzyn-podlaski');
+  console.log('oferty: ' + [...new Set([...html.matchAll(/href="(\/ogloszenie\/[^"]+)"/g)].map((m) => m[1]))].slice(0, 12).join(' | '));
+  for (const m of html.matchAll(/<script[^>]*ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) out('JSON-LD', m[1].replace(/\s+/g, ' '), 2000);
+  const s = strip(html); const i = s.search(/href="\/ogloszenie\//);
+  if (i > 0) out('karta', s.slice(Math.max(0, i - 800), i + 2000), 2800);
+}
+for (const u of ['https://freedom.pl/mieszkania/radzyn-podlaski/lu/', 'https://freedom.pl/mieszkania/miedzyrzec-podlaski/lu/']) {
   const html = await get(u);
-  const f = fold(strip(html));
-  const i = f.search(/(radzyn|miedzyrzec) podl/);
-  if (i >= 0) out('wokół nazwy', strip(html).slice(Math.max(0, i - 300), i + 500), 800);
+  console.log('oferty: ' + [...new Set([...html.matchAll(/href="(https:\/\/freedom\.pl\/oferta\/[^"]+)"/g)].map((m) => m[1]))].slice(0, 12).join(' | '));
+  for (const m of html.matchAll(/<script[^>]*ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) if (/Offer|Product|Residence|Apartment/.test(m[1])) out('JSON-LD', m[1].replace(/\s+/g, ' '), 1500);
+  const s = strip(html); const i = s.search(/href="https:\/\/freedom\.pl\/oferta\/[^"]*(radzyn|miedzyrzec)/);
+  if (i > 0) out('karta', s.slice(Math.max(0, i - 1200), i + 2000), 3200);
 }
