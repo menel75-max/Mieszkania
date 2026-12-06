@@ -112,6 +112,8 @@
     tasma_nisko: ['potknął się o taśmę rozciągniętą przez wariata z BHP', 'potknęła się o taśmę rozciągniętą przez wariata z BHP'],
     tasma_wysoko: ['wbiegł w taśmę rozciągniętą przez wariata z BHP', 'wbiegła w taśmę rozciągniętą przez wariata z BHP'],
     suwnica: ['wszedł pod ładunek suwnicy', 'weszła pod ładunek suwnicy'],
+    mokra_podloga: ['wbiegł na świeżo umytą podłogę, choć sprzątaczka ostrzegała', 'wbiegła na świeżo umytą podłogę, choć sprzątaczka ostrzegała'],
+    skrzynka_soczewek: ['wpadł na kolegę niosącego skrzynkę soczewek', 'wpadła na kolegę niosącego skrzynkę soczewek'],
     kabel: ['zaplątał się w zwisające kable 400V', 'zaplątała się w zwisające kable 400V'],
     rura_cieknaca: ['uderzył głową w cieknącą rurę z chłodziwem', 'uderzyła głową w cieknącą rurę z chłodziwem'],
     kubek_kierownika: ['kopnął kubek kierownika (z kawą)', 'kopnęła kubek kierownika (z kawą)'],
@@ -124,7 +126,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.06f';
+  const VERSION = '026.12.07';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -733,6 +735,23 @@
   const RSP_WIN = [0.48, 0.8];              // kiedy stuknięcie jest idealne (s od zatrzymania)
   let rsps = [], rspIn = 0, rspCur = null;
   const rspNear = () => rsps.some(r => !r.done && r.x < W + 1700);
+  // przejście przez halę (w poprzek drogi operatora): sprzątaczka z mopem, kierownik z wycieczką, kolega ze skrzynką soczewek.
+  // Trzeba przytrzymać palec (operator stoi), aż przejdą. Wbiegniesz w nich - kara, przepuścisz - +2.
+  const CROSS_KINDS = ['mop', 'wycieczka', 'skrzynka'];
+  const CROSS_NPC = {
+    mop: [{ k: 'postac/sprzataczka', dx: 0, d: 0, T: 3.4 }],
+    wycieczka: [{ k: 'postac/kierownik_dobry', dx: -40, d: 0, T: 3.0 }, { k: 'postac/gosc', dx: 50, d: 0.5, T: 3.0 }, { k: 'postac/gosc2', dx: -10, d: 1.0, T: 3.0 }],
+    skrzynka: [{ k: 'postac/kolega_niesie', dx: 0, d: 0, T: 2.6 }],
+  };
+  const CROSS_Y0 = MACH_BASE_Y + 4, CROSS_Y1 = H + 90, CROSS_BAND = [FEET_Y - 52, FEET_Y + 46], CROSS_START = 1100;
+  let cross = null, crossIn = 0, crossLast = '', holdStop = false, holdId = -1;
+  const crossNear = () => !!cross && !cross.done && cross.x < W + 1700;
+  const npcY = (c, n) => CROSS_Y0 + (CROSS_Y1 - CROSS_Y0) * Math.max(0, Math.min(1, (c.t - n.d) / n.T));
+  const crossBlocked = c => c.t >= 0 && CROSS_NPC[c.kind].some(n => { const y = npcY(c, n); return y > CROSS_BAND[0] && y < CROSS_BAND[1]; });
+  const crossEndT = c => Math.max(...CROSS_NPC[c.kind].map(n => n.d + n.T * (CROSS_BAND[1] - CROSS_Y0) / (CROSS_Y1 - CROSS_Y0)));
+  // tryb "stój": przejście przed operatorem i żadna maszyna do włączenia po drodze
+  const crossHoldMode = () => !!cross && !cross.done && cross.t >= 0 && cross.x > P.x - 40 && state === 'play'
+    && !machines.some(m => !m.running && !m.missed && m.x + m.w * 0.8 > P.x && m.x < cross.x);
   const PK = () => female ? 'postac/k_' : 'postac/';
   const PORTRAIT = () => female ? 'tlo/zasluzona' : 'tlo/zasluzony';
 
@@ -743,7 +762,7 @@
     env = null; envAt = lrint(60, 110); envDone = false; mietek = null; nextMietekAt = lrint(25, 45); duet = null; nextDuetAt = lrint(40, 70);
     news = null; lastNewsT = -99; donutPending = false; G = { cigs: 0, sleeps: 0, caught: 0, donuts: 0, env: 0, maxStreak: 0, lost: 0, missed: 0 };
     clockMin = 360; rank = ''; shareFile = null; boardPos = -1; NET.pos = -1; passedNames = new Set(); quiz = null; quizDue = false; countT = 0; cards = null; ups = {}; hurtA = 0; hitStop = 0;
-    oplAt = lrint(12, 22); oplDone = false; nyDone = false; nyT = 0; rsps = []; rspIn = lrint(10, 16); rspCur = null; padWear = PAD_WEAR0; pad = null; padFast = false; padTop = false; padSeen = false; padCray = -1;
+    oplAt = lrint(12, 22); oplDone = false; nyDone = false; nyT = 0; rsps = []; rspIn = lrint(10, 16); rspCur = null; cross = null; crossIn = lrint(8, 12); crossLast = ''; holdStop = false; padWear = PAD_WEAR0; pad = null; padFast = false; padTop = false; padSeen = false; padCray = -1;
     audit = null; auditAt = lrint(55, 85); power = null; powerAt = lrint(28, 45); puddles = []; nextPuddleAt = lrint(18, 30); slipT = 0; lens = null;
     shiftNo = 0; shiftMul = 1; shiftStart = { started: 0, missed: 0, streak: 0, score: 0 }; lastHit = ''; lastHitAt = ''; protocol = [];
     rush = null; rushAt = lrint(32, 50); prez = null; prezAt = lrint(70, 85); prezDone = false; dust = null; smokeAt = lrint(24, 40);
@@ -775,6 +794,15 @@
         return x + a.w * MK + lrnd(300, 700);
       }
       rspIn = 2;                                 // coś się dzieje - za chwilę
+    }
+    if (--crossIn <= 0) {
+      if (state === 'play' && passed >= 12 && !cross && !prez && !audit && !rush && !power && nvgT <= 0 && !specials.length && !due && !rspNear()) {
+        const kinds = CROSS_KINDS.filter(k => k !== crossLast), kind = kinds[Math.floor(lr() * kinds.length)];
+        crossLast = kind; crossIn = lrint(12, 20);
+        cross = { kind, x: x + 1100, t: -1, done: false, hit: false, stopped: false };
+        return x + 1100 + 650;
+      }
+      crossIn = 2;
     }
     const def = MACHINES[Math.floor(lr() * MACHINES.length)];
     const a = IMG['maszyny/' + def.id + '_otwarta'];
@@ -933,13 +961,14 @@
     time += dt;
     slowT = Math.max(0, slowT - dt); slipT = Math.max(0, slipT - dt); djT = Math.max(0, djT - dt); fatT = Math.max(0, fatT - dt);
     speed = Math.min(SPEED_CAP, Math.min(SPEED_MAX, SPEED0 + time * ACCEL) * coffeeMul) * (slowT > 0 ? SLOW_MUL : 1) * (fatT > 0 ? FAT_MUL : 1) * (slipT > 0 ? SLIP_MUL : 1) * shiftMul * klimaMul() * (CAL.nowyrok && passed < 15 ? 0.9 : 1);
-    updateGrazyna(dt, speed * dt);
-    const dx = speed * dt;
+    const stopNow = holdStop && !P.air && crossHoldMode();       // przytrzymany palec: operator stoi i przepuszcza
+    const dx = stopNow ? 0 : speed * dt;
+    updateGrazyna(dt, dx);
     wallX = (wallX - dx * 0.45) % W;
     floorX = (floorX - dx) % W;
 
     // gracz
-    P.anim += dt * speed / 480;
+    if (!stopNow) P.anim += dt * speed / 480;
     if (P.air) {
       P.vy += GRAV * dt; P.y += P.vy * dt;
       if (P.y >= FEET_Y) {
@@ -1021,7 +1050,7 @@
 
     // przeszkody
     const fajrantDue = passed >= Math.ceil((shiftNo + 1) * SHIFT_LEN);
-    if (!due && !specials.length && !donutPending && donutT <= 0 && !fajrantDue && nvgT <= 0 && !rspNear()) nextObs -= dx;   // przy pączkach podłoga wolna     // przed Karczerem / materacem droga musi być pusta
+    if (!due && !specials.length && !donutPending && donutT <= 0 && !fajrantDue && nvgT <= 0 && !rspNear() && !crossNear()) nextObs -= dx;   // przy pączkach podłoga wolna     // przed Karczerem / materacem droga musi być pusta
     if (nextObs <= 0) {
       const delay = tryObstacle();
       if (delay > 0) nextObs = delay;                // przesuń za strefę lądowania
@@ -1066,7 +1095,7 @@
     const roadClear = !obstacles.some(o => o.x + o.def.hb[1] * o.w > P.x - 60);
     // myjka staje tak, żeby tuż przed nią była maszyna do umycia
     const washTarget = machines.some(m => { const b0 = m.x + m.def.body[0] * m.w; return b0 > W + 560 && b0 < W + 1100; });
-    if (due && roadClear && !rspNear() && (due === 'spi' || washTarget)) {
+    if (due && roadClear && !rspNear() && !crossNear() && (due === 'spi' || washTarget)) {
       const key = due === 'spi' ? 'ui/materac' : 'ui/karczer', a = IMG[key];
       specials.push({ kind: due, key, x: W + 60, w: a.w * S, h: a.h * S });
       if (due === 'spi') { night = true; nextSleepAt = (Math.floor(passed / NIGHT_AT) + 1) * NIGHT_AT; say('ŚWIATŁA GASNĄ...', W / 2, 260, '#bcd0ff'); }
@@ -1075,6 +1104,7 @@
       due = ''; nextObs = 0;
     }
     if (night && !specials.some(sp => sp.kind === 'spi') && !(pauseT > 0 && pauseKind === 'spi') && passed >= dimUntil) night = false;   // jasno po 10 maszynach
+    if (cross) updateCross(dt, dx);
     for (const r of rsps) {
       r.x -= dx;
       if (!r.seen && r.x < W - 150) {
@@ -1150,7 +1180,7 @@
       say('+20 NA NOWY ROK!', W / 2, 330, '#f2c230'); speak('Szczęśliwego Nowego Roku!', 'boss', false, false, true);
     }
 
-    const free = !specials.length && !due && !locked() && !rspNear();
+    const free = !specials.length && !due && !locked() && !rspNear() && !crossNear();
     // pączkowy czwartek (raz na zmianę): najpierw przestają się pojawiać przeszkody,
     // a pączki lecą dopiero, gdy na podłodze przed operatorem nic już nie stoi
     if (!donutDone && !donutPending && passed >= donutAt && free) {
@@ -1372,7 +1402,7 @@
   // wizytacja prezesa z delegacją (raz na grę): pomyłki kosztują podwójnie
   function updatePrez(dt) {
     // prezes: pierwszy raz od 70 minionej maszyny, potem co jakiś czas (losowo)
-    if (!prez && passed >= prezAt && !specials.length && !due && !audit && !rspNear() && !power && !rush && donutT <= 0 && !donutPending && !klima && !gz && !mietek && !duet && zakazT <= 0 && nvgT <= 0 && !nvgItem) {
+    if (!prez && passed >= prezAt && !specials.length && !due && !audit && !rspNear() && !crossNear() && !power && !rush && donutT <= 0 && !donutPending && !klima && !gz && !mietek && !duet && zakazT <= 0 && nvgT <= 0 && !nvgItem) {
       prez = { t: 0, bad: 0, done: false }; prezDone = true; prezAt = passed + lrint(45, 90);
       announce('WIZYTACJA PREZESA!', 'postac/prezes', 'Uwaga! Prezes na hali!', 'boss');
       setTimeout(() => { if (prez) speak('Zobaczymy, co tu się wyprawia.', 'prezes', true); }, 3200);
@@ -2739,6 +2769,99 @@
     if (kind === 'spi') { snoreT = 0.4; }
     if (kind === 'rsp' && rspCur) { rspCur.spin[rspCur.stop] = clock; rspCur.tap = -1; sfx.machine(); }
   }
+  function updateCross(dt, dx) {
+    const c = cross;
+    c.x -= dx;
+    if (c.t < 0 && c.x - P.x < CROSS_START) {
+      c.t = 0;
+      const sy = MACH_BASE_Y - 330;
+      if (c.kind === 'mop') { sfx.splash(); say('UWAGA, ŚLISKO!', c.x, sy, '#7fd3ff', true); }
+      else if (c.kind === 'wycieczka') { sfx.chime(); say('A TU PAŃSTWO WIDZĄ NASZĄ HALĘ...', c.x, sy, '#f2c230', true); speak('A tu państwo widzą naszą halę.', 'boss', true); }
+      else { sfx.rattle(); say('OSTROŻNIE, SZKŁO!', c.x, sy, '#cfe3ee', true); }
+      if (!LS.get('crossHint', 0)) { LS.set('crossHint', 1); say('PRZYTRZYMAJ PALEC = STÓJ', W / 2, 300, '#f2c230'); }
+    }
+    if (c.t < 0) return;
+    c.t += dt;
+    if (holdStop && !c.done && c.x > P.x) c.stopped = true;
+    if (!c.hit && !c.done && pauseT <= 0 && crossBlocked(c) && Math.abs(c.x - (P.x + 20)) < 100) crossHit(c);
+    if (!c.done && c.t > crossEndT(c)) {
+      c.done = true;
+      if (!c.hit && c.stopped) {
+        score += 2; counterFlash = 0.3; sfx.coin();
+        const txt = c.kind === 'mop' ? 'DZIĘKUJĘ, KOCHANIEŃKI! +2' : c.kind === 'wycieczka' ? 'KULTURALNY PERSONEL! +2' : 'DZIĘKI! +2';
+        say(txt, c.x, MACH_BASE_Y - 330, '#4cc35a', true);
+      }
+    }
+    if (c.done && c.x < -500) cross = null;
+  }
+  function crossHit(c) {
+    c.hit = true;
+    const y = MACH_BASE_Y - 330;
+    if (c.kind === 'wycieczka') {                  // wycieczka: bez soczewki, ale wstyd i kara
+      score = Math.max(0, score - 5); counterFlash = 1.5; sfx.busted(); shake(0.5, 14); hitStop = 0.09;
+      say(female ? 'GDZIE PANI LECI?!' : 'GDZIE PAN LECI?!', c.x - 60, y, '#e1302b', true); say('-5', W - 160, 150, '#e1302b');
+      speak(female ? 'Gdzie pani leci? Przy gościach!' : 'Gdzie pan leci? Przy gościach!', 'boss', true);
+      P.inv = 1.2;
+      return;
+    }
+    if (c.kind === 'mop') {                        // świeżo umyte: poślizg i upadek
+      slipT = 3; P.slipA = 0.7; sfx.splash();
+      say('MOKRA PODŁOGA!', c.x, y, '#7fd3ff', true);
+      hit({ def: { id: 'mokra_podloga' } });
+    } else {                                       // kolega z soczewkami: wszystko się tłucze
+      sfx.glass();
+      burst(c.x, FEET_Y - 140, 26, ['#cfe3ee', '#ffffff', '#a9c6d6'], 420, 260);
+      say('MOJE SOCZEWKI!', c.x, y, '#e1302b', true);
+      hit({ def: { id: 'skrzynka_soczewek' } });
+    }
+  }
+  // podłoga przy przejściu: mokry pas po mopie, linia STOP
+  function drawCrossFloor(t) {
+    const c = cross; if (!c || c.x < -300 || c.x > W + 300) return;
+    if (c.kind === 'mop' && c.t >= 0) {
+      const n = CROSS_NPC.mop[0], y = npcY(c, n), a = c.done ? Math.max(0, 0.5 - (c.t - crossEndT(c)) * 0.2) : 0.5;
+      if (a > 0) {
+        const gr = ctx.createLinearGradient(c.x - 110, 0, c.x + 110, 0);
+        gr.addColorStop(0, 'rgba(150,200,235,0)'); gr.addColorStop(0.5, `rgba(170,215,245,${a})`); gr.addColorStop(1, 'rgba(150,200,235,0)');
+        ctx.fillStyle = gr; ctx.fillRect(c.x - 110, CROSS_Y0, 220, Math.min(H, y) - CROSS_Y0);
+        ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 3;
+        for (let k = 0; k < 4; k++) { const yy = CROSS_Y0 + 20 + k * 34; if (yy < y) { ctx.beginPath(); ctx.moveTo(c.x - 50 + k * 13, yy); ctx.lineTo(c.x - 10 + k * 13, yy + 6); ctx.stroke(); } }
+      }
+      // żółty stojak "UWAGA ŚLISKO" przy maszynach
+      const sx = c.x + 130, sy = MACH_BASE_Y + 6;
+      ctx.fillStyle = '#f2c230'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(sx - 30, sy); ctx.lineTo(sx - 12, sy - 90); ctx.lineTo(sx + 12, sy - 90); ctx.lineTo(sx + 30, sy); ctx.closePath(); ctx.fill(); ctx.stroke();
+      outlined('!', sx, sy - 52, 34, '#1b1714');
+    }
+    if (!c.done && c.t >= 0 && c.x > P.x) {        // linia STOP na podłodze przed przejściem
+      const lx = c.x - 150, on = Math.floor(t * 4) % 2;
+      ctx.fillStyle = on ? '#e1302b' : '#ffffff'; ctx.fillRect(lx - 8, FEET_Y - 34, 16, 56);
+      ctx.fillStyle = 'rgba(225,48,43,0.25)'; ctx.fillRect(lx - 8, CROSS_Y0 + 10, 16, H - CROSS_Y0);
+    }
+  }
+  // postacie przechodzą od maszyn w stronę kamery; za operatorem (back) albo przed nim (front)
+  function drawCrossNpcs(t, front) {
+    const c = cross; if (!c || c.t < 0 || c.x < -300 || c.x > W + 300) return;
+    for (const n of CROSS_NPC[c.kind]) {
+      const y = npcY(c, n); if ((y > FEET_Y) !== front || y > H + 80) continue;
+      const k = S * (0.86 + 0.24 * (y - CROSS_Y0) / (CROSS_Y1 - CROSS_Y0)), walk = c.t > n.d && y < CROSS_Y1;
+      const key = n.k === 'postac/kolega_niesie' ? n.k + (Math.floor(c.t * 4) % 2 + 1) : n.k, a = IMG[key];
+      const bob = walk ? Math.abs(Math.sin(c.t * 7 + n.d)) * -6 : 0, sway = c.kind === 'mop' && walk ? Math.sin(c.t * 5) * 6 : 0;
+      ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.beginPath(); ctx.ellipse(c.x + n.dx, y + 2, 60 * k / S, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.translate(c.x + n.dx, y + bob); ctx.rotate(sway * Math.PI / 180);
+      const fy = a.h === 610 ? 574 : 590;
+      ctx.drawImage(sprite(key, k), -205 * k, -fy * k, a.w * k, a.h * k);
+      ctx.restore();
+    }
+  }
+  // podpowiedź na ekranie: STÓJ / CZEKAJ / WOLNE
+  function drawCrossUi(t) {
+    const c = cross; if (!c || c.hit || state !== 'play' || pauseT > 0) return;
+    if (!crossHoldMode()) return;
+    const blocked = crossBlocked(c) || c.t < CROSS_NPC[c.kind][0].d + 0.7;
+    if (holdStop && !P.air) outlined(blocked ? 'CZEKASZ... TRZYMAJ PALEC' : 'WOLNE! PUŚĆ PALEC', W / 2, 250, 46, blocked ? '#f2c230' : '#4cc35a');
+    else if (blocked) { ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 10); outlined('STÓJ! PRZYTRZYMAJ PALEC', W / 2, 250, 56, '#e1302b'); ctx.globalAlpha = 1; }
+  }
   function rspTap() {
     const r = rspCur; if (!r || r.tap >= 0) return;
     const el = DUR.rsp - pauseT, x = r.x + RSP_SPX[r.stop] * MK;
@@ -3257,6 +3380,7 @@
     }
 
     for (const r of rsps) if (r.x < W + 40 && r.x + r.w > -40) drawRsp(r, t);
+    drawCrossFloor(t);
     // rozlane chłodziwo na podłodze
     for (const pd of puddles) {
       if (pd.x > W + 20 || pd.x + pd.w < -20) continue;
@@ -3394,6 +3518,7 @@
       if (el > 1.2 && el < AUDIT_TIME && Math.floor(el * 1.5) % 4 === 0) outlined('*notuje*', ax + 40, FEET_Y - 345, 24, '#d8d4cc');
     }
 
+    drawCrossNpcs(t, false);
     const sleeping = state === 'play' && pauseT > 0 && pauseKind === 'spi';
     // cień operatora
     const lift = Math.min(1, (FEET_Y - P.y) / 260);
@@ -3409,6 +3534,7 @@
       : (pauseKind === 'kawa' && PAUSE - pauseT > 1.05) ? 'stoi' : pauseKind === 'kawa' ? 'pije' : 'pali';
     else if (P.air) key = 'skacze';
     else if (P.doze > 0) key = 'stoi';
+    else if (state === 'play' && holdStop && crossHoldMode()) key = 'stoi';
     else key = RUN[Math.floor(P.anim * 12) % 4];
     const slipPose = state === 'play' && !P.air && pauseT <= 0 && P.slide <= 0 && P.doze <= 0 && (P.slipA > 0 || P.skid > 60);
     if (slipPose) key = 'skacze';     // poślizg: ręce w górę, przerażona mina
@@ -3460,6 +3586,8 @@
       if (pauseT > 0 && pauseKind === 'oplatek') drawOplatek(t);
     }
 
+    drawCrossNpcs(t, true);
+    drawCrossUi(t);
     // przednie słupki taśmy (bliżej kamery niż operator)
     for (const o of obstacles) if (o.def.tape) drawTapeFront(o);
     if (lens) drawLens(t);
@@ -4111,6 +4239,7 @@
       ['Audyt ISO (10 s):', 'maszyny liczą się podwójnie, ominięta −3. Bez wpadki certyfikat +5.'],
       ['Wizytacja prezesa (od 70 maszyn, 16 s):', 'potem losowo, tylko gdy nic innego się nie dzieje. Pomyłki kosztują podwójnie, bez pomyłek +10.'],
       ['RSP 20 (co 10–16 maszyn):', 'polerka z trzema wrzecionami. Operator sam staje na 1 s przy każdym wrzecionie (+1). Stuknij, gdy kółko jest zielone: +1, za 3 idealne +2. Zużyty pad (pasek PAD): wymiana padu, do +10.'],
+      ['Przejście przez halę (od 12 maszyn):', 'sprzątaczka z mopem, kierownik z wycieczką albo kolega ze skrzynką soczewek. PRZYTRZYMAJ PALEC (albo spację) - operator stoi. Puść, gdy przejdą: +2. Wbiegniesz: mokra podłoga albo stłuczone soczewki = −1 soczewka, wycieczka = −5.'],
       ['Mietek z drugiej zmiany:', 'czasem pomoże włączyć maszynę, a czasem ją podbierze.'],
       ['Zdjęcie ZASŁUŻONY / medal:', 'po 50 włączonych / po 100 minionych maszynach.'],
       ['Fajrant (co 50 maszyn):', 'podsumowanie zmiany i wybór 1 z 3 kart premii. Potem tempo +5%.']]],
@@ -4680,6 +4809,7 @@
     if (fsDown && e.pointerType !== 'mouse') toggleFullscreen();
     fsDown = false;
     if (pad) padUp(e.pointerId);
+    if (holdStop && e.pointerId === holdId) holdStop = false;
     if (btnDown && !isDomUi(e)) {           // przycisk menu / końca zmiany: działa po puszczeniu (udostępnianie wymaga gestu)
       const [gx, gy] = gameXY(e), b = hitBtn(gx, gy);
       if (b && b.id === btnDown) pressBtn(b.id);
@@ -4711,6 +4841,7 @@
     }
     if (cards) { const i = cardBtns().findIndex(b => gx > b.x && gx < b.x + b.w && gy > b.y && gy < b.y + b.h); if (i >= 0) cardPick(i); return; }
     if (quiz) { const i = quizBtns().findIndex(b => gx > b.x && gx < b.x + b.w && gy > b.y && gy < b.y + b.h); if (i >= 0) quizAnswer(i); return; }
+    if (state === 'play' && !quiz && !cards && !pad && pauseT <= 0 && crossHoldMode()) { audio(); holdStop = true; holdId = e.pointerId; return; }
     if (state === 'play') swipe = { id: e.pointerId, y: gy, t: performance.now(), done: false };
     jump();
   }, { passive: false });
@@ -4723,7 +4854,8 @@
     if (performance.now() - swipe.t > 400) { swipe = null; return; }
     if (gy - swipe.y > 55) { swipe.done = true; slide(); }
   });
-  window.addEventListener('pointercancel', e => { swipe = null; if (pad) padUp(e.pointerId); });
+  window.addEventListener('pointercancel', e => { swipe = null; if (pad) padUp(e.pointerId); if (e.pointerId === holdId) holdStop = false; });
+  window.addEventListener('keyup', e => { if (/^(Space|ArrowUp|KeyW|Enter)$/.test(e.code) && holdId === -2) holdStop = false; });
   window.addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return;
     if (helpOpen) {
@@ -4742,6 +4874,7 @@
     if (state === 'menu' && e.code === 'KeyD') { startGame(true); return; }
     if (pad && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); if (pad.ph === 'intro' && pad.t > 1.2) { pad.ph = 'strip'; pad.pt = 0; sfx.chime(); } else if (pad.ph === 'done' && pad.pt > 1.2) padFinish(); return; }
     if ((cards || quiz) && /^(Digit|Numpad)[123]$/.test(e.code)) { const i = +e.code.slice(-1) - 1; if (cards) cardPick(i); else quizAnswer(i); return; }
+    if ((e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Enter') && state === 'play' && !quiz && !cards && !pad && pauseT <= 0 && !paused && crossHoldMode()) { e.preventDefault(); holdStop = true; holdId = -2; return; }
     if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) jump(); }
     if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); if (!e.repeat) slide(); }
   });
@@ -4780,7 +4913,7 @@
     set nextObs(v) { nextObs = v; }, dbgSmoke() { smokeAt = 0; }, set dust(v) { dust = v; }, set lensT(v) {},
     get helpOpen() { return helpOpen; }, openHelp, set helpPage(v) { helpPage = v; },
     setPause, pressBtn, startGame, get stateObj() { return { state }; },
-    dbgPause(k) { startPause(k); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
+    dbgPause(k) { startPause(k); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
 
   resize();
   loadAssets().then(() => {
