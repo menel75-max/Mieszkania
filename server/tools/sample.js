@@ -1,55 +1,60 @@
-// Rozpoznanie nowych serwisów: dla każdego próbuje kilku adresów i raportuje,
-// czy strona działa i czy zawiera ogłoszenia z Radzynia / Międzyrzeca. Wynik w logu.
+// Rozpoznanie serwisów, runda 2: adresy z linków na stronach głównych + budowa stron z ofertami.
 const UA = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
-const R = 'radzyn-podlaski', M = 'miedzyrzec-podlaski';
-const SITES = {
-  'domy.pl': [`https://domy.pl/mieszkania-sprzedaz-${R}-pl`, `https://domy.pl/mieszkania-sprzedaz-${M}-pl`],
-  'tabelaofert.pl': [`https://tabelaofert.pl/sprzedaz/mieszkania/${R}`, `https://tabelaofert.pl/sprzedaz/mieszkania/${M}`],
-  'szybko.pl': [`https://szybko.pl/l/na-sprzedaz/mieszkanie/${R}`, `https://szybko.pl/mieszkania/sprzedaz/${R}`, 'https://szybko.pl/'],
-  'gethome.pl': [`https://gethome.pl/mieszkania/na-sprzedaz/${R}/`, `https://gethome.pl/mieszkania/na-sprzedaz/${M}/`, 'https://gethome.pl/'],
-  'rynekpierwotny.pl': [`https://rynekpierwotny.pl/s/nowe-mieszkania-${R}/`, `https://rynekpierwotny.pl/s/nowe-mieszkania-${M}/`],
-  'obido.pl': [`https://obido.pl/mieszkania-na-sprzedaz/${R}`, 'https://obido.pl/'],
-  'korter.com.pl': [`https://korter.com.pl/nowe-mieszkania-${R}`, 'https://korter.com.pl/'],
-  'noweinwestycje.pl': [`https://www.noweinwestycje.pl/${R}`, 'https://www.noweinwestycje.pl/'],
-  'bezposrednio.com': ['https://bezposrednio.com/', `https://bezposrednio.com/mieszkania/sprzedaz/${R}`],
-  'odwlasciciela.pl': ['https://odwlasciciela.pl/', `https://odwlasciciela.pl/mieszkania/sprzedaz/${R}`],
-  'sprzedajemy.pl': [`https://sprzedajemy.pl/${R}/nieruchomosci/mieszkania`, `https://sprzedajemy.pl/${M}/nieruchomosci/mieszkania`, `https://sprzedajemy.pl/nieruchomosci/mieszkania/sprzedaz/${R}`],
-  'lento.pl': [`https://${R}.lento.pl/nieruchomosci/mieszkania.html`, `https://${M}.lento.pl/nieruchomosci/mieszkania.html`, 'https://www.lento.pl/'],
-  'alegratka.pl': ['https://alegratka.pl/'],
-  'sprzedawacz.pl': [`https://sprzedawacz.pl/nieruchomosci/mieszkania/${R}/`, 'https://sprzedawacz.pl/'],
-  'okolica.pl': ['https://okolica.pl/', `https://okolica.pl/${R}`],
-  'krn.pl': [`https://krn.pl/sprzedaz/mieszkania/${R}/`, 'https://krn.pl/'],
-  'oferty.net': ['https://www.oferty.net/', `https://www.oferty.net/mieszkania/${R}`],
-  'domplace.pl': ['https://domplace.pl/', `https://domplace.pl/mieszkania/sprzedaz/${R}`],
-  'nieruchomosciowi.pl': ['https://nieruchomosciowi.pl/'],
-  'pinhome.pl': ['https://pinhome.pl/', `https://pinhome.pl/mieszkania-na-sprzedaz/${R}`],
-  'trovit.pl': [`https://nieruchomosci.trovit.pl/mieszkania-radzyn-podlaski`, 'https://nieruchomosci.trovit.pl/'],
-  'mitula.pl': [`https://nieruchomosci.mitula.pl/nieruchomosci/mieszkania-radzyn-podlaski`, 'https://nieruchomosci.mitula.pl/'],
-  'podkluczyk.pl': ['https://podkluczyk.pl/', `https://podkluczyk.pl/mieszkania/${R}`],
-  'metrohouse.pl': [`https://metrohouse.pl/na-sprzedaz/mieszkanie/${R}`, 'https://metrohouse.pl/'],
-  'freedom.pl': ['https://freedom.pl/', `https://freedom.pl/oferty/mieszkania/sprzedaz/${M}`],
-  'wgn.pl': ['https://www.wgn.pl/', `https://www.wgn.pl/oferty/mieszkania-na-sprzedaz/${R}`],
-  'emmerson.pl': ['https://emmerson-realty.pl/', 'https://emmerson.pl/'],
-  'remax-polska.pl': ['https://www.remax-polska.pl/', `https://www.remax-polska.pl/nieruchomosci/mieszkania/sprzedaz/${R}`],
-};
 const fold = (s) => s.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '');
-const only = process.argv[2];
-for (const [site, urls] of Object.entries(SITES)) {
-  if (only && !site.includes(only)) continue;
-  console.log(`\n######## ${site}`);
-  for (const url of urls) {
-    try {
-      const res = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'pl-PL,pl;q=0.9', Accept: 'text/html' }, signal: AbortSignal.timeout(20000) });
-      const html = await res.text();
-      const f = fold(html);
-      const title = (html.match(/<title[^>]*>([^<]*)/i)?.[1] || '').replace(/\s+/g, ' ').trim().slice(0, 90);
-      const hrefs = [...new Set([...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]).filter((h) => /radzyn|miedzyrzec/i.test(h)))].slice(0, 4);
-      const kinds = ['__NEXT_DATA__', '__NUXT', 'ld+json', 'cf-chl', 'captcha'].filter((k) => html.includes(k));
-      console.log(`  ${res.status} ${url} -> ${res.url === url ? '=' : res.url} | len=${html.length} | radzyn=${(f.match(/radzyn/g) || []).length} miedzyrzec=${(f.match(/miedzyrze/g) || []).length} zl=${(f.match(/ zl\b|\bzl</g) || []).length} | ${kinds.join(',')} | "${title}"`);
-      if (hrefs.length) console.log(`     linki: ${hrefs.join(' | ')}`);
-    } catch (e) {
-      console.log(`  ERR ${url} ${e.message}`);
-    }
+const redact = (s) => s.replace(/\b(pk|sk)\.[A-Za-z0-9._-]{20,}/g, '[k]').replace(/AIza[0-9A-Za-z_-]{20,}/g, '[k]')
+  .replace(/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9._-]+/g, '[t]').replace(/\b[A-Za-z0-9+_=]{48,}\b/g, '[d]');
+const strip = (h) => h.replace(/<script[\s\S]*?<\/script>/gi, '<script/>').replace(/<style[\s\S]*?<\/style>/gi, '')
+  .replace(/<svg[\s\S]*?<\/svg>/gi, '<svg/>').replace(/\s+/g, ' ');
+async function get(url) {
+  try {
+    const res = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'pl-PL,pl;q=0.9', Accept: 'text/html' }, signal: AbortSignal.timeout(20000) });
+    const html = await res.text();
+    const f = fold(html);
+    console.log(`  ${res.status} ${url} -> ${res.url === url ? '=' : res.url} len=${html.length} radzyn=${(f.match(/radzyn/g) || []).length} miedzyrzec=${(f.match(/miedzyrze/g) || []).length} title="${(html.match(/<title[^>]*>([^<]*)/i)?.[1] || '').trim().slice(0, 80)}"`);
     await new Promise((r) => setTimeout(r, 800));
+    return html;
+  } catch (e) { console.log(`  ERR ${url} ${e.message}`); return ''; }
+}
+const links = (html, re, n = 15) => [...new Set([...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]).filter((h) => re.test(h)))].slice(0, n);
+
+// A) Szukanie wzorców adresów (linki z kategorią mieszkań na stronie głównej)
+const discover = {
+  'sprzedajemy.pl': ['https://sprzedajemy.pl/radzyn-podlaski', 'https://sprzedajemy.pl/nieruchomosci/mieszkania/sprzedaz'],
+  'sprzedawacz.pl': ['https://sprzedawacz.pl/'],
+  'krn.pl': ['https://www.krn.pl/'],
+  'pinhome.pl': ['https://pinhome.pl/'],
+  'nieruchomosciowi.pl': ['https://nieruchomosciowi.pl/'],
+  'domplace.pl': ['https://domplace.pl/'],
+  'freedom.pl': ['https://freedom.pl/'],
+  'podkluczyk.pl': ['https://podkluczyk.pl/'],
+  'wgn.pl': ['https://wgn.pl/sprzedaz/mieszkanie/radzyn-podlaski', 'https://wgn.pl/sprzedaz/mieszkanie/miedzyrzec-podlaski', 'https://wgn.pl/sprzedaz/mieszkanie/radzyn'],
+  'szybko.pl': ['https://m.szybko.pl/l/na-sprzedaz/mieszkanie/miedzyrzec-podlaski'],
+};
+for (const [site, urls] of Object.entries(discover)) {
+  console.log(`\n######## ${site}`);
+  for (const u of urls) {
+    const h = await get(u);
+    if (h) console.log(`     linki: ${links(h, /mieszkan|mieszkanie|radzyn|miedzyrzec|sprzedaz|oferta|ogloszeni/i).join(' | ')}`);
   }
+}
+
+// B) Budowa stron z ofertami (do napisania odczytów)
+const pages = {
+  gethome: 'https://gethome.pl/mieszkania/na-sprzedaz/miedzyrzec-podlaski/',
+  lento: 'https://miedzyrzec-podlaski.lento.pl/nieruchomosci/mieszkania/sprzedaz.html',
+  szybko: 'https://m.szybko.pl/l/na-sprzedaz/mieszkanie/radzyn-podlaski',
+};
+for (const [name, url] of Object.entries(pages)) {
+  console.log(`\n######## STRUKTURA ${name}`);
+  const html = await get(url);
+  if (!html) continue;
+  for (const m of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    if (m[2].length > 400) console.log(`  -- script ${m[1].trim().slice(0, 80)} len=${m[2].length}: ${redact(m[2].slice(0, 220)).replace(/\s+/g, ' ')}`);
+  }
+  for (const m of html.matchAll(/<script[^>]*ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) console.log(`  == JSON-LD: ${redact(m[1]).replace(/\s+/g, ' ').slice(0, 1500)}`);
+  const s = strip(html);
+  const offerRe = { gethome: /href="\/oferta\//, lento: /href="https:\/\/[a-z-]+\.lento\.pl\/[^"]+\.html"[^>]*>[^<]{10,}/, szybko: /href="[^"]*\/ogloszenie\// }[name];
+  const i = s.search(offerRe);
+  console.log(`  == fragment (oferta @${i}): ${redact(s.slice(Math.max(0, i - 2500), i + 3000))}`);
+  console.log(`  == linki ofert: ${links(html, /\/oferta\/|\/ogloszenie\/|lento\.pl\/[a-z0-9-]+,\d+|\d{6,}\.html/).join(' | ')}`);
 }
