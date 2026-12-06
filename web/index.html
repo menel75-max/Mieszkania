@@ -109,6 +109,7 @@ h3{font-size:18px;margin:0 0 10px}
 .ctab a small{display:block;color:var(--mut);font-weight:400}
 .sum{padding:0 16px 12px;margin:0}
 .status{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 16px 10px;font-size:13px;color:var(--mut)}
+.status .fb{color:var(--acc);font-weight:600;font-size:13px;text-decoration:none;display:inline-flex;align-items:center;min-height:36px;padding:0 4px}
 .status button{background:none;border:0;color:var(--acc);font-weight:600;font-size:13px;min-height:36px;cursor:pointer;padding:0 4px}
 .new{background:#c2410c;color:#fff;font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;margin-right:6px;vertical-align:2px}
 .photo{width:100%;height:150px;object-fit:cover;display:block;background:var(--line)}
@@ -128,7 +129,7 @@ h3{font-size:18px;margin:0 0 10px}
     </div>
     <div class="sorts" id="sorts" role="group" aria-label="Sortowanie"></div>
   </header>
-  <div class="status"><span id="upd">Wczytywanie…</span><span><button id="reload" aria-label="Odśwież dane">↻ Odśwież</button><button id="stBtn">Status</button></span></div>
+  <div class="status"><span id="upd">Wczytywanie…</span><span><a class="fb" href="https://www.facebook.com/share/g/18RKpgqKVT/" target="_blank" rel="noopener">Grupa FB ↗</a><button id="reload" aria-label="Odśwież dane">↻ Odśwież</button><button id="stBtn">Status</button></span></div>
   <main class="list" id="list"></main>
   <div class="more" id="more"></div>
 </div>
