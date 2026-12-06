@@ -6,7 +6,7 @@ import { htmlText } from '../extract.js';
 export function parseLentoList(html, citySlug) {
   const parts = html.split(/<div class="tablelist-tr[^"]*" data-id="/).slice(1);
   return parts.map((p) => {
-    const c = p.slice(0, 9000);
+    const c = p; // jedna karta (bez limitu — galeria zdjęć potrafi mieć kilkadziesiąt kB)
     const id = c.match(/^(\d+)/)?.[1];
     const a = c.match(/<a href="(https:\/\/([a-z0-9-]+)\.lento\.pl\/[^"]+,\d+\.html)" class="title-list-item">([^<]+)<\/a>/);
     const attrs = [...c.matchAll(/<span class="list-atrr-item-tab">([^<]*)<\/span>/g)].map((m) => htmlText(m[1]));

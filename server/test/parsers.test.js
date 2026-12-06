@@ -129,7 +129,7 @@ import { parseSprzedajemyList } from '../src/sources/sprzedajemy.js';
 import { parseGethome } from '../src/sources/gethome.js';
 
 test('Lento: karty, tylko z subdomeny miasta', () => {
-  const card = (id, sub, title, price, area, rooms) => `<div class="tablelist-tr hash" data-id="${id}" id="x"><div class="thumb-list-row"><img class="lazy" alt="" data-src="https://st-lento.pl/adpics/original/12_2026/02/${id}.jpg"/></div>
+  const card = (id, sub, title, price, area, rooms) => `<div class="tablelist-tr hash" data-id="${id}" id="x"><div class="thumb-list-row"><img class="lazy" alt="" data-src="https://st-lento.pl/adpics/original/12_2026/02/${id}.jpg"/>${'<source media="(max-width: 419px)" data-srcset="https://st-lento.pl/adpics/middle/x.webp"/>'.repeat(200)}</div>
   <a href="https://${sub}.lento.pl/oferta,${id}.html" class="title-list-item">${title}</a><div class="param-list-atrr-item"><a href="#">Radzyń Podlaski</a></div>
   <p class="hidden-xs margin-bottom-5 text-14 hyphens-auto">Szukasz przestronnego mieszkania ...</p><div class="price-list-row nowrap"><span class="price-list-item">${price}</span></div>
   <div class="param-list-row"><div class="param-list-item param-list-atrr-item"><span class="list-atrr-item-tab">&nbsp;${area}&nbsp;m2</span><span class="list-atrr-item-tab">${rooms} pokoje</span><span class="list-atrr-item-tab">Blok</span></div><div class="margin-top-5 text-ggg">Oferta pośrednika</div></div></div>`;
