@@ -124,7 +124,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.06d';
+  const VERSION = '026.12.06e';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -707,7 +707,7 @@
     streak = 0; mult = 1; djT = 0; totalBase = bestEver.total; overWanted = 0; wallWanted = 0; cartWanted = false; fatT = 0; donuts = []; donutAt = lrint(35, 70); donutT = 0; donutDone = false;
     env = null; envAt = lrint(60, 110); envDone = false; mietek = null; nextMietekAt = lrint(25, 45); duet = null; nextDuetAt = lrint(40, 70);
     news = null; lastNewsT = -99; donutPending = false; G = { cigs: 0, sleeps: 0, caught: 0, donuts: 0, env: 0, maxStreak: 0, lost: 0, missed: 0 };
-    clockMin = 360; rank = ''; shareFile = null; boardPos = -1; NET.pos = -1; passedNames = new Set(); quiz = null; quizDue = false; cards = null; ups = {}; hurtA = 0; hitStop = 0;
+    clockMin = 360; rank = ''; shareFile = null; boardPos = -1; NET.pos = -1; passedNames = new Set(); quiz = null; quizDue = false; countT = 0; cards = null; ups = {}; hurtA = 0; hitStop = 0;
     oplAt = lrint(12, 22); oplDone = false; nyDone = false; nyT = 0; rsps = []; rspIn = lrint(10, 16); rspCur = null; padWear = PAD_WEAR0; pad = null; padFast = false; padTop = false; padSeen = false; padCray = -1;
     audit = null; auditAt = lrint(55, 85); power = null; powerAt = lrint(28, 45); puddles = []; nextPuddleAt = lrint(18, 30); slipT = 0; lens = null;
     shiftNo = 0; shiftMul = 1; shiftStart = { started: 0, missed: 0, streak: 0, score: 0 }; lastHit = ''; lastHitAt = ''; protocol = [];
@@ -822,7 +822,7 @@
   function jump() {
     audio();
     if (paused) { setPause(false); return; }
-    if (quiz || cards || pad) return;              // szkolenie / wybór premii / wymiana padu: nie skacze
+    if (quiz || cards || pad || (countT > 0.8 && state === 'play')) return;   // szkolenie / premia / wymiana padu / odliczanie: nie skacze
     if (state === 'play' && pauseT > 0) {          // na przerwie nie skacze
       if (pauseKind === 'rsp') { rspTap(); return; }
       if (pauseKind === 'myje' && DUR.myje - pauseT > 0.5) pauseT = Math.min(pauseT, 0.001);   // dość mycia
@@ -877,6 +877,13 @@
     if (quiz) { updateQuiz(dt); return; }
     if (cards) { updateCards(dt); return; }
     if (pad) { updatePad(dt); return; }
+    if (countT > 0 && state === 'play') {          // odliczanie przed powrotem do gry
+      const n0 = Math.ceil((countT - 0.8) / 0.8);
+      countT -= dt;
+      const n1 = Math.ceil((countT - 0.8) / 0.8);
+      if (n1 !== n0) { if (n1 > 0) tone('square', 660, 660, 0.12, 0.05); else tone('square', 1320, 1320, 0.3, 0.06); }
+      if (countT > 0.8) { counterFlash = Math.max(0, counterFlash - dt); updateFx(dt, 0); return; }
+    }
     if (state === 'play') updateRivals();
     counterFlash = Math.max(0, counterFlash - dt);
     if (state === 'dying') {
@@ -1968,7 +1975,8 @@
     ['Co robisz z pustym kubkiem po kawie?', 'Wyrzucam do kosza', 'Zostawiam na maszynie', 'Rzucam za plecy'],
   ];
   const QUIZ_TIME = 15, QUIZ_PTS = 5;
-  let quiz = null, quizBag = [], quizDue = false;
+  let quiz = null, quizBag = [], quizDue = false, countT = 0;
+  const COUNT = 3.2;                       // 3, 2, 1 (świat stoi), potem DO ROBOTY! (już biegnie)
   // karty premii na fajrancie: wybierz 1 z 3, działa do końca gry
   const CARDS = [
     { id: 'klapki', ic: '👟', name: 'KLAPKI ANTYPOŚLIZGOWE', txt: 'Kałuże chłodziwa i lód już cię nie ślizgają.', once: true },
@@ -1998,7 +2006,7 @@
   }
   function updateCards(dt) {
     cards.t += dt;
-    if (cards.pick >= 0 && cards.t - cards.pt > 1.1) { say(cards.opts[cards.pick].name + '!', P.x + 60, P.y - 330, '#f2c230'); cards = null; }
+    if (cards.pick >= 0 && cards.t - cards.pt > 1.1) { say(cards.opts[cards.pick].name + '!', P.x + 60, P.y - 330, '#f2c230'); cards = null; countT = COUNT; }
   }
   function drawCards() {
     const c = cards, a = Math.min(1, c.t / 0.25);
@@ -2063,10 +2071,21 @@
       for (let i = 0; i < 40; i++) { const a = Math.random() * Math.PI * 2; g.beginPath(); g.arc(Math.cos(a) * (R - 4), Math.sin(a) * (R - 4), rnd(3, 9), 0, Math.PI * 2); g.fill(); }
       // wyrwane kawałki pianki (widać mosiądz)
       g.globalCompositeOperation = 'destination-out';
-      for (let i = 0; i < 6; i++) {
-        const a = Math.random() * Math.PI * 2, d = rnd(R * 0.35, R * 0.85);
-        g.beginPath(); g.ellipse(Math.cos(a) * d, Math.sin(a) * d, rnd(10, 26), rnd(6, 14), a, 0, Math.PI * 2); g.fill();
+      for (let i = 0; i < 9; i++) {
+        const a = Math.random() * Math.PI * 2, d = rnd(R * 0.3, R * 0.9);
+        g.beginPath(); g.ellipse(Math.cos(a) * d, Math.sin(a) * d, rnd(10, 30), rnd(6, 16), a, 0, Math.PI * 2); g.fill();
       }
+      for (let i = 0; i < 3; i++) {                  // oderwane końcówki płatków
+        const a = Math.random() * Math.PI * 2;
+        g.beginPath(); g.arc(Math.cos(a) * R, Math.sin(a) * R, rnd(28, 48), 0, Math.PI * 2); g.fill();
+      }
+      g.globalCompositeOperation = 'source-over';
+      // przetarcia do gołej warstwy kleju
+      for (let i = 0; i < 10; i++) {
+        const a = Math.random() * Math.PI * 2, d = rnd(R * 0.2, R * 0.8);
+        g.fillStyle = `rgba(214,206,170,${rnd(0.35, 0.6)})`; g.beginPath(); g.ellipse(Math.cos(a) * d, Math.sin(a) * d, rnd(8, 20), rnd(5, 10), a, 0, Math.PI * 2); g.fill();
+      }
+      g.globalCompositeOperation = 'destination-out';
     }
     // rozcięcia między płatkami i otwór w środku
     g.globalCompositeOperation = 'destination-out'; g.lineCap = 'round'; g.lineWidth = R * 0.075;
@@ -2234,14 +2253,14 @@
     padTop = r.mm < 1; padFast = r.mm >= 5; padWear = 0; padCray = pad.cray;
     say('+' + r.pts + ' ZA NOWY PAD!', P.x + 60, P.y - 330, '#4cc35a');
     if (padTop) say('IDEALNY PAD: RSP 20 +1', P.x + 60, P.y - 390, '#f2c230');
-    pad = null;
+    pad = null; countT = COUNT;
   }
   function updatePad(dt) {
     const p = pad; p.t += dt; p.pt += dt; p.msgT = Math.max(0, p.msgT - dt);
     if (p.ph !== 'intro' && p.ph !== 'done') p.total += dt;
     if (p.dryT >= 0 && p.dryT < PAD_DRY && !p.stuck) { p.dryT += dt; if (p.dryT >= PAD_DRY) { padMsg('KLEJ GOTOWY - PRZYKLEJ PAD'); tone('sine', 880, 880, 0.12, 0.05); } }
     if (p.stuck) p.stuckT += dt;
-    if (p.ph !== 'strip') p.oldA = Math.max(0, p.oldA - dt * 3);
+    if (p.ph !== 'strip' && p.ph !== 'intro') p.oldA = Math.max(0, p.oldA - dt * 3);
     for (const b of p.bits) { b.t += dt; b.vy += 1400 * dt; b.x += b.vx * dt; b.y += b.vy * dt; }
     p.bits = p.bits.filter(b => b.t < 0.8);
     // przedmioty niesione wracają na stół / do ręki
@@ -2517,7 +2536,7 @@
     if (quiz.pick < 0 && quiz.t >= QUIZ_TIME) { quiz.pick = 3; quiz.pt = quiz.t; sfx.miss(); }
     if (quiz.pick >= 0 && quiz.t - quiz.pt > 2.2) {
       if (quiz.pick === quiz.good) say('KARA DAROWANA! +' + QUIZ_PTS, P.x + 60, P.y - 330, '#4cc35a');
-      quiz = null;
+      quiz = null; if (state === 'play') countT = COUNT;
     }
   }
   function drawQuiz() {
@@ -4513,6 +4532,13 @@
     if (quiz && (state === 'play' || state === 'dying')) drawQuiz();
     if (cards && state === 'play') drawCards();
     if (pad && state === 'play') drawPadGame();
+    if (countT > 0 && state === 'play' && !pad && !quiz && !cards) {
+      const n = Math.ceil((countT - 0.8) / 0.8), f = n > 0 ? 1 - ((countT - 0.8) % 0.8) / 0.8 : 1 - countT / 0.8;
+      ctx.save(); ctx.globalAlpha = n > 0 ? 1 : Math.min(1, countT / 0.3);
+      if (n > 0) { ctx.fillStyle = 'rgba(27,23,20,0.35)'; ctx.fillRect(0, 0, W, H); }
+      outlined(n > 0 ? String(n) : 'DO ROBOTY!', W / 2, 380, (n > 0 ? 220 : 120) * (1.25 - Math.min(1, f * 3) * 0.25), n > 0 ? '#ffffff' : '#4cc35a');
+      ctx.restore();
+    }
     if (state === 'play' && pauseT > 0 && pauseKind === 'spi') {
       const el = SLEEP - pauseT, a = Math.min(1, el / 0.5, pauseT / 0.4);
       ctx.globalAlpha = Math.max(0, a); outlined('NOCNA ZMIANA', W / 2, 300, 110 + Math.sin(clock * 3) * 4, '#bcd0ff'); ctx.globalAlpha = 1;
@@ -4679,7 +4705,7 @@
     set nextObs(v) { nextObs = v; }, dbgSmoke() { smokeAt = 0; }, set dust(v) { dust = v; }, set lensT(v) {},
     get helpOpen() { return helpOpen; }, openHelp, set helpPage(v) { helpPage = v; },
     setPause, pressBtn, startGame, get stateObj() { return { state }; },
-    dbgPause(k) { startPause(k); }, get rsps() { return rsps; }, get pad() { return pad; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
+    dbgPause(k) { startPause(k); }, get rsps() { return rsps; }, get pad() { return pad; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
 
   resize();
   loadAssets().then(() => {
