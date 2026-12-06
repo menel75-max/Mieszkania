@@ -109,6 +109,7 @@ h3{font-size:18px;margin:0 0 10px}
 .ctab a small{display:block;color:var(--mut);font-weight:400}
 .sum{padding:0 16px 12px;margin:0}
 .status{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 16px 10px;font-size:13px;color:var(--mut)}
+.status>span:last-child{white-space:nowrap;flex:none}
 .status .fb{color:var(--acc);font-weight:600;font-size:13px;text-decoration:none;display:inline-flex;align-items:center;min-height:36px;padding:0 4px}
 .status button{background:none;border:0;color:var(--acc);font-weight:600;font-size:13px;min-height:36px;cursor:pointer;padding:0 4px}
 .new{background:#c2410c;color:#fff;font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;margin-right:6px;vertical-align:2px}
@@ -237,7 +238,7 @@ async function load(force){
   }
   if(!(city in prevVisit)){prevVisit[city]=lastVisit[city]||null;lastVisit[city]=new Date().toISOString();store.set('visits',JSON.stringify(lastVisit))}
   DATA=cache[city].items;
-  $('upd').textContent='Zaktualizowano '+agoH(cache[city].updatedAt);
+  $('upd').textContent='Dane: '+agoH(cache[city].updatedAt);
   refresh();
 }
 function refresh(){
