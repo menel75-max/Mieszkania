@@ -33,48 +33,13 @@ function findArr(o, pred, path = '$', seen = new Set()) {
 }
 
 
-// Runda 4
+
+// Runda 5: Gethome — obiekt oferty
 {
-  const html = await get('https://gethome.pl/mieszkania/na-sprzedaz/radzyn-podlaski/');
+  const html = await get('https://gethome.pl/mieszkania/na-sprzedaz/miedzyrzec-podlaski/');
   const st = windowJson(html, 'window.__INITIAL_STATE__');
-  const ol = st?.offerList;
-  out('offerList', JSON.stringify(ol).slice(0, 300), 300);
-  const r = findArr(ol, (x) => typeof x === 'object' && Object.keys(x).length > 5);
-  if (r) { console.log(`oferty @ ${r[0]} n=${r[1].length}`); out('oferta[0]', JSON.stringify(r[1][0]), 4000); }
-}
-{
-  const html = await get('https://m.szybko.pl/l/na-sprzedaz/mieszkanie/miedzyrzec-podlaski');
-  console.log('not-found: ' + html.includes('not-found'));
-}
-for (const u of ['https://sprzedajemy.pl/radzyn-podlaski/nieruchomosci/mieszkania', 'https://sprzedajemy.pl/radzyn-podlaski/nieruchomosci']) {
-  const html = await get(u);
-  const s = strip(html); const i = s.search(/href="\/[a-z0-9-]+-nr\d+"/);
-  console.log('oferty: ' + [...new Set([...html.matchAll(/href="(\/[^"]+-nr\d+)"/g)].map((m) => m[1]))].slice(0, 12).join(' | '));
-  if (i > 0) out('karta', s.slice(Math.max(0, i - 600), i + 2200), 2800);
-}
-{
-  const html = await get('https://sprzedawacz.pl/nieruchomosci/mieszkania/sprzedaz/?q=Radzy%C5%84+Podlaski');
-  const s = strip(html); const i = s.search(/href="https:\/\/sprzedawacz\.pl\/ogloszenia\//);
-  console.log('oferty: ' + [...new Set([...html.matchAll(/href="(https:\/\/sprzedawacz\.pl\/ogloszenia\/[^"]+)"/g)].map((m) => m[1]))].slice(0, 12).join(' | '));
-  out('karta', s.slice(Math.max(0, i - 800), i + 2200), 3000);
-}
-{
-  const html = await get('https://www.krn.pl/mieszkania/sprzedaz/miedzyrzec-podlaski');
-  const s = strip(html); const i = s.search(/href="https:\/\/www\.krn\.pl\/oferta\//);
-  console.log('oferty: ' + [...new Set([...html.matchAll(/href="(https:\/\/www\.krn\.pl\/oferta\/[^"]+)"/g)].map((m) => m[1]))].slice(0, 12).join(' | '));
-  if (i > 0) out('karta', s.slice(Math.max(0, i - 800), i + 2200), 3000);
-}
-{
-  const html = await get('https://domplace.pl/wyniki/sprzedaz/mieszkanie/lubelskie/radzynski/radzyn-podlaski');
-  console.log('oferty: ' + [...new Set([...html.matchAll(/href="(\/ogloszenie\/[^"]+)"/g)].map((m) => m[1]))].slice(0, 12).join(' | '));
-  for (const m of html.matchAll(/<script[^>]*ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) out('JSON-LD', m[1].replace(/\s+/g, ' '), 2000);
-  const s = strip(html); const i = s.search(/href="\/ogloszenie\//);
-  if (i > 0) out('karta', s.slice(Math.max(0, i - 800), i + 2000), 2800);
-}
-for (const u of ['https://freedom.pl/mieszkania/radzyn-podlaski/lu/', 'https://freedom.pl/mieszkania/miedzyrzec-podlaski/lu/']) {
-  const html = await get(u);
-  console.log('oferty: ' + [...new Set([...html.matchAll(/href="(https:\/\/freedom\.pl\/oferta\/[^"]+)"/g)].map((m) => m[1]))].slice(0, 12).join(' | '));
-  for (const m of html.matchAll(/<script[^>]*ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) if (/Offer|Product|Residence|Apartment/.test(m[1])) out('JSON-LD', m[1].replace(/\s+/g, ' '), 1500);
-  const s = strip(html); const i = s.search(/href="https:\/\/freedom\.pl\/oferta\/[^"]*(radzyn|miedzyrzec)/);
-  if (i > 0) out('karta', s.slice(Math.max(0, i - 1200), i + 2000), 3200);
+  const o = st?.offerList?.offers;
+  out('meta', JSON.stringify(o?.meta), 400);
+  console.log(`n=${o?.offers?.length} pageCount=${o?.pageCount}`);
+  for (const x of (o?.offers || []).slice(0, 2)) out('oferta', JSON.stringify(x), 5000);
 }
