@@ -23,7 +23,7 @@
   const GRAV = 3600;
   const JUMP_V = 1420;
   const AIR = 2 * JUMP_V / GRAV;  // czas lotu (s)
-  const SPEED0 = 560, SPEED_MAX = 1180, ACCEL = 20;   // tempo: start, max, przyrost na sekundę
+  const SPEED0 = 560, SPEED_MAX = 1100, ACCEL = 12;   // tempo: start, max, przyrost na sekundę
   const REACTION = 0.32;         // s na reakcję po wylądowaniu
   const PAUSE = 1.5;             // przerwa na fajkę / kawę (s)
   const CIG_AT = 20, COFFEE_AT = 30;        // po ilu uruchomionych maszynach pojawiają się fajki / kawa
@@ -31,8 +31,8 @@
   const WASH = 3;                           // mycie maszyny Karczerem (najwyżej s)
   const SMOKE = 2;                          // palenie (s)
   const DUR = { pali: SMOKE, kawa: PAUSE, myje: WASH, spi: SLEEP, foto: 5, medal: 5, fajrant: 5, oplatek: 5.2, rsp: 1.0 };
-  const COFFEE_MUL = 1.10, COFFEE_CHAIN = 5;  // kawa: +10% tempa, najwyżej 5 pod rząd
-  const SPEED_CAP = 1500;                   // twardy limit tempa (żeby dało się grać)
+  const COFFEE_MUL = 1.06, COFFEE_CHAIN = 5;  // kawa: +6% tempa, najwyżej 5 pod rząd
+  const SPEED_CAP = 1350;                   // twardy limit tempa (żeby dało się grać)
   const SLOW_MUL = 0.85, SLOW_TIME = 5;     // po papierosie: 5 s wolniej o 15%
   const GZ_EVERY = 25, GZ_TIME = 2.8, GZ_FINE = 5;   // Grażyna z BHP: nie częściej niż co 25 maszyn, kara -5
   const FOTO_AT = 50, MEDAL_AT = 100;
@@ -124,7 +124,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.06e';
+  const VERSION = '026.12.06f';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -506,7 +506,7 @@
     return src;
   }
   // szum lanej wody (pętla) - zwraca funkcję, która go wycisza
-  function waterSound() {
+  function waterSound(vol) {
     const ac = AC; if (!ac) return () => {};
     const len = ac.sampleRate, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
@@ -515,7 +515,7 @@
     f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 0.6;
     f2.type = 'peaking'; f2.frequency.value = 400; f2.gain.value = 8;
     const t = ac.currentTime;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32, t + 0.15);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.32, t + 0.15);
     // bulgotanie: lekka modulacja głośności
     const lfo = ac.createOscillator(), lg = ac.createGain();
     lfo.frequency.value = 7; lg.gain.value = 0.08; lfo.connect(lg).connect(g.gain); lfo.start();
@@ -561,10 +561,11 @@
     const ac = AC; if (!ac || ac.state !== 'running') return;
     if (!musicGain) { musicGain = ac.createGain(); musicGain.connect(ac.destination); }
     musicGain.gain.value = musicOn ? 1.15 : 0;          // +15%
-    const playing = state === 'play' && !paused && !power && !(pauseT > 0 && (pauseKind === 'spi' || pauseKind === 'foto' || pauseKind === 'medal' || pauseKind === 'fajrant'));
+    titleAudio(ac);
+    const playing = (state === 'title' && titleSnd) || state === 'play' && !paused && !power && !(pauseT > 0 && (pauseKind === 'spi' || pauseKind === 'foto' || pauseKind === 'medal' || pauseKind === 'fajrant'));
     ambience(ac, musicOn && state === 'play' && !paused && !power && !(pauseT > 0 && pauseKind === 'spi'));
     if (!playing) { nextNoteT = ac.currentTime + 0.1; return; }
-    const gang = streak >= GANG_AT;
+    const gang = streak >= GANG_AT || state === 'title';
     if (gang !== gangOn) { gangOn = gang; step = 0; }
     while (gang && nextNoteT < ac.currentTime + 0.25) {
       const m = MEL2[step % 32];
@@ -584,6 +585,23 @@
       nextNoteT += STEP; step++;
     }
   }, 50);
+  // ekran tytułowy: woda z węża i wózek z soczewkami (turkot kółek, brzęk szkła)
+  let titleWater = null, cartNext = 0;
+  function titleAudio(ac) {
+    const on = state === 'title' && titleSnd && musicOn;
+    if (on && !titleWater) titleWater = waterSound(0.07);
+    if (!on && titleWater) { titleWater(); titleWater = null; }
+    if (!on) return;
+    const cyc = clock % 13;
+    if (cyc < 4.5 && ac.currentTime > cartNext) {
+      const near = 1 - Math.abs(cyc / 4.5 - 0.45) * 1.4;           // najgłośniej na środku ekranu
+      const v = Math.max(0.15, near);
+      cartNext = ac.currentTime + 0.06;
+      noise(0.07, 0.09 * v, rnd(250, 450));                         // turkot kółek po betonie
+      if (Math.random() < 0.35) tone('triangle', rnd(2600, 3800), rnd(2200, 3200), 0.08, 0.03 * v);   // brzęk soczewek
+      if (Math.random() < 0.06) tone('sine', 5200, 5100, 0.2, 0.012 * v);
+    }
+  }
   // odgłosy hali: buczenie maszyn, syk sprężonego powietrza, brzęk
   let amb = null, nextAmb = 0;
   function ambience(ac, on) {
@@ -665,6 +683,23 @@
     record: () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone('square', f, f, 0.16, 0.06), i * 110)); },
     slide: () => { noise(0.35, 0.3, 1500); tone('sine', 300, 160, 0.2, 0.03); },
     alarm: () => { for (let i = 0; i < 3; i++) setTimeout(() => tone('square', 1320, 1320, 0.12, 0.045), i * 220); },
+    pigeon: () => {                 // gwizd jak na gołębie: kilka krótkich "fiu" i trel na koniec
+      const ac = AC; if (!ac) return;
+      const t0 = ac.currentTime + 0.02, v = 0.07;
+      const blip = (t, f0, f1, d) => {
+        const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine';
+        o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d * 0.6); o.frequency.exponentialRampToValueAtTime(f0 * 0.95, t + d);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + 0.02);
+      };
+      for (let i = 0; i < 3; i++) blip(t0 + i * 0.16, 1700, 2500, 0.11);
+      // trel: wysoki ton z szybkim wibrato
+      const t = t0 + 0.55, o = ac.createOscillator(), g = ac.createGain(), m = ac.createOscillator(), mg = ac.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(2300, t); o.frequency.linearRampToValueAtTime(2000, t + 0.6);
+      m.frequency.value = 26; mg.gain.value = 180; m.connect(mg).connect(o.frequency);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.04); g.gain.setValueAtTime(v, t + 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.62);
+      o.connect(g).connect(ac.destination); o.start(t); m.start(t); o.stop(t + 0.65); m.stop(t + 0.65);
+    },
     boom: () => { noise(0.9, 0.7, 400); tone('sine', 90, 40, 0.8, 0.12); },
   };
 
@@ -1083,6 +1118,7 @@
       if (nextItem <= 0 && !items.length && !P.treat) {
         const kawa = started >= COFFEE_AT && chain < COFFEE_CHAIN && lr() < 0.65;
         const key = kawa ? cupKey() : 'ui/paczka_papierosow', a = IMG[key];
+        if (!kawa) sfx.pigeon();
         items.push({ kind: kawa ? 'kawa' : 'pali', key, x: W + 60, w: a.w * ITEM_S, h: a.h * ITEM_S, ph: Math.random() * 6 });
         nextItem = lrnd(5, 9);
         if (!seenItem[kawa ? 1 : 0]) { seenItem[kawa ? 1 : 0] = true; say(kawa ? 'KAWA!' : 'FAJKI!', W - 260, 300, '#f2c230'); }
@@ -2810,7 +2846,7 @@
       if (queued.length) { startPause(queued.shift()); return; }
       if (pauseKind === 'kawa') {
         coffees++; chain++; coffeeMul *= COFFEE_MUL; boost = Math.round((coffeeMul - 1) * 100);
-        sfx.turbo(); say(chain >= COFFEE_CHAIN ? 'TURBO! (DOŚĆ KAWY)' : 'TURBO! +10%', P.x + 60, P.y - 330, '#4cc35a');
+        sfx.turbo(); say(chain >= COFFEE_CHAIN ? 'TURBO! (DOŚĆ KAWY)' : 'TURBO! +6%', P.x + 60, P.y - 330, '#4cc35a');
         djT = DJ_TIME * (ups.termos ? 1.75 : 1); say('PODWÓJNY SKOK!', P.x + 60, P.y - 390, '#7fd3ff');
         if (chain >= COFFEE_CHAIN) unlock('kofeinista');
         burst(P.x - 40, P.y - 20, 14, ['#d8cfc2', '#ffffff'], 260, 80);
@@ -3725,7 +3761,7 @@
     ctx.restore();
     lampGlow(bx, by, '255,170,40', 0.75 + 0.25 * Math.sin(t * 20), 34);
     // ekrany maszyn mrugają
-    for (const [x, y, w, h, k] of [[528, 288, 70, 48, 0], [1450, 232, 110, 82, 1], [1160, 230, 60, 46, 2]]) {
+    for (const [x, y, w, h, k] of [[528, 288, 70, 48, 0], [1450, 232, 110, 82, 1]]) {
       const a = 0.12 + 0.1 * Math.sin(t * 3 + k * 2) + (Math.sin(t * 23 + k) > 0.92 ? 0.15 : 0);
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(120,200,255,${a})`; ctx.fillRect(x, y, w, h);
       const sl = y + ((t * 40 + k * 20) % h); ctx.fillStyle = 'rgba(180,230,255,0.25)'; ctx.fillRect(x, sl, w, 4); ctx.restore();
@@ -3754,7 +3790,7 @@
     // wózek z soczewkami przejeżdża co jakiś czas
     const cyc = t % 13;
     if (cyc < 4.5) {
-      const a = IMG['przeszkody/wozek_soczewki'], k = 0.42, x = W + 60 - (cyc / 4.5) * (W + 400), y = 790 - a.h * k + Math.abs(Math.sin(t * 22)) * -2;
+      const a = IMG['przeszkody/wozek_soczewki'], k = 1.26, x = W + 60 - (cyc / 4.5) * (W + a.w * k + 120), y = 800 - a.h * k + Math.abs(Math.sin(t * 22)) * -4;
       draw('przeszkody/wozek_soczewki', x, y, k);
     }
   }
@@ -4059,7 +4095,7 @@
       ['Seria:', '10 maszyn bez ominięcia daje ×2, a 25 daje ×3 i włącza muzykę gangu.']]],
     ['CO CIĘ SPOTKA NA ZMIANIE (1/2)', [
       ['Fajki (od 20 maszyn):', 'łap w skoku. 2 s palenia i 5 s wolniej. Przyłapie cię Grażyna z BHP = −5 i szkolenie BHP: dobra odpowiedź odrabia karę (+5).'],
-      ['Kawa (od 30 maszyn):', '+10% tempa (najwyżej 5 pod rząd) i przez 8 s podwójny skok.'],
+      ['Kawa (od 30 maszyn):', '+6% tempa (najwyżej 5 pod rząd) i przez 8 s podwójny skok.'],
       ['Karczer (co 20–30 maszyn):', 'myjesz maszynę, potem chwilę biegniesz wolniej.'],
       ['Materac (co 50 maszyn):', 'drzemka = cała soczewka (najwyżej 3 soczewki).'],
       ['Kanapki (przerwa śniadaniowa):', 'każda +1. Kto do fajrantu nic nie zje, jest głodny i słabiej skacze.'],
@@ -4391,6 +4427,14 @@
     ctx.restore();
   }
 
+  function drawSpeakerIcon(x, y, on) {
+    ctx.save(); ctx.translate(x, y - 8);
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(4, 22); ctx.lineTo(14, 22); ctx.lineTo(26, 12); ctx.lineTo(26, 48); ctx.lineTo(14, 38); ctx.lineTo(4, 38); ctx.closePath(); ctx.fill();
+    if (on) { ctx.beginPath(); ctx.arc(28, 30, 10, -0.8, 0.8); ctx.stroke(); ctx.beginPath(); ctx.arc(28, 30, 19, -0.8, 0.8); ctx.stroke(); }
+    else { ctx.strokeStyle = '#e1302b'; ctx.beginPath(); ctx.moveTo(34, 20); ctx.lineTo(50, 40); ctx.moveTo(50, 20); ctx.lineTo(34, 40); ctx.stroke(); }
+    ctx.restore();
+  }
   function panel(y0, h, a) {
     ctx.fillStyle = `rgba(27,23,20,${a || 0.72})`;
     ctx.fillRect(0, y0, W, h);
@@ -4403,7 +4447,7 @@
   }
   const INFO = [
     [['ui/paczka_papierosow'], 'Od 20 maszyn: łap w skoku FAJKI', '2 s dymka, potem 5 s wolniej (−15%)'],
-    [['ui/kawa'], 'Od 30 maszyn: łap w skoku KAWĘ', 'każda +10% tempa, najwyżej 5 pod rząd'],
+    [['ui/kawa'], 'Od 30 maszyn: łap w skoku KAWĘ', 'każda +6% tempa, najwyżej 5 pod rząd'],
     [['ui/karczer'], 'Co 20–30 maszyn: KARCZER', 'nie skaczesz, myjesz do 3 s, potem 5 s wolniej (−15%)'],
     [['ui/materac'], 'Co 50 maszyn: NOCNA ZMIANA', '5 s drzemki = +1 soczewka (najwyżej 3)'],
     [['przeszkody/suwnica'], 'Od 10 maszyn: WISZĄCE PRZESZKODY', 'ślizg pod spodem: przesuń w dół / strzałka w dół'],
@@ -4417,9 +4461,18 @@
     ctx.fillStyle = '#e8e4da'; ctx.fillText('wersja ' + VERSION, W - 16, H - 10);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   }
+  const TSND = { x: 1316, y: 22, w: 260, h: 60 };
+  let titleSnd = false;
   function drawTitle(t) {
     draw('tlo/ekran_tytulowy', 0, 0, 1);
     drawTitleFx(t);
+    { const r = TSND, on = titleSnd;               // włącz dźwięk: melodia gangu, woda z węża, wózek
+      ctx.save(); ctx.globalAlpha = on ? 0.6 : 0.55 + 0.3 * (0.5 + 0.5 * Math.sin(t * 4));
+      ctx.fillStyle = on ? '#2f6b3a' : '#1b1714'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(r.x, r.y, r.w, r.h, 12) : ctx.rect(r.x, r.y, r.w, r.h); ctx.fill(); ctx.stroke();
+      ctx.globalAlpha = 0.95; drawSpeakerIcon(r.x + 12, r.y + 8, on);
+      ctx.font = 'bold 22px Arial, sans-serif'; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(on ? 'WYCISZ' : 'WŁĄCZ DŹWIĘK', r.x + 74, r.y + r.h / 2 + 1); ctx.restore(); }
     const p = 1 + Math.sin(t * 5) * 0.06;
     ctx.fillStyle = 'rgba(27,23,20,0.55)'; ctx.fillRect(0, 790, W, 110);
     outlined('KLIKNIJ TUTAJ', W / 2, 845, 64 * p, '#f2c230');
@@ -4621,6 +4674,9 @@
     const [gx, gy] = gameXY(e);
     if (helpOpen) { audio(); helpPress(gx, gy); return; }
     if (pad && state === 'play' && !paused) { padDown(gx, gy, e.pointerType !== 'mouse', e.pointerId); return; }
+    if (state === 'title' && gx > TSND.x - 10 && gx < TSND.x + TSND.w + 10 && gy > TSND.y - 10 && gy < TSND.y + TSND.h + 10) {
+      audio(); titleSnd = !titleSnd; if (titleSnd && !musicOn) toggleMusic(); return;
+    }
     if (inFs(gx, gy)) { audio(); if (e.pointerType === 'mouse') toggleFullscreen(); else fsDown = true; return; }
     if (paused) {
       if (gx > PAUSE_HELP.x && gx < PAUSE_HELP.x + PAUSE_HELP.w && gy > PAUSE_HELP.y && gy < PAUSE_HELP.y + PAUSE_HELP.h) { openHelp(); return; }
@@ -4705,7 +4761,7 @@
     set nextObs(v) { nextObs = v; }, dbgSmoke() { smokeAt = 0; }, set dust(v) { dust = v; }, set lensT(v) {},
     get helpOpen() { return helpOpen; }, openHelp, set helpPage(v) { helpPage = v; },
     setPause, pressBtn, startGame, get stateObj() { return { state }; },
-    dbgPause(k) { startPause(k); }, get rsps() { return rsps; }, get pad() { return pad; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
+    dbgPause(k) { startPause(k); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
 
   resize();
   loadAssets().then(() => {
