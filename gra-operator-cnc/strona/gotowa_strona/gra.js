@@ -126,7 +126,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.07';
+  const VERSION = '026.12.07b';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -739,11 +739,11 @@
   // Trzeba przytrzymać palec (operator stoi), aż przejdą. Wbiegniesz w nich - kara, przepuścisz - +2.
   const CROSS_KINDS = ['mop', 'wycieczka', 'skrzynka'];
   const CROSS_NPC = {
-    mop: [{ k: 'postac/sprzataczka', dx: 0, d: 0, T: 3.4 }],
-    wycieczka: [{ k: 'postac/kierownik_dobry', dx: -40, d: 0, T: 3.0 }, { k: 'postac/gosc', dx: 50, d: 0.5, T: 3.0 }, { k: 'postac/gosc2', dx: -10, d: 1.0, T: 3.0 }],
-    skrzynka: [{ k: 'postac/kolega_niesie', dx: 0, d: 0, T: 2.6 }],
+    mop: [{ k: 'postac/sprzataczka', dx: 0, d: 0, T: 6.8 }],
+    wycieczka: [{ k: 'postac/kierownik_dobry', dx: -40, d: 0, T: 6.0 }, { k: 'postac/gosc', dx: 50, d: 1.0, T: 6.0 }, { k: 'postac/gosc2', dx: -10, d: 2.0, T: 6.0 }],
+    skrzynka: [{ k: 'postac/kolega_niesie', dx: 0, d: 0, T: 5.2 }],
   };
-  const CROSS_Y0 = MACH_BASE_Y + 4, CROSS_Y1 = H + 90, CROSS_BAND = [FEET_Y - 52, FEET_Y + 46], CROSS_START = 1100;
+  const CROSS_Y0 = MACH_BASE_Y + 4, CROSS_Y1 = H + 90, CROSS_BAND = [FEET_Y - 52, FEET_Y + 46], CROSS_START = 1800;
   let cross = null, crossIn = 0, crossLast = '', holdStop = false, holdId = -1;
   const crossNear = () => !!cross && !cross.done && cross.x < W + 1700;
   const npcY = (c, n) => CROSS_Y0 + (CROSS_Y1 - CROSS_Y0) * Math.max(0, Math.min(1, (c.t - n.d) / n.T));
@@ -799,8 +799,8 @@
       if (state === 'play' && passed >= 12 && !cross && !prez && !audit && !rush && !power && nvgT <= 0 && !specials.length && !due && !rspNear()) {
         const kinds = CROSS_KINDS.filter(k => k !== crossLast), kind = kinds[Math.floor(lr() * kinds.length)];
         crossLast = kind; crossIn = lrint(12, 20);
-        cross = { kind, x: x + 1100, t: -1, done: false, hit: false, stopped: false };
-        return x + 1100 + 650;
+        cross = { kind, x: x + 1500, t: -1, done: false, hit: false, stopped: false };
+        return x + 1500 + 650;
       }
       crossIn = 2;
     }
@@ -2778,7 +2778,7 @@
       if (c.kind === 'mop') { sfx.splash(); say('UWAGA, ŚLISKO!', c.x, sy, '#7fd3ff', true); }
       else if (c.kind === 'wycieczka') { sfx.chime(); say('A TU PAŃSTWO WIDZĄ NASZĄ HALĘ...', c.x, sy, '#f2c230', true); speak('A tu państwo widzą naszą halę.', 'boss', true); }
       else { sfx.rattle(); say('OSTROŻNIE, SZKŁO!', c.x, sy, '#cfe3ee', true); }
-      if (!LS.get('crossHint', 0)) { LS.set('crossHint', 1); say('PRZYTRZYMAJ PALEC = STÓJ', W / 2, 300, '#f2c230'); }
+      if (!LS.get('crossHint', 0)) { LS.set('crossHint', 1); say('PRZYTRZYMAJ PALEC = STÓJ', W / 2, 340, '#f2c230'); }
     }
     if (c.t < 0) return;
     c.t += dt;
@@ -2833,10 +2833,22 @@
       ctx.beginPath(); ctx.moveTo(sx - 30, sy); ctx.lineTo(sx - 12, sy - 90); ctx.lineTo(sx + 12, sy - 90); ctx.lineTo(sx + 30, sy); ctx.closePath(); ctx.fill(); ctx.stroke();
       outlined('!', sx, sy - 52, 34, '#1b1714');
     }
-    if (!c.done && c.t >= 0 && c.x > P.x) {        // linia STOP na podłodze przed przejściem
-      const lx = c.x - 150, on = Math.floor(t * 4) % 2;
-      ctx.fillStyle = on ? '#e1302b' : '#ffffff'; ctx.fillRect(lx - 8, FEET_Y - 34, 16, 56);
-      ctx.fillStyle = 'rgba(225,48,43,0.25)'; ctx.fillRect(lx - 8, CROSS_Y0 + 10, 16, H - CROSS_Y0);
+    if (!c.done) {                                 // linie na podłodze przed przejściem: przerywane, gęstsze, na końcu ciągła żółto-czarna
+      const y0 = CROSS_Y0 + 6, h = H - y0, lw = 26;
+      [[-1050, 34, 30], [-650, 16, 14]].forEach(([off, dash, gap]) => {
+        const lx = c.x + off; if (lx < -40 || lx > W + 40) return;
+        ctx.fillStyle = '#f2c230'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 3;
+        for (let y = y0; y < H; y += dash + gap) { ctx.fillRect(lx - lw / 2, y, lw, Math.min(dash, H - y)); ctx.strokeRect(lx - lw / 2, y, lw, Math.min(dash, H - y)); }
+      });
+      const lx = c.x - 230;
+      if (lx > -40 && lx < W + 40) {
+        ctx.save(); ctx.beginPath(); ctx.rect(lx - lw / 2 - 2, y0, lw + 4, h); ctx.clip();
+        ctx.fillStyle = '#f2c230'; ctx.fillRect(lx - lw / 2 - 2, y0, lw + 4, h);
+        ctx.fillStyle = '#1b1714';
+        for (let y = y0 - 30; y < H; y += 36) { ctx.beginPath(); ctx.moveTo(lx - 20, y); ctx.lineTo(lx + 20, y - 18); ctx.lineTo(lx + 20, y); ctx.lineTo(lx - 20, y + 18); ctx.closePath(); ctx.fill(); }
+        ctx.restore();
+        ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 3; ctx.strokeRect(lx - lw / 2 - 2, y0, lw + 4, h);
+      }
     }
   }
   // postacie przechodzą od maszyn w stronę kamery; za operatorem (back) albo przed nim (front)
