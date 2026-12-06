@@ -124,7 +124,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.06c';
+  const VERSION = '026.12.06d';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -707,7 +707,7 @@
     streak = 0; mult = 1; djT = 0; totalBase = bestEver.total; overWanted = 0; wallWanted = 0; cartWanted = false; fatT = 0; donuts = []; donutAt = lrint(35, 70); donutT = 0; donutDone = false;
     env = null; envAt = lrint(60, 110); envDone = false; mietek = null; nextMietekAt = lrint(25, 45); duet = null; nextDuetAt = lrint(40, 70);
     news = null; lastNewsT = -99; donutPending = false; G = { cigs: 0, sleeps: 0, caught: 0, donuts: 0, env: 0, maxStreak: 0, lost: 0, missed: 0 };
-    clockMin = 360; rank = ''; shareFile = null; boardPos = -1; NET.pos = -1; passedNames = new Set(); quiz = null; cards = null; ups = {}; hurtA = 0; hitStop = 0;
+    clockMin = 360; rank = ''; shareFile = null; boardPos = -1; NET.pos = -1; passedNames = new Set(); quiz = null; quizDue = false; cards = null; ups = {}; hurtA = 0; hitStop = 0;
     oplAt = lrint(12, 22); oplDone = false; nyDone = false; nyT = 0; rsps = []; rspIn = lrint(10, 16); rspCur = null; padWear = PAD_WEAR0; pad = null; padFast = false; padTop = false; padSeen = false; padCray = -1;
     audit = null; auditAt = lrint(55, 85); power = null; powerAt = lrint(28, 45); puddles = []; nextPuddleAt = lrint(18, 30); slipT = 0; lens = null;
     shiftNo = 0; shiftMul = 1; shiftStart = { started: 0, missed: 0, streak: 0, score: 0 }; lastHit = ''; lastHitAt = ''; protocol = [];
@@ -1948,7 +1948,7 @@
     for (const e of rivals()) if (e.s >= score && (!best || e.s < best.s)) best = e;
     return best;
   }
-  // szkolenie BHP z Grażyną przy fajrancie: pytanie, 3 odpowiedzi (pierwsza na liście jest dobra), +5 za dobrą
+  // szkolenie BHP z Grażyną po przyłapaniu na fajce (dobra odpowiedź odrabia karę): pytanie, 3 odpowiedzi (pierwsza na liście jest dobra), +5 za dobrą
   const QUIZ = [
     ['Maszyna dymi. Co robisz?', 'Wyłączam ją i zgłaszam', 'Gaszę ją kawą', 'Dzwonię do Mietka'],
     ['Gdzie powinny być okulary ochronne?', 'Na oczach', 'Na czole, dla stylu', 'W szafce, są jeszcze nowe'],
@@ -1968,7 +1968,7 @@
     ['Co robisz z pustym kubkiem po kawie?', 'Wyrzucam do kosza', 'Zostawiam na maszynie', 'Rzucam za plecy'],
   ];
   const QUIZ_TIME = 15, QUIZ_PTS = 5;
-  let quiz = null, quizBag = [];
+  let quiz = null, quizBag = [], quizDue = false;
   // karty premii na fajrancie: wybierz 1 z 3, działa do końca gry
   const CARDS = [
     { id: 'klapki', ic: '👟', name: 'KLAPKI ANTYPOŚLIZGOWE', txt: 'Kałuże chłodziwa i lód już cię nie ślizgają.', once: true },
@@ -2504,20 +2504,20 @@
     if (!quizBag.length) quizBag = QUIZ.map((q, i) => i).sort(() => Math.random() - 0.5);
     const q = QUIZ[quizBag.pop()], order = [1, 2, 3].sort(() => Math.random() - 0.5);
     quiz = { q: q[0], ans: order.map(i => q[i]), good: order.indexOf(1), pick: -1, t: 0, pt: 0 };
-    sfx.chime(); speak('Szkolenie BHP. ' + q[0], 'gz');
+    sfx.chime(); speak('Za karę szkolenie BHP. ' + q[0], 'gz');
   }
   function quizAnswer(i) {
     if (!quiz || quiz.pick >= 0 || quiz.t < 0.4) return;
     quiz.pick = i; quiz.pt = quiz.t;
-    if (i === quiz.good) { score += QUIZ_PTS; sfx.medal(); speak('Dobrze. Wpisuję do protokołu na plus.', 'gz'); }
+    if (i === quiz.good) { score += QUIZ_PTS; sfx.medal(); speak('Dobrze. Tym razem daruję karę.', 'gz'); }
     else { sfx.miss(); speak('Źle! Powtórka szkolenia w sobotę.', 'gz'); }
   }
   function updateQuiz(dt) {
     quiz.t += dt;
     if (quiz.pick < 0 && quiz.t >= QUIZ_TIME) { quiz.pick = 3; quiz.pt = quiz.t; sfx.miss(); }
     if (quiz.pick >= 0 && quiz.t - quiz.pt > 2.2) {
-      if (quiz.pick === quiz.good) say('+' + QUIZ_PTS + ' ZA BHP!', P.x + 60, P.y - 330, '#4cc35a');
-      quiz = null; if (state === 'play') startCards();
+      if (quiz.pick === quiz.good) say('KARA DAROWANA! +' + QUIZ_PTS, P.x + 60, P.y - 330, '#4cc35a');
+      quiz = null;
     }
   }
   function drawQuiz() {
@@ -2525,8 +2525,8 @@
     ctx.save(); ctx.globalAlpha = a;
     ctx.fillStyle = 'rgba(27,23,20,0.88)'; ctx.fillRect(0, 0, W, H);
     icon('postac/grazyna', 200, 470, 300);
-    outlined('SZKOLENIE BHP', W / 2, 110, 64, '#f2c230');
-    outlined('Grażyna pyta (dobra odpowiedź: +' + QUIZ_PTS + ')', W / 2, 168, 28, '#d8d4cc');
+    outlined('PRZYŁAPANY! SZKOLENIE BHP', W / 2, 110, 64, '#f2c230');
+    outlined('Grażyna pyta - dobra odpowiedź odrabia karę (+' + QUIZ_PTS + ')', W / 2, 168, 28, '#d8d4cc');
     ctx.font = 'bold 40px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff';
     wrap(q.q, 1100).slice(0, 2).forEach((l, i, arr) => ctx.fillText(l, W / 2 + 60, 300 - (arr.length - 1) * 24 + i * 48));
     quizBtns().forEach((b, i) => {
@@ -2764,10 +2764,13 @@
         else say('KOMPLET SOCZEWEK!', 260, 150, '#cfe3ee');
         sfx.medal();
       }
-      if (pauseKind === 'pali') { slowT = SLOW_TIME; chain = 0; say('WOLNIEJ...', P.x + 60, P.y - 330, '#9aa0a6'); }
+      if (pauseKind === 'pali') {
+        slowT = SLOW_TIME; chain = 0; say('WOLNIEJ...', P.x + 60, P.y - 330, '#9aa0a6');
+        if (quizDue && state === 'play') { quizDue = false; startQuiz(); }
+      }
       if (pauseKind === 'foto') { fotoEnd(); }
       if (pauseKind === 'fajrant') {
-        startQuiz();
+        startCards();
         shiftMul *= SHIFT_MUL; say('TEMPO +5%', P.x + 60, P.y - 330, '#4cc35a');
         shiftStart = { started, missed: G.missed || 0, streak: 0, score };
       }
@@ -2874,6 +2877,7 @@
         score = Math.max(0, score - GZ_FINE); counterFlash = 1.5; shake(1.5, 22); sfx.busted();
         say('-' + GZ_FINE, W - 160, 150, '#e1302b');
         gzSay('PRZYŁAPANY!', '#e1302b');
+        quizDue = true;                                    // po fajce: szkolenie BHP z Grażyną
       }
     }
     if (out && !gz.said && !gz.caught && gz.t > 0.6) {
@@ -4035,7 +4039,7 @@
       ['Wózek z soczewkami:', 'sam jedzie na ciebie. Wariat z BHP: niską taśmę przeskocz, pod wysoką się prześlizgnij.'],
       ['Seria:', '10 maszyn bez ominięcia daje ×2, a 25 daje ×3 i włącza muzykę gangu.']]],
     ['CO CIĘ SPOTKA NA ZMIANIE (1/2)', [
-      ['Fajki (od 20 maszyn):', 'łap w skoku. 2 s palenia i 5 s wolniej. Przyłapie cię Grażyna z BHP = −5.'],
+      ['Fajki (od 20 maszyn):', 'łap w skoku. 2 s palenia i 5 s wolniej. Przyłapie cię Grażyna z BHP = −5 i szkolenie BHP: dobra odpowiedź odrabia karę (+5).'],
       ['Kawa (od 30 maszyn):', '+10% tempa (najwyżej 5 pod rząd) i przez 8 s podwójny skok.'],
       ['Karczer (co 20–30 maszyn):', 'myjesz maszynę, potem chwilę biegniesz wolniej.'],
       ['Materac (co 50 maszyn):', 'drzemka = cała soczewka (najwyżej 3 soczewki).'],
@@ -4054,7 +4058,7 @@
       ['RSP 20 (co 10–16 maszyn):', 'polerka z trzema wrzecionami. Operator sam staje na 1 s przy każdym wrzecionie (+1). Stuknij, gdy kółko jest zielone: +1, za 3 idealne +2. Zużyty pad (pasek PAD): wymiana padu, do +10.'],
       ['Mietek z drugiej zmiany:', 'czasem pomoże włączyć maszynę, a czasem ją podbierze.'],
       ['Zdjęcie ZASŁUŻONY / medal:', 'po 50 włączonych / po 100 minionych maszynach.'],
-      ['Fajrant (co 50 maszyn):', 'podsumowanie zmiany, szkolenie BHP z Grażyną (dobra odpowiedź +5) i wybór 1 z 3 kart premii. Potem tempo +5%.']]],
+      ['Fajrant (co 50 maszyn):', 'podsumowanie zmiany i wybór 1 z 3 kart premii. Potem tempo +5%.']]],
     ['KARTY PREMII (na każdym fajrancie wybierasz 1 z 3)', CARDS.map(c => [c.ic + ' ' + c.name + ':', c.txt + (c.once ? ' (raz na grę)' : '')]),
      'ZIMA I ŚWIĘTA', [
       ['Zima:', 'za oknami hali pada śnieg. Od 18 grudnia do 6 stycznia na hali stoi choinka.'],
@@ -4384,7 +4388,7 @@
     [['ui/karczer'], 'Co 20–30 maszyn: KARCZER', 'nie skaczesz, myjesz do 3 s, potem 5 s wolniej (−15%)'],
     [['ui/materac'], 'Co 50 maszyn: NOCNA ZMIANA', '5 s drzemki = +1 soczewka (najwyżej 3)'],
     [['przeszkody/suwnica'], 'Od 10 maszyn: WISZĄCE PRZESZKODY', 'ślizg pod spodem: przesuń w dół / strzałka w dół'],
-    [['postac/grazyna'], 'GRAŻYNA z BHP zagląda znienacka', 'przyłapie na fajce = −5 maszyn'],
+    [['postac/grazyna'], 'GRAŻYNA z BHP zagląda znienacka', 'przyłapie na fajce = −5 i szkolenie BHP'],
     [['tlo/zasluzony'], '50 maszyn: zdjęcie ZASŁUŻONY', '100 maszyn: medal od kierownika'],
     [['ui/paczek', 'ui/koperta'], 'SERIA bez ominięcia: ×2 (10), ×3 (25)', 'po kawie 8 s podwójny skok • P pauza • M muzyka • L lektor'],
   ];
@@ -4518,7 +4522,7 @@
     if (state === 'over') drawOver(clock);
     drawToasts(dt);
     if (paused) drawPaused(clock);
-    if (helpOpen) drawHelp(clock); else if (!(pad && state === 'play')) drawFsButton();
+    if (helpOpen) drawHelp(clock); else if (!((pad || quiz || cards) && state === 'play')) drawFsButton();
     ctx.restore();
     requestAnimationFrame(frame);
   }
