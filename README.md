@@ -58,6 +58,17 @@ Zmienne środowiskowe: `SOURCES` (lista źródeł), `MAX_PAGES`, `MIN_DELAY_MS`,
 | Morizon, Gratka | `sources/morizon.js` | `__NUXT_DATA__`; to samo ogłoszenie w obu serwisach łączone po wspólnym ID |
 | Nieruchomości-online | `sources/nol.js` | JSON-LD strony wyników |
 | Domiporta | `sources/domiporta.js` | karty HTML |
+| Gethome | `sources/gethome.js` | JSON z `window.__INITIAL_STATE__` |
+| Lento | `sources/lento.js` | karty HTML z subdomeny miasta (bez ofert z okolicy) |
+| Sprzedawacz | `sources/sprzedawacz.js` | wyszukiwanie po nazwie miasta, karty HTML |
+| Sprzedajemy | `sources/sprzedajemy.js` | dział nieruchomości miasta, tylko kategoria „mieszkania na sprzedaż” |
+
+Sprawdzone i niedodane (grudzień 2026, dla Międzyrzeca i Radzynia): brak ofert w tych miastach —
+szybko.pl, nieruchomosciowi.pl, wgn.pl, domplace.pl, freedom.pl, krn.pl, obido.pl, korter.com.pl,
+noweinwestycje.pl, pinhome.pl; blokada automatów (Cloudflare) — tabelaofert.pl, rynekpierwotny.pl,
+metrohouse.pl, okolica.pl; brak odpowiedzi — bezposrednio.com, alegratka.pl, trovit.pl, mitula.pl;
+bez własnej listy ofert — domy.pl, oferty.net, odwlasciciela.pl, podkluczyk.pl (wymaga logowania),
+remax-polska.pl (strona tylko w JavaScript), emmerson.pl.
 
 Diagnostyka nowego serwisu: workflow „Próbki stron” (`server/tools/sample.js`) wypisuje do logu budowę stron.
 
