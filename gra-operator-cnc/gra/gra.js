@@ -124,7 +124,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.06b';
+  const VERSION = '026.12.06c';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -708,7 +708,7 @@
     env = null; envAt = lrint(60, 110); envDone = false; mietek = null; nextMietekAt = lrint(25, 45); duet = null; nextDuetAt = lrint(40, 70);
     news = null; lastNewsT = -99; donutPending = false; G = { cigs: 0, sleeps: 0, caught: 0, donuts: 0, env: 0, maxStreak: 0, lost: 0, missed: 0 };
     clockMin = 360; rank = ''; shareFile = null; boardPos = -1; NET.pos = -1; passedNames = new Set(); quiz = null; cards = null; ups = {}; hurtA = 0; hitStop = 0;
-    oplAt = lrint(12, 22); oplDone = false; nyDone = false; nyT = 0; rsps = []; rspIn = lrint(10, 16); rspCur = null;
+    oplAt = lrint(12, 22); oplDone = false; nyDone = false; nyT = 0; rsps = []; rspIn = lrint(10, 16); rspCur = null; padWear = PAD_WEAR0; pad = null; padFast = false; padTop = false; padSeen = false; padCray = -1;
     audit = null; auditAt = lrint(55, 85); power = null; powerAt = lrint(28, 45); puddles = []; nextPuddleAt = lrint(18, 30); slipT = 0; lens = null;
     shiftNo = 0; shiftMul = 1; shiftStart = { started: 0, missed: 0, streak: 0, score: 0 }; lastHit = ''; lastHitAt = ''; protocol = [];
     rush = null; rushAt = lrint(32, 50); prez = null; prezAt = lrint(70, 85); prezDone = false; dust = null; smokeAt = lrint(24, 40);
@@ -822,7 +822,7 @@
   function jump() {
     audio();
     if (paused) { setPause(false); return; }
-    if (quiz || cards) return;                     // szkolenie / wybór premii: nie skacze
+    if (quiz || cards || pad) return;              // szkolenie / wybór premii / wymiana padu: nie skacze
     if (state === 'play' && pauseT > 0) {          // na przerwie nie skacze
       if (pauseKind === 'rsp') { rspTap(); return; }
       if (pauseKind === 'myje' && DUR.myje - pauseT > 0.5) pauseT = Math.min(pauseT, 0.001);   // dość mycia
@@ -876,6 +876,7 @@
     recordFlash = Math.max(0, recordFlash - dt);
     if (quiz) { updateQuiz(dt); return; }
     if (cards) { updateCards(dt); return; }
+    if (pad) { updatePad(dt); return; }
     if (state === 'play') updateRivals();
     counterFlash = Math.max(0, counterFlash - dt);
     if (state === 'dying') {
@@ -1035,7 +1036,7 @@
     for (const r of rsps) {
       r.x -= dx;
       if (!r.seen && r.x < W - 150) {
-        r.seen = true; say('RSP 20: TRZY WRZECIONA!', W / 2, 260, '#7fb3ff');
+        r.seen = true; padSeen = true; say('RSP 20: TRZY WRZECIONA!', W / 2, 260, '#7fb3ff');
         if (!LS.get('rspHint', 0)) { LS.set('rspHint', 1); say('STUKNIJ, GDY KÓŁKO BĘDZIE ZIELONE', W / 2, 310, '#4cc35a'); }
       }
       if (!r.done && !P.air && P.x >= r.x + RSP_SPX[r.stop] * MK - 30) { rspCur = r; startPause('rsp'); updateFx(dt, dx); return; }
@@ -2026,6 +2027,478 @@
     });
     ctx.restore();
   }
+  // ------------------------------------------------------------ wymiana padu polerskiego (minigra po zużyciu padu w RSP 20)
+  // plansza z instrukcją → zdzieranie starego padu → klej → nowy pad na środek → ślady kredką → ocena (do +10)
+  const PAD_WEAR0 = 0.45, PAD_WEAR = 1 / 9;          // na start pad w połowie zużyty; 3 wrzeciona = 1/3 padu
+  const TL = { x: 930, y: 510, R: 238, r: 200 };     // narzędzie: środek, mosiężny rant, czasza
+  const PADR = 182, PAD_HOME = { x: 300, y: 420 }, TUBE_HOME = { x: 300, y: 790 }, CRAY_Y = 560;
+  const CRAY = [{ c: '#d6362b', d: '#8e1d16', n: 'CZERWONA', x: 1390 }, { c: '#2f9e44', d: '#1b5e28', n: 'ZIELONA', x: 1500 }];
+  const PAD_DRY = 2.5, CHALK_LEN = 650, MM = 0.2;   // odparowanie kleju [s], długość śladów kredki, mm na piksel
+  let padWear = PAD_WEAR0, pad = null, padFast = false, padTop = false, padSeen = false, padCray = -1;
+  const padIntroBtn = { x: 600, y: 772, w: 400, h: 92 };
+  // sprite padu: płatki rozcięte promieniście (jak gwiazdka), nowy = ciemna pianka, stary = szary, zużyty, w kreskach
+  function makePadImg(R, old, cray) {
+    const c = document.createElement('canvas'), S2 = Math.ceil(R * 2 + 8); c.width = c.height = S2;
+    const g = c.getContext('2d'), o = S2 / 2, N = 7, rot = Math.random() * 6;
+    g.translate(o, o);
+    const gr = g.createRadialGradient(-R * 0.3, -R * 0.3, 10, 0, 0, R);
+    if (old) { gr.addColorStop(0, '#b4b8bb'); gr.addColorStop(1, '#868a8e'); } else { gr.addColorStop(0, '#4a4a4d'); gr.addColorStop(1, '#2c2c2e'); }
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.fill();
+    // pory pianki
+    for (let i = 0; i < (old ? 260 : 420); i++) {
+      const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * R * 0.97;
+      g.fillStyle = old ? `rgba(60,62,66,${rnd(0.25, 0.6)})` : `rgba(${Math.random() < 0.5 ? '15,15,16' : '95,95,98'},${rnd(0.3, 0.7)})`;
+      g.beginPath(); g.arc(Math.cos(a) * d, Math.sin(a) * d, old ? rnd(1.5, 5) : rnd(0.8, 2.4), 0, Math.PI * 2); g.fill();
+    }
+    if (old) {
+      // ślady kredki promieniście od środka i biały klej na brzegu
+      g.strokeStyle = cray || '#2f9e44'; g.lineWidth = 2.5; g.lineCap = 'round';
+      for (let i = 0; i < 26; i++) {
+        const a = Math.random() * Math.PI * 2, d0 = rnd(5, 40), d1 = rnd(60, R * 0.7);
+        g.globalAlpha = rnd(0.5, 0.9); g.beginPath(); g.moveTo(Math.cos(a) * d0, Math.sin(a) * d0);
+        g.quadraticCurveTo(Math.cos(a + 0.2) * (d0 + d1) / 2, Math.sin(a + 0.2) * (d0 + d1) / 2, Math.cos(a + rnd(-0.2, 0.2)) * d1, Math.sin(a + rnd(-0.2, 0.2)) * d1); g.stroke();
+      }
+      g.globalAlpha = 1;
+      g.fillStyle = 'rgba(240,238,230,0.75)';
+      for (let i = 0; i < 40; i++) { const a = Math.random() * Math.PI * 2; g.beginPath(); g.arc(Math.cos(a) * (R - 4), Math.sin(a) * (R - 4), rnd(3, 9), 0, Math.PI * 2); g.fill(); }
+      // wyrwane kawałki pianki (widać mosiądz)
+      g.globalCompositeOperation = 'destination-out';
+      for (let i = 0; i < 6; i++) {
+        const a = Math.random() * Math.PI * 2, d = rnd(R * 0.35, R * 0.85);
+        g.beginPath(); g.ellipse(Math.cos(a) * d, Math.sin(a) * d, rnd(10, 26), rnd(6, 14), a, 0, Math.PI * 2); g.fill();
+      }
+    }
+    // rozcięcia między płatkami i otwór w środku
+    g.globalCompositeOperation = 'destination-out'; g.lineCap = 'round'; g.lineWidth = R * 0.075;
+    for (let i = 0; i < N; i++) {
+      const a = rot + i * Math.PI * 2 / N;
+      g.beginPath(); g.moveTo(Math.cos(a) * R * 0.3, Math.sin(a) * R * 0.3); g.lineTo(Math.cos(a) * (R + 10), Math.sin(a) * (R + 10)); g.stroke();
+    }
+    g.beginPath(); g.arc(0, 0, 6, 0, Math.PI * 2); g.fill();
+    g.globalCompositeOperation = 'source-over';
+    return c;
+  }
+  const mkCanvas = s => { const c = document.createElement('canvas'); c.width = c.height = s; return c; };
+  // siatka pokrycia (zdzieranie, klej): komórki w kole o promieniu R
+  function mkGrid(R, s) {
+    const n = Math.ceil(R * 2 / s), cells = new Uint8Array(n * n); let tot = 0;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const x = (i + 0.5) * s - R, y = (j + 0.5) * s - R;
+      if (x * x + y * y < R * R) { cells[j * n + i] = 1; tot++; }
+    }
+    return { R, s, n, cells, tot, done: 0, cov: 0 };
+  }
+  function gridMark(G, lx, ly, br) {        // lx, ly względem środka
+    const { s, n, R } = G;
+    const i0 = Math.max(0, Math.floor((lx + R - br) / s)), i1 = Math.min(n - 1, Math.floor((lx + R + br) / s));
+    const j0 = Math.max(0, Math.floor((ly + R - br) / s)), j1 = Math.min(n - 1, Math.floor((ly + R + br) / s));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const k = j * n + i; if (G.cells[k] !== 1) continue;
+      const x = (i + 0.5) * s - R - lx, y = (j + 0.5) * s - R - ly;
+      if (x * x + y * y < br * br) { G.cells[k] = 2; G.done++; }
+    }
+    G.cov = G.done / G.tot;
+  }
+  function startPadGame() {
+    const old = makePadImg(TL.r - 8, true, padCray >= 0 ? CRAY[padCray].c : null);
+    const oc = mkCanvas(old.width); oc.getContext('2d').drawImage(old, 0, 0);
+    pad = {
+      ph: 'intro', t: 0, pt: 0, total: 0, hold: null, pid: -1, off: 0, fx: 0, fy: 0, lx: 0, ly: 0, msg: '', msgT: 0, bits: [],
+      old: oc, oldA: 1, gOld: mkGrid(TL.r - 8, 16),
+      glueT: mkCanvas(TL.r * 2), glueP: mkCanvas(PADR * 2), gT: mkGrid(TL.r, 16), gP: mkGrid(PADR, 16),
+      fresh: makePadImg(PADR, false), np: { x: PAD_HOME.x, y: PAD_HOME.y }, stuck: null, stuckT: 0, dryT: -1, wet: false,
+      tube: { x: TUBE_HOME.x, y: TUBE_HOME.y, a: 0 }, cr: CRAY.map(c => ({ x: c.x, y: CRAY_Y, a: 0 })), cray: -1,
+      chalk: mkCanvas(PADR * 2), chalkLen: 0, res: null,
+    };
+    padSeen = true;
+    sfx.alarm(); speak('Pad się skończył. Trzeba nakleić nowy.', 'boss', true);
+  }
+  const padStep = () => ({ strip: 0, glue: 1, pad: 2, chalk: 3 })[pad.ph];
+  function padMsg(s) { pad.msg = s; pad.msgT = 2.2; }
+  // pozycja trzymanego przedmiotu: na telefonie wisi nad palcem, żeby było widać, gdzie celujesz
+  const padHeld = () => ({ x: pad.fx, y: pad.fy - pad.off });
+  function padDown(gx, gy, touch, id) {
+    const p = pad; if (!p || p.hold) return;
+    if (p.ph === 'intro') {
+      const b = padIntroBtn;
+      if (p.t > 1.2 && gx > b.x - 20 && gx < b.x + b.w + 20 && gy > b.y - 20 && gy < b.y + b.h + 20) { p.ph = 'strip'; p.pt = 0; sfx.chime(); }
+      return;
+    }
+    if (p.ph === 'done') { if (p.pt > 1.2) padFinish(); return; }
+    p.off = touch ? 110 : 0; p.fx = gx; p.fy = gy; p.pid = id;
+    if (p.ph === 'strip') { p.hold = 'finger'; p.lx = gx; p.ly = gy; padScrape(gx, gy); return; }
+    if (p.ph === 'glue' && Math.abs(gx - p.tube.x) < 190 && Math.abs(gy - p.tube.y) < 70) {
+      p.hold = 'tube'; const h = padHeld(); p.lx = h.x; p.ly = h.y; sfx.throwCup(); return;
+    }
+    if (p.ph === 'pad' && Math.hypot(gx - p.np.x, gy - p.np.y) < PADR + 20) { p.hold = 'pad'; p.off = touch ? 130 : 0; p.fx = gx; p.fy = gy; padMoveTo(gx, gy); sfx.throwCup(); return; }
+    if (p.ph === 'chalk') {
+      const i = p.cr.findIndex(c => Math.abs(gx - c.x) < 48 && Math.abs(gy - c.y) < 160);
+      if (i >= 0) { p.hold = 'cray'; p.cray = i; const h = padHeld(); p.lx = h.x; p.ly = h.y; sfx.throwCup(); }
+    }
+  }
+  function padMoveTo(gx, gy) {
+    const p = pad; p.fx = gx; p.fy = gy;
+    if (p.hold === 'pad') { const h = padHeld(); p.np.x = h.x; p.np.y = h.y; }
+  }
+  function padMove(gx, gy, id) {
+    const p = pad; if (!p || !p.hold || id !== p.pid) return;
+    padMoveTo(gx, gy);
+    if (p.hold === 'finger') padScrape(gx, gy);
+    else if (p.hold === 'tube') padGlue();
+    else if (p.hold === 'cray') padChalk();
+  }
+  function padUp(id) {
+    const p = pad; if (!p || !p.hold || id !== p.pid) return;
+    const h = p.hold; p.hold = null;
+    if (h === 'tube') {
+      if (p.gT.cov >= 0.6 && p.gP.cov >= 0.6) { p.ph = 'pad'; p.pt = 0; p.dryT = 0; padMsg('KLEJ ODPAROWUJE - CHWILĘ POCZEKAJ'); }
+      else padMsg(p.gT.cov < 0.6 ? 'ZA MAŁO KLEJU NA NARZĘDZIU' : 'ZA MAŁO KLEJU NA PADZIE');
+    }
+    if (h === 'pad') {
+      const d = Math.hypot(p.np.x - TL.x, p.np.y - TL.y);
+      if (d < TL.r * 0.7) {
+        p.stuck = { dx: p.np.x - TL.x, dy: p.np.y - TL.y, d }; p.stuckT = 0; p.wet = p.dryT < PAD_DRY;
+        p.ph = 'chalk'; p.pt = 0; sfx.pat();
+        padMsg(p.wet ? 'KLEJ BYŁ JESZCZE MOKRY!' : (d * MM).toFixed(1).replace('.', ',') + ' mm OD ŚRODKA');
+      } else padMsg('NAKIERUJ PAD NA NARZĘDZIE');
+    }
+    if (h === 'cray' && p.chalkLen >= CHALK_LEN) padResults();
+  }
+  function padScrape(gx, gy) {
+    const p = pad, n = Math.max(1, Math.ceil(Math.hypot(gx - p.lx, gy - p.ly) / 10)), g = p.old.getContext('2d'), o = p.old.width / 2;
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
+    for (let k = 1; k <= n; k++) {
+      const x = p.lx + (gx - p.lx) * k / n, y = p.ly + (gy - p.ly) * k / n, lx = x - TL.x, ly = y - TL.y;
+      if (lx * lx + ly * ly > (TL.r + 30) ** 2) continue;
+      const before = p.gOld.done;
+      gridMark(p.gOld, lx, ly, 52);
+      g.beginPath(); g.arc(lx + o, ly + o, 44 + rnd(-6, 6), 0, Math.PI * 2); g.fill();
+      if (p.gOld.done > before && p.bits.length < 120) for (let i = 0; i < 2; i++)
+        p.bits.push({ x, y, vx: rnd(-260, 260), vy: rnd(-320, -60), t: 0, r: rnd(3, 8), c: Math.random() < 0.7 ? '#8d9094' : '#d9d6cc' });
+    }
+    g.globalCompositeOperation = 'source-over';
+    if (p.t - (p.snd || 0) > 0.09) { p.snd = p.t; noise(0.07, 0.12, 1800); }
+    p.lx = gx; p.ly = gy;
+    if (p.gOld.cov >= 0.75 && p.ph === 'strip') { p.ph = 'glue'; p.pt = 0; p.hold = null; sfx.coin(); padMsg('STARY PAD ZDARTY!'); }
+  }
+  function padGlue() {
+    const p = pad, h = padHeld(), n = Math.max(1, Math.ceil(Math.hypot(h.x - p.lx, h.y - p.ly) / 8));
+    for (let k = 1; k <= n; k++) {
+      const x = p.lx + (h.x - p.lx) * k / n, y = p.ly + (h.y - p.ly) * k / n;
+      for (const [G, cv, cx, cy, R] of [[p.gT, p.glueT, TL.x, TL.y, TL.r], [p.gP, p.glueP, p.np.x, p.np.y, PADR]]) {
+        const lx = x - cx, ly = y - cy; if (lx * lx + ly * ly > R * R) continue;
+        gridMark(G, lx, ly, 34);
+        const g = cv.getContext('2d'); g.save(); g.beginPath(); g.arc(R, R, R, 0, Math.PI * 2); g.clip();
+        g.fillStyle = '#f0df92'; g.beginPath(); g.arc(lx + R, ly + R, 30 + rnd(-3, 3), 0, Math.PI * 2); g.fill();
+        if (Math.random() < 0.3) { g.fillStyle = 'rgba(255,255,240,0.9)'; g.beginPath(); g.ellipse(lx + R - 8, ly + R - 10, rnd(4, 10), rnd(2, 4), -0.6, 0, Math.PI * 2); g.fill(); }
+        g.restore();
+      }
+    }
+    if (p.t - (p.snd || 0) > 0.12 && (h.x - p.lx) ** 2 + (h.y - p.ly) ** 2 > 4) { p.snd = p.t; noise(0.1, 0.05, 600); }
+    p.lx = h.x; p.ly = h.y;
+  }
+  function padChalk() {
+    const p = pad, h = padHeld(), s = p.stuck, cx = TL.x + s.dx, cy = TL.y + s.dy;
+    const g = p.chalk.getContext('2d'), col = CRAY[p.cray].c;
+    const a = { x: p.lx - cx, y: p.ly - cy }, b = { x: h.x - cx, y: h.y - cy };
+    if (Math.hypot(b.x, b.y) < PADR && Math.hypot(a.x, a.y) < PADR) {
+      g.save(); g.beginPath(); g.arc(PADR, PADR, PADR, 0, Math.PI * 2); g.clip();
+      g.strokeStyle = col; g.lineCap = 'round';
+      for (let k = 0; k < 3; k++) {          // kredka zostawia nierówną, ziarnistą kreskę
+        g.lineWidth = rnd(1.5, 3.5); g.globalAlpha = rnd(0.5, 0.95);
+        g.beginPath(); g.moveTo(a.x + PADR + rnd(-2, 2), a.y + PADR + rnd(-2, 2)); g.lineTo(b.x + PADR + rnd(-2, 2), b.y + PADR + rnd(-2, 2)); g.stroke();
+      }
+      g.restore();
+      if (Math.hypot(b.x, b.y) < PADR * 0.55) p.chalkLen += Math.hypot(b.x - a.x, b.y - a.y);
+      if (p.t - (p.snd || 0) > 0.1 && Math.hypot(b.x - a.x, b.y - a.y) > 3) { p.snd = p.t; noise(0.05, 0.05, 3200); }
+    }
+    p.lx = h.x; p.ly = h.y;
+  }
+  function padResults() {
+    const p = pad, mm = p.stuck.d * MM, glue = (p.gT.cov + p.gP.cov) / 2, T = p.total;
+    const rows = [
+      ['Wycentrowanie: ' + mm.toFixed(1).replace('.', ',') + ' mm', mm < 1 ? 4 : mm < 2.5 ? 3 : mm < 5 ? 2 : 1, 4],
+      ['Klej: ' + Math.round(glue * 100) + '% pokrycia', glue >= 0.9 ? 2 : glue >= 0.75 ? 1 : 0, 2],
+      [p.wet ? 'Klej przyklejony na mokro' : 'Klej odparował', p.wet ? 0 : 1, 1],
+      ['Ślady kredką: ' + CRAY[p.cray].n.toLowerCase(), 1, 1],
+      ['Czas: ' + Math.round(T) + ' s', T < 30 ? 2 : T < 45 ? 1 : 0, 2],
+    ];
+    const pts = rows.reduce((s, r) => s + r[1], 0);
+    p.res = { rows, pts, mm, title: pts >= 9 ? 'PAD JAK Z FABRYKI!' : pts >= 6 ? 'SOLIDNA ROBOTA' : pts >= 4 ? 'KRZYWO, ALE SIĘ TRZYMA' : 'MIETEK BY TO LEPIEJ ZROBIŁ' };
+    p.ph = 'done'; p.pt = 0;
+    if (pts >= 9) sfx.record(); else sfx.medal();
+  }
+  function padFinish() {
+    const r = pad.res;
+    score += r.pts; counterFlash = 0.3;
+    padTop = r.mm < 1; padFast = r.mm >= 5; padWear = 0; padCray = pad.cray;
+    say('+' + r.pts + ' ZA NOWY PAD!', P.x + 60, P.y - 330, '#4cc35a');
+    if (padTop) say('IDEALNY PAD: RSP 20 +1', P.x + 60, P.y - 390, '#f2c230');
+    pad = null;
+  }
+  function updatePad(dt) {
+    const p = pad; p.t += dt; p.pt += dt; p.msgT = Math.max(0, p.msgT - dt);
+    if (p.ph !== 'intro' && p.ph !== 'done') p.total += dt;
+    if (p.dryT >= 0 && p.dryT < PAD_DRY && !p.stuck) { p.dryT += dt; if (p.dryT >= PAD_DRY) { padMsg('KLEJ GOTOWY - PRZYKLEJ PAD'); tone('sine', 880, 880, 0.12, 0.05); } }
+    if (p.stuck) p.stuckT += dt;
+    if (p.ph !== 'strip') p.oldA = Math.max(0, p.oldA - dt * 3);
+    for (const b of p.bits) { b.t += dt; b.vy += 1400 * dt; b.x += b.vx * dt; b.y += b.vy * dt; }
+    p.bits = p.bits.filter(b => b.t < 0.8);
+    // przedmioty niesione wracają na stół / do ręki
+    const ease = (o, x, y, a, k) => { o.x += (x - o.x) * Math.min(1, dt * k); o.y += (y - o.y) * Math.min(1, dt * k); o.a += (a - o.a) * Math.min(1, dt * k); };
+    if (p.hold === 'tube') { const h = padHeld(); ease(p.tube, h.x, h.y, -1.0, 30); } else ease(p.tube, TUBE_HOME.x, TUBE_HOME.y, 0, 10);
+    if (p.hold !== 'pad' && !p.stuck) { p.np.x += (PAD_HOME.x - p.np.x) * Math.min(1, dt * 10); p.np.y += (PAD_HOME.y - p.np.y) * Math.min(1, dt * 10); }
+    p.cr.forEach((c, i) => { if (p.hold === 'cray' && p.cray === i) { const h = padHeld(); ease(c, h.x, h.y, -0.5, 30); } else ease(c, CRAY[i].x, CRAY_Y, 0, 10); });
+    if (p.ph === 'done' && p.pt > 7) padFinish();
+  }
+  // ---- rysowanie
+  function drawBrass(x, y, s) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(14, 22, TL.R + 6, TL.R + 2, 0, 0, Math.PI * 2); ctx.fill();
+    let g = ctx.createLinearGradient(-TL.R, -TL.R, TL.R, TL.R);
+    g.addColorStop(0, '#e7c27a'); g.addColorStop(0.5, '#b8873a'); g.addColorStop(1, '#7d5a24');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, TL.R, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#5e421a'; ctx.lineWidth = 4; ctx.stroke();
+    g = ctx.createRadialGradient(-40, -50, 10, 0, 0, TL.r);
+    g.addColorStop(0, '#f0d28f'); g.addColorStop(0.6, '#c99a4a'); g.addColorStop(1, '#8f6a2c');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, TL.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(90,60,20,0.18)'; ctx.lineWidth = 1.5;          // ślady toczenia
+    for (let r = 20; r < TL.r; r += 9) { ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(255,240,200,0.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, TL.R - 6, -2.6, -1.2); ctx.stroke();
+    ctx.fillStyle = '#2a1d0c'; ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  function drawTube(x, y, a, s) {          // (x, y) = koniec dziobka
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(14, 10, 330, 70);
+    ctx.fillStyle = '#2a2a2a'; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(40, -14); ctx.lineTo(40, 14); ctx.lineTo(0, 6); ctx.closePath(); ctx.fill();   // dziobek
+    ctx.fillStyle = '#111'; ctx.fillRect(40, -24, 46, 48);                                  // zakrętka
+    ctx.fillStyle = '#c9c9c9'; ctx.fillRect(86, -30, 16, 60);
+    const g = ctx.createLinearGradient(0, -36, 0, 36); g.addColorStop(0, '#ffe45c'); g.addColorStop(0.5, '#f5c400'); g.addColorStop(1, '#c79a00');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(102, -34); ctx.lineTo(320, -40); ctx.lineTo(330, -40); ctx.lineTo(330, 40); ctx.lineTo(320, 40); ctx.lineTo(102, 34); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#1b1714'; ctx.fillRect(130, -30, 120, 60);
+    ctx.font = '900 21px "Arial Black", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#f5c400'; ctx.fillText('KLEJ', 190, -12); ctx.font = 'bold 13px Arial, sans-serif'; ctx.fillText('KONTAKTOWY', 190, 12);
+    ctx.fillStyle = '#e0b400'; for (let i = 0; i < 5; i++) ctx.fillRect(316, -38 + i * 17, 14, 8);    // zagniecenia zgrzewu
+    ctx.restore();
+  }
+  function drawCrayon(x, y, a, s, i) {      // (x, y) = czubek, kredka w dół
+    const c = CRAY[i];
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(-6, 40, 40, 250);
+    ctx.fillStyle = c.c; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(6, 14); ctx.lineTo(-6, 14); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#e8c79a'; ctx.beginPath(); ctx.moveTo(-6, 14); ctx.lineTo(6, 14); ctx.lineTo(17, 46); ctx.lineTo(-17, 46); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = c.c; ctx.fillRect(-17, 46, 34, 230);
+    ctx.fillStyle = c.d; ctx.fillRect(6, 46, 11, 230);
+    ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(-12, 46, 6, 230);
+    ctx.restore();
+  }
+  let glueMask = null;
+  function drawPadSprite(img, x, y, s, glue, gA) {
+    ctx.drawImage(img, x - img.width / 2 * s, y - img.height / 2 * s, img.width * s, img.height * s);
+    if (glue) {                        // klej tylko na piance (nie w rozcięciach)
+      if (!glueMask) glueMask = mkCanvas(img.width);
+      const g = glueMask.getContext('2d'), o = (img.width - glue.width) / 2;
+      g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, img.width, img.width); g.drawImage(glue, o, o);
+      g.globalCompositeOperation = 'destination-in'; g.drawImage(img, 0, 0); g.globalCompositeOperation = 'source-over';
+      ctx.save(); ctx.globalAlpha = gA; ctx.drawImage(glueMask, x - img.width / 2 * s, y - img.height / 2 * s, img.width * s, img.height * s); ctx.restore();
+    }
+  }
+  function drawMat() {
+    ctx.fillStyle = '#c3ccd1'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(70,90,105,0.22)'; ctx.lineWidth = 1.5;
+    for (let x = 0; x <= W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y <= H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(70,90,105,0.4)'; ctx.lineWidth = 2.5;
+    for (let x = 0; x <= W; x += 200) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y <= H; y += 200) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    const v = ctx.createRadialGradient(W / 2, H / 2, 350, W / 2, H / 2, 1000);
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.35)'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  }
+  function drawCross(x, y, r, col) {
+    ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.moveTo(x, y - r); ctx.lineTo(x, y + r); ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke();
+  }
+  function glossA(p) { return p.dryT < 0 ? 0.62 : 0.62 - 0.32 * Math.min(1, p.dryT / PAD_DRY); }
+  function drawPadGame() {
+    const p = pad, t = p.t;
+    ctx.save();
+    drawMat();
+    // narzędzie z klejem, starym padem albo nowym padem
+    drawBrass(TL.x, TL.y, 1);
+    if (p.ph !== 'strip' && p.ph !== 'intro') { ctx.save(); ctx.globalAlpha = p.stuck ? 0.4 : glossA(p); ctx.drawImage(p.glueT, TL.x - TL.r, TL.y - TL.r); ctx.restore(); }
+    if (p.oldA > 0) { ctx.save(); ctx.globalAlpha = p.oldA; ctx.drawImage(p.old, TL.x - p.old.width / 2, TL.y - p.old.height / 2); ctx.restore(); }
+    if (p.stuck) {
+      const sx = TL.x + p.stuck.dx, sy = TL.y + p.stuck.dy, k = 1 + Math.max(0, 0.15 - p.stuckT) * 0.6;
+      drawPadSprite(p.fresh, sx, sy, k);
+      ctx.drawImage(p.chalk, sx - PADR, sy - PADR);
+      if (p.ph === 'chalk' && p.chalkLen < CHALK_LEN) {     // strefa do zaznaczenia
+        ctx.save(); ctx.setLineDash([10, 10]); ctx.lineDashOffset = -t * 30; ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(sx, sy, PADR * 0.55, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      }
+    }
+    // stół: nowy pad, tubka, kredki
+    if (!p.stuck && p.hold !== 'pad') drawPadSprite(p.fresh, p.np.x, p.np.y, 1, p.ph === 'glue' || p.ph === 'pad' ? p.glueP : null, glossA(p));
+    if (p.hold !== 'tube') drawTube(p.tube.x - 165, p.tube.y, p.tube.a, 1);
+    p.cr.forEach((c, i) => { if (!(p.hold === 'cray' && p.cray === i)) drawCrayon(c.x, c.y - 140, c.a, 1, i); });
+    // wskazówki: co teraz złapać
+    const pulse = 0.5 + 0.5 * Math.sin(t * 6);
+    const ring = (x, y, r) => { ctx.save(); ctx.strokeStyle = `rgba(242,194,48,${0.35 + 0.5 * pulse})`; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(x, y, r + pulse * 8, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); };
+    if (!p.hold) {
+      if (p.ph === 'glue') ring(TUBE_HOME.x, TUBE_HOME.y, 120);
+      if (p.ph === 'pad') ring(p.np.x, p.np.y, PADR + 14);
+      if (p.ph === 'chalk' && p.chalkLen < CHALK_LEN) CRAY.forEach(c => ring(c.x, CRAY_Y, 70));
+    }
+    if (p.ph === 'pad') drawCross(TL.x, TL.y, 34, '#f2c230');
+    // trzymany przedmiot na wierzchu
+    if (p.hold === 'pad') {
+      ctx.save(); ctx.globalAlpha = 0.92; ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 26;
+      drawPadSprite(p.fresh, p.np.x, p.np.y, 1.04, p.glueP, glossA(p)); ctx.restore();
+      drawCross(TL.x, TL.y, 34, '#f2c230');
+      const d = Math.hypot(p.np.x - TL.x, p.np.y - TL.y), ok = d * MM < 1;
+      ctx.fillStyle = ok ? '#4cc35a' : '#ff8a1e'; ctx.beginPath(); ctx.arc(p.np.x, p.np.y, 7, 0, Math.PI * 2); ctx.fill();
+      if (d < TL.r) outlined((d * MM).toFixed(1).replace('.', ',') + ' mm', TL.x, TL.y + TL.R + 34, 32, ok ? '#4cc35a' : '#ffffff');
+    }
+    if (p.hold === 'tube') drawTube(p.tube.x, p.tube.y, p.tube.a, 1);
+    if (p.hold === 'cray') { const c = p.cr[p.cray]; drawCrayon(c.x, c.y, c.a, 1, p.cray); }
+    if (p.hold && p.off) {                 // palec pod przedmiotem
+      ctx.font = '64px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.globalAlpha = 0.85; ctx.fillText('👆', p.fx, p.fy + 30); ctx.globalAlpha = 1;
+    }
+    for (const b of p.bits) { ctx.globalAlpha = 1 - b.t / 0.8; ctx.fillStyle = b.c; ctx.fillRect(b.x - b.r / 2, b.y - b.r / 2, b.r, b.r); }
+    ctx.globalAlpha = 1;
+    // pasek u góry: krok i postęp
+    if (p.ph !== 'intro' && p.ph !== 'done') {
+      ctx.fillStyle = 'rgba(27,23,20,0.82)'; ctx.fillRect(0, 0, W, 132);
+      const st = padStep(), names = ['ZEDRZYJ STARY PAD', 'POSMARUJ KLEJEM NARZĘDZIE I PAD', 'PRZYKLEJ PAD NA ŚRODEK', 'ZAZNACZ ŚRODEK KREDKĄ'];
+      const hints = ['pocieraj palcem po starym padzie', 'złap tubkę i nie puszczając maluj; potem puść tubkę',
+        p.dryT >= 0 && p.dryT < PAD_DRY ? 'klej odparowuje... ' + Math.ceil(PAD_DRY - p.dryT) + ' s' : 'złap pad i puść, gdy jego środek trafi w krzyżyk',
+        p.chalkLen >= CHALK_LEN ? 'gotowe - puść kredkę' : 'złap kredkę i porysuj w przerywanym kółku'];
+      outlined('KROK ' + (st + 1) + '/4: ' + names[st], 40, 42, 40, '#f2c230', 'left');
+      outlined(hints[st], 40, 98, 26, '#ffffff', 'left');
+      outlined(Math.floor(p.total) + ' s', W - 40, 42, 36, p.total < 30 ? '#4cc35a' : p.total < 45 ? '#f2c230' : '#d8d4cc', 'right');
+      const bar = (x, y, w, k, label) => {
+        ctx.fillStyle = '#3a3530'; ctx.fillRect(x, y, w, 22); ctx.fillStyle = k >= 1 ? '#4cc35a' : '#f2c230'; ctx.fillRect(x, y, w * Math.min(1, k), 22);
+        ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 3; ctx.strokeRect(x, y, w, 22); outlined(label, x - 12, y + 11, 20, '#ffffff', 'right');
+      };
+      if (st === 0) bar(W - 380, 86, 340, p.gOld.cov / 0.75, 'ZDARTE');
+      if (st === 1) { bar(W - 380, 72, 340, p.gT.cov / 0.6, 'NARZĘDZIE'); bar(W - 380, 102, 340, p.gP.cov / 0.6, 'PAD'); }
+      if (st === 2 && p.dryT >= 0) bar(W - 380, 86, 340, p.dryT / PAD_DRY, 'KLEJ');
+      if (st === 3) bar(W - 380, 86, 340, p.chalkLen / CHALK_LEN, 'KREDKA');
+    }
+    if (p.msgT > 0) { ctx.globalAlpha = Math.min(1, p.msgT / 0.3); outlined(p.msg, TL.x, 180, 38, p.msg.includes('MOKRY') || p.msg.includes('ZA MAŁO') || p.msg.includes('NAKIERUJ') ? '#ff8a1e' : '#4cc35a'); ctx.globalAlpha = 1; }
+    if (p.ph === 'intro') drawPadIntro();
+    if (p.ph === 'done') drawPadResults();
+    ctx.restore();
+  }
+  // plansza z instrukcją przed minigrą
+  function drawPadIntro() {
+    const p = pad, a = Math.min(1, p.t / 0.3);
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.fillStyle = 'rgba(27,23,20,0.93)'; ctx.fillRect(0, 0, W, H);
+    outlined('PAD SIĘ SKOŃCZYŁ! WYMIANA PADU', W / 2, 62, 56, '#f2c230');
+    outlined('RSP 20 nie pojedzie dalej bez nowego padu polerskiego', W / 2, 116, 26, '#d8d4cc');
+    const steps = [
+      ['1. ZEDRZYJ', 'Pocieraj palcem po starym padzie jak zdrapkę, aż odsłonisz mosiądz.'],
+      ['2. POSMARUJ KLEJEM', 'Złap tubkę i nie puszczając, posmaruj narzędzie i nowy pad. Puść tubkę i chwilę poczekaj.'],
+      ['3. PRZYKLEJ PAD', 'Przeciągnij nowy pad nad narzędzie. Puść, gdy jego środek trafi w krzyżyk.'],
+      ['4. ZAZNACZ KREDKĄ', 'Weź czerwoną albo zieloną kredkę i porysuj środek nowego padu.'],
+    ];
+    steps.forEach(([h, txt], i) => {
+      const x = 48 + i * 382, y = 160, w = 358, hh = 560, k = easeOut((p.t - 0.15 - i * 0.12) / 0.35);
+      ctx.save(); ctx.globalAlpha = a * Math.max(0, Math.min(1, k)); ctx.translate(0, (1 - Math.max(0, Math.min(1, k))) * 60);
+      ctx.fillStyle = '#2a2f3a'; ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, hh, 20) : ctx.rect(x, y, w, hh); ctx.fill(); ctx.stroke();
+      // ilustracja na kawałku maty
+      ctx.save(); ctx.beginPath(); ctx.rect(x + 14, y + 14, w - 28, 300); ctx.clip();
+      ctx.fillStyle = '#c3ccd1'; ctx.fillRect(x + 14, y + 14, w - 28, 300);
+      ctx.strokeStyle = 'rgba(70,90,105,0.25)'; ctx.lineWidth = 1;
+      for (let gx = x + 14; gx < x + w; gx += 20) { ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx, y + 320); ctx.stroke(); }
+      for (let gy = y + 14; gy < y + 320; gy += 20) { ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x + w, gy); ctx.stroke(); }
+      drawPadIllu(i, x + w / 2, y + 164, p.t);
+      ctx.restore();
+      outlined(h, x + w / 2, y + 360, 34, '#f2c230');
+      ctx.font = 'bold 26px Arial, sans-serif'; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      wrap(txt, w - 40).slice(0, 5).forEach((l, j) => ctx.fillText(l, x + w / 2, y + 412 + j * 34));
+      ctx.restore();
+    });
+    outlined('Gra czeka. Za staranność i tempo do +10. Krzywy pad szybciej się zużyje, idealny daje +1 na każdej RSP 20.', W / 2, 752, 26, '#d8d4cc');
+    const b = padIntroBtn, on = p.t > 1.2, pulse = on ? 1 + Math.sin(p.t * 5) * 0.03 : 1;
+    ctx.save(); ctx.translate(b.x + b.w / 2, b.y + b.h / 2 + 22); ctx.scale(pulse, pulse);
+    ctx.globalAlpha = a * (on ? 1 : 0.4);
+    ctx.fillStyle = '#2f6b3a'; ctx.strokeStyle = '#4cc35a'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-b.w / 2, -b.h / 2 + 6, b.w, b.h - 12, 18) : ctx.rect(-b.w / 2, -b.h / 2, b.w, b.h); ctx.fill(); ctx.stroke();
+    outlined('ZACZYNAMY!', 0, 6, 42, '#ffffff');
+    ctx.restore();
+    ctx.restore();
+  }
+  // małe ilustracje do planszy (animowane)
+  let padIlluOld = null, padIlluNew = null;
+  function drawPadIllu(i, cx, cy, t) {
+    if (!padIlluOld) { padIlluOld = makePadImg(TL.r - 8, true); padIlluNew = makePadImg(PADR, false); }
+    const s = 0.5, emoji = (x, y) => { ctx.font = '56px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('👆', x, y); };
+    if (i === 0) {
+      drawBrass(cx, cy, s);
+      ctx.save(); ctx.beginPath(); ctx.rect(cx - 200, cy - 200, 400, 400); ctx.arc(cx - 30, cy - 10, 62, 0, Math.PI * 2, true); ctx.clip('evenodd');
+      drawPadSprite(padIlluOld, cx, cy, s); ctx.restore();
+      const ph = (t * 1.3) % 1, fx = cx - 70 + ph * 90, fy = cy - 10 + Math.sin(ph * Math.PI * 6) * 30;
+      emoji(fx + 6, fy + 26);
+    } else if (i === 1) {
+      drawBrass(cx + 60, cy - 20, 0.36);
+      ctx.save(); ctx.globalAlpha = 0.8; ctx.fillStyle = '#e9d98f';
+      ctx.beginPath(); ctx.arc(cx + 60, cy - 20, 44, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      drawPadSprite(padIlluNew, cx - 80, cy - 50, 0.32);
+      ctx.save(); ctx.globalAlpha = 0.8; ctx.fillStyle = '#e9d98f'; ctx.beginPath(); ctx.arc(cx - 80, cy - 50, 36, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      const ph = (t * 0.8) % 1, tx = cx - 20 + Math.sin(ph * Math.PI * 2) * 80, ty = cy - 30 + Math.cos(ph * Math.PI * 4) * 14;
+      drawTube(tx, ty, -1.0, 0.42);
+      emoji(tx + 55, ty + 110);
+    } else if (i === 2) {
+      drawBrass(cx + 50, cy + 10, 0.5);
+      const ph = Math.min(1, ((t * 0.6) % 1) * 1.4), e = easeOut(ph);
+      const px = cx - 100 + (150) * e, py = cy - 90 + 100 * e;
+      drawCross(cx + 50, cy + 10, 18, '#f2c230');
+      ctx.save(); ctx.globalAlpha = 0.92; drawPadSprite(padIlluNew, px, py, 0.5); ctx.restore();
+      ctx.fillStyle = '#4cc35a'; ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2); ctx.fill();
+      emoji(px + 4, py + 80);
+    } else {
+      drawBrass(cx - 20, cy, 0.5); drawPadSprite(padIlluNew, cx - 20, cy, 0.5);
+      const ph = (t * 0.9) % 1;
+      ctx.strokeStyle = ph < 0.5 ? CRAY[0].c : CRAY[1].c; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let k = 0; k <= 20; k++) { const a = k / 20 * Math.PI * 2 * Math.min(1, (ph % 0.5) * 2.2), r = 12 + k * 1.6; const x = cx - 20 + Math.cos(a) * r, y = cy + Math.sin(a) * r; k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.stroke();
+      drawCrayon(cx + 80, cy - 110, 0.25, 0.42, 0); drawCrayon(cx + 125, cy - 100, 0.25, 0.42, 1);
+    }
+  }
+  function drawPadResults() {
+    const p = pad, r = p.res, a = Math.min(1, p.pt / 0.3);
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.fillStyle = 'rgba(27,23,20,0.85)'; ctx.fillRect(0, 0, W, H);
+    const k = 1 + Math.max(0, 0.3 - p.pt) * 1.5;
+    outlined(r.title, W / 2, 130, 70 * k, r.pts >= 9 ? '#f2c230' : '#4cc35a');
+    r.rows.forEach(([txt, pts, max], i) => {
+      const y = 260 + i * 70, on = p.pt > 0.3 + i * 0.18;
+      if (!on) return;
+      outlined(txt, 380, y, 34, '#ffffff', 'left');
+      outlined('+' + pts + ' / ' + max, W - 380, y, 34, pts === max ? '#4cc35a' : pts ? '#f2c230' : '#9aa0a6', 'right');
+    });
+    if (p.pt > 1.3) {
+      outlined('RAZEM +' + r.pts, W / 2, 650, 60, '#f2c230');
+      outlined(r.mm < 1 ? 'Idealny pad: każda RSP 20 daje +1.' : r.mm >= 5 ? 'Krzywy pad szybciej się zużyje.' : 'Pad równo siedzi.', W / 2, 720, 28, '#d8d4cc');
+      if (Math.floor(p.pt * 2) % 2) outlined('dotknij, żeby wrócić do roboty', W / 2, 800, 26, '#9aa0a6');
+    }
+    ctx.restore();
+  }
+  // wskaźnik zużycia padu (prawy dół HUD)
+  function drawPadWear() {
+    const x = W - 300, y = H - 58, k = Math.min(1, padWear), warn = k > 0.75 && Math.floor(clock * 3) % 2;
+    ctx.fillStyle = 'rgba(27,23,20,0.55)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - 10, y - 8, 286, 48, 12) : ctx.rect(x - 10, y - 8, 286, 48); ctx.fill();
+    outlined('PAD', x + 4, y + 16, 22, '#ffffff', 'left');
+    ctx.fillStyle = '#3a3530'; ctx.fillRect(x + 64, y + 6, 196, 20);
+    ctx.fillStyle = k > 0.75 ? (warn ? '#ff3b30' : '#ff8a1e') : k > 0.45 ? '#f2c230' : '#4cc35a'; ctx.fillRect(x + 64, y + 6, 196 * (1 - k), 20);
+    ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 3; ctx.strokeRect(x + 64, y + 6, 196, 20);
+  }
   const quizBtns = () => [0, 1, 2].map(i => ({ x: 330, y: 420 + i * 112, w: 940, h: 92 }));
   function startQuiz() {
     if (!quizBag.length) quizBag = QUIZ.map((q, i) => i).sort(() => Math.random() - 0.5);
@@ -2303,11 +2776,13 @@
         const r = rspCur, x = r.x + RSP_SPX[r.stop] * MK;
         score++; started++; counterFlash = 0.3;
         say('+1', x, MACH_BASE_Y - r.h - 80, '#4cc35a', true);
-        r.stop++;
+        r.stop++; padWear += PAD_WEAR * (padFast ? 1.5 : 1);
         if (r.stop >= 3) {
           r.done = true; passed++; rspCur = null;
           if (r.perf === 3) { score += 2; sfx.record(); say('KOMPLET IDEALNY! +2', W / 2, 260, '#f2c230'); }
           else say('RSP 20 CHODZI!', W / 2, 260, '#4cc35a');
+          if (padTop) { score++; say('IDEALNY PAD +1', W / 2, 320, '#f2c230'); }
+          if (padWear >= 0.999) startPadGame();           // pad zużyty: od razu wymiana
         }
       }
       if (queued.length) { startPause(queued.shift()); return; }
@@ -3576,7 +4051,7 @@
       ['Pilne zlecenie:', '8 maszyn w 20 s. Uda się +10, nie uda −3.'],
       ['Audyt ISO (10 s):', 'maszyny liczą się podwójnie, ominięta −3. Bez wpadki certyfikat +5.'],
       ['Wizytacja prezesa (od 70 maszyn, 16 s):', 'potem losowo, tylko gdy nic innego się nie dzieje. Pomyłki kosztują podwójnie, bez pomyłek +10.'],
-      ['RSP 20 (co 10–16 maszyn):', 'polerka z trzema wrzecionami. Nie skaczesz - operator sam staje na 1 s przy każdym wrzecionie (+1 za każde). Stuknij, gdy kółko jest zielone: +1, a za komplet 3 idealnych jeszcze +2.'],
+      ['RSP 20 (co 10–16 maszyn):', 'polerka z trzema wrzecionami. Operator sam staje na 1 s przy każdym wrzecionie (+1). Stuknij, gdy kółko jest zielone: +1, za 3 idealne +2. Zużyty pad (pasek PAD): wymiana padu, do +10.'],
       ['Mietek z drugiej zmiany:', 'czasem pomoże włączyć maszynę, a czasem ją podbierze.'],
       ['Zdjęcie ZASŁUŻONY / medal:', 'po 50 włączonych / po 100 minionych maszynach.'],
       ['Fajrant (co 50 maszyn):', 'podsumowanie zmiany, szkolenie BHP z Grażyną (dobra odpowiedź +5) i wybór 1 z 3 kart premii. Potem tempo +5%.']]],
@@ -3866,6 +4341,7 @@
     if (hungry) { outlined('GŁODNY - SŁABSZY SKOK', W - 28, ry, 24, '#f2c230', 'right'); ry += 34; }
     if (shiftMul > 1) { outlined('TEMPO +' + Math.round((shiftMul - 1) * 100) + '%', W - 28, ry, 20, '#d8d4cc', 'right'); ry += 30; }
     if (CAL.sylwester && !nyDone && state === 'play') outlined('🎆 DO PÓŁNOCY: ' + Math.max(1, Math.ceil((1440 - 360) * SHIFT_LEN / 480 - passed)) + ' MASZYN', W - 28, ry, 22, '#e35bd8', 'right');
+    if (state === 'play' && padSeen && !pad) drawPadWear();
     { const owned = CARDS.filter(c => ups[c.id] > 0);          // zebrane karty premii (lewy dół)
       if (owned.length && state === 'play') {
         ctx.font = '30px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -4032,6 +4508,7 @@
     if (state === 'play' && pauseT > 0 && pauseKind === 'fajrant') drawFajrant();
     if (quiz && (state === 'play' || state === 'dying')) drawQuiz();
     if (cards && state === 'play') drawCards();
+    if (pad && state === 'play') drawPadGame();
     if (state === 'play' && pauseT > 0 && pauseKind === 'spi') {
       const el = SLEEP - pauseT, a = Math.min(1, el / 0.5, pauseT / 0.4);
       ctx.globalAlpha = Math.max(0, a); outlined('NOCNA ZMIANA', W / 2, 300, 110 + Math.sin(clock * 3) * 4, '#bcd0ff'); ctx.globalAlpha = 1;
@@ -4041,7 +4518,7 @@
     if (state === 'over') drawOver(clock);
     drawToasts(dt);
     if (paused) drawPaused(clock);
-    if (helpOpen) drawHelp(clock); else drawFsButton();
+    if (helpOpen) drawHelp(clock); else if (!(pad && state === 'play')) drawFsButton();
     ctx.restore();
     requestAnimationFrame(frame);
   }
@@ -4100,6 +4577,7 @@
     // pełny ekran można włączyć tylko w geście użytkownika: dotyk kończy się na pointerup
     if (fsDown && e.pointerType !== 'mouse') toggleFullscreen();
     fsDown = false;
+    if (pad) padUp(e.pointerId);
     if (btnDown && !isDomUi(e)) {           // przycisk menu / końca zmiany: działa po puszczeniu (udostępnianie wymaga gestu)
       const [gx, gy] = gameXY(e), b = hitBtn(gx, gy);
       if (b && b.id === btnDown) pressBtn(b.id);
@@ -4112,6 +4590,7 @@
     if (shareBox && shareBox.style.display !== 'none') { hideShare(); return; }
     const [gx, gy] = gameXY(e);
     if (helpOpen) { audio(); helpPress(gx, gy); return; }
+    if (pad && state === 'play' && !paused) { padDown(gx, gy, e.pointerType !== 'mouse', e.pointerId); return; }
     if (inFs(gx, gy)) { audio(); if (e.pointerType === 'mouse') toggleFullscreen(); else fsDown = true; return; }
     if (paused) {
       if (gx > PAUSE_HELP.x && gx < PAUSE_HELP.x + PAUSE_HELP.w && gy > PAUSE_HELP.y && gy < PAUSE_HELP.y + PAUSE_HELP.h) { openHelp(); return; }
@@ -4133,12 +4612,13 @@
   // przesunięcie palcem w dół = ślizg (skok z tego samego dotknięcia od razu opada)
   let swipe = null;
   window.addEventListener('pointermove', e => {
+    if (pad) { const [gx, gy] = gameXY(e); padMove(gx, gy, e.pointerId); return; }
     if (!swipe || swipe.done || e.pointerId !== swipe.id) return;
     const [, gy] = gameXY(e);
     if (performance.now() - swipe.t > 400) { swipe = null; return; }
     if (gy - swipe.y > 55) { swipe.done = true; slide(); }
   });
-  window.addEventListener('pointercancel', () => { swipe = null; });
+  window.addEventListener('pointercancel', e => { swipe = null; if (pad) padUp(e.pointerId); });
   window.addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return;
     if (helpOpen) {
@@ -4155,6 +4635,7 @@
     if (e.code === 'KeyP' || e.code === 'Escape') { if (paused) setPause(false); else setPause(true); return; }
     if (state === 'menu' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { pressBtn(female ? 'm' : 'k'); return; }
     if (state === 'menu' && e.code === 'KeyD') { startGame(true); return; }
+    if (pad && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); if (pad.ph === 'intro' && pad.t > 1.2) { pad.ph = 'strip'; pad.pt = 0; sfx.chime(); } else if (pad.ph === 'done' && pad.pt > 1.2) padFinish(); return; }
     if ((cards || quiz) && /^(Digit|Numpad)[123]$/.test(e.code)) { const i = +e.code.slice(-1) - 1; if (cards) cardPick(i); else quizAnswer(i); return; }
     if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) jump(); }
     if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); if (!e.repeat) slide(); }
@@ -4194,7 +4675,7 @@
     set nextObs(v) { nextObs = v; }, dbgSmoke() { smokeAt = 0; }, set dust(v) { dust = v; }, set lensT(v) {},
     get helpOpen() { return helpOpen; }, openHelp, set helpPage(v) { helpPage = v; },
     setPause, pressBtn, startGame, get stateObj() { return { state }; },
-    dbgPause(k) { startPause(k); }, get rsps() { return rsps; }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
+    dbgPause(k) { startPause(k); }, get rsps() { return rsps; }, get pad() { return pad; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
 
   resize();
   loadAssets().then(() => {
