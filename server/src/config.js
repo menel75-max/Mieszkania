@@ -39,7 +39,7 @@ export const CONFIG = {
   port: Number(process.env.PORT || 3000),
   dbPath: process.env.DB_PATH || 'data/mieszkania.db',
   // Lista źródeł oddzielona przecinkami; "mock" = dane testowe bez sieci.
-  sources: (process.argv.includes('--mock') ? 'mock' : process.env.SOURCES || 'otodom,olx,morizon,gratka,nieruchomosci-online,domiporta,adresowo')
+  sources: (process.argv.includes('--mock') ? 'mock' : process.env.SOURCES || 'otodom,olx,morizon,gratka,nieruchomosci-online,domiporta,adresowo,gethome,lento,sprzedawacz,sprzedajemy')
     .split(',').map((s) => s.trim()).filter(Boolean),
   maxPages: Number(process.env.MAX_PAGES || 5),
   // Minimalny odstęp między zapytaniami do jednego hosta (ms) — szanujmy serwisy.

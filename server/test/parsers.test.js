@@ -122,3 +122,67 @@ test('To samo mieszkanie z 4 serwisów łączy się w jedną kartę', () => {
   const c = clusterOffers(offers);
   assert.equal(new Set(c.values()).size, 1);
 });
+
+import { parseLentoList } from '../src/sources/lento.js';
+import { parseSprzedawaczList } from '../src/sources/sprzedawacz.js';
+import { parseSprzedajemyList } from '../src/sources/sprzedajemy.js';
+import { parseGethome } from '../src/sources/gethome.js';
+
+test('Lento: karty, tylko z subdomeny miasta', () => {
+  const card = (id, sub, title, price, area, rooms) => `<div class="tablelist-tr hash" data-id="${id}" id="x"><div class="thumb-list-row"><img class="lazy" alt="" data-src="https://st-lento.pl/adpics/original/12_2026/02/${id}.jpg"/></div>
+  <a href="https://${sub}.lento.pl/oferta,${id}.html" class="title-list-item">${title}</a><div class="param-list-atrr-item"><a href="#">Radzyń Podlaski</a></div>
+  <p class="hidden-xs margin-bottom-5 text-14 hyphens-auto">Szukasz przestronnego mieszkania ...</p><div class="price-list-row nowrap"><span class="price-list-item">${price}</span></div>
+  <div class="param-list-row"><div class="param-list-item param-list-atrr-item"><span class="list-atrr-item-tab">&nbsp;${area}&nbsp;m2</span><span class="list-atrr-item-tab">${rooms} pokoje</span><span class="list-atrr-item-tab">Blok</span></div><div class="margin-top-5 text-ggg">Oferta pośrednika</div></div></div>`;
+  const html = card('16380355', 'radzyn-podlaski', '3 pokoje | Radzyń Podlaski | 59,70 m²', '360 000 zł', '59', 3) + card('16381555', 'lukow', 'Mieszkanie Łuków', '300 000 zł', '50', 2);
+  const list = parseLentoList(html, 'radzyn-podlaski');
+  assert.equal(list.length, 1);
+  const o = makeOffer('lento', { ...list[0], city: 'radzyn-podlaski' });
+  assert.equal(o.price, 360000);
+  assert.equal(o.area, 59);
+  assert.equal(o.rooms, 3);
+  assert.equal(o.url, 'https://radzyn-podlaski.lento.pl/oferta,16380355.html');
+  assert.match(o.image, /st-lento\.pl/);
+});
+
+test('Sprzedawacz: karta z wyszukiwania', () => {
+  const html = `<div class="ann"><figure><img src="https://img1.sprzedawacz.pl/images/202612/02/1280_x.jpg" alt="3 pokoje | Radzyń Podlaski | 59,70..."></figure>
+  <div class="title"><a href="https://sprzedawacz.pl/ogloszenia/3-pokoje-radzyn-podlaski-5970-radzyn-podlaski--50S2iFh3.html" title="3 pokoje | Radzyń Podlaski | 59,70 m²" style="x">3 pokoje | Radzyń Podlaski | 59,70 m²</a></div> <div class="price">360 000 zł</div>
+  <div class="swap-mobile"><div class="lead"></div><div class="ext_i">Powierzchnia: 60 m2 &#8226; Liczba pokoi: 3 &#8226; Cena za m2: 6030.15 &#8226; </div></div>
+  <div class="ann-footer text-right"> <i class="far fa-map-marker-alt"></i> Radzyń Podlaski, <i class="far fa-clock"></i> 2026-12-02</div></div>`;
+  const [o] = parseSprzedawaczList(html);
+  assert.equal(o.sourceId, '50S2iFh3');
+  assert.equal(o.locality, 'Radzyń Podlaski');
+  const n = makeOffer('sprzedawacz', { ...o, city: 'radzyn-podlaski' });
+  assert.equal(n.price, 360000);
+  assert.equal(n.area, 60);
+  assert.equal(n.rooms, 3);
+});
+
+test('Sprzedajemy: tylko mieszkania na sprzedaż z miasta', () => {
+  const card = (id, title, price, cat, extra = '') => `<li id="offer-${id}" class="odd "> <article class="element "> <ul> <li class="has photo"> <a href="/x-nr${id}" class="picture offerLink"> <span class="listImgWrp "> <img src="https://thumbs.img-sprzedajemy.pl/350x250c/${id}.jpg" loading="lazy" alt="a" /> </span> </a> </li>
+  <li class="details"> <h2 class="title "> <a href="/x-nr${id}" class="offerLink" title="t"> ${title} </a> </h2> <div class="pricing "> <span class="price "> ${price} </span> </div>
+  <div class="attributes-and-delivery"> <p class="attributes g1"> ${extra} </p> </div>
+  <div class="offer-list-item-footer"> <time class="time" datetime="2026-12-06 12:25:40">Dzisiaj</time> <div class="address"> <a class="location" href="${cat}"> <strong class="city"> Radzyń Podlaski </strong> </a> </div> </div> </li> </ul> </article> </li>`;
+  const html = card('1', 'Blaszak 5x5', '9 400 zł', 'https://sprzedajemy.pl/radzyn-podlaski/nieruchomosci/garaze-i-miejsca-postojowe/sprzedaz')
+    + card('2', 'Mieszkanie 48 m2', '250 000 zł', 'https://sprzedajemy.pl/radzyn-podlaski/nieruchomosci/mieszkania/sprzedaz', '<span class="attribute first"> <span>Pow.: </span>48 m² </span>');
+  const all = parseSprzedajemyList(html);
+  assert.equal(all.length, 2);
+  const flats = all.filter((o) => /\/nieruchomosci\/mieszkania\/sprzedaz/.test(o.category));
+  assert.equal(flats.length, 1);
+  const n = makeOffer('sprzedajemy', { ...flats[0], city: 'radzyn-podlaski' });
+  assert.equal(n.price, 250000);
+  assert.equal(n.area, 48);
+  assert.equal(n.url, 'https://sprzedajemy.pl/x-nr2');
+});
+
+test('Gethome: oferty ze stanu strony', () => {
+  const st = { offerList: { offers: { pageCount: 1, offers: [{ id: 'a1', slug: 'sprzedam-mieszkanie-miedzyrzec-podlaski-brzeska-49m2-2112281', price: { total: 299000 }, size: 48.8, room_number: 2, floor: 0,
+    coordinates: { lon: 22.8, lat: 51.99 }, created_at: '2025-08-22T12:32:10Z', description: 'opis', pictures: [{ o_img_500: 'https://thumbs.gethome.pl/x.jpg' }], agency: { name: 'SBN' } }] } } };
+  const [o] = parseGethome(st);
+  assert.equal(o.url, 'https://gethome.pl/oferta/sprzedam-mieszkanie-miedzyrzec-podlaski-brzeska-49m2-2112281/');
+  const n = makeOffer('gethome', { ...o, city: 'miedzyrzec-podlaski' });
+  assert.equal(n.price, 299000);
+  assert.equal(n.area, 48.8);
+  assert.equal(n.rooms, 2);
+  assert.equal(n.floor, 0);
+});

@@ -120,7 +120,7 @@ export function clusterOffers(offers) {
   return result;
 }
 
-const SOURCE_PRIORITY = ['otodom', 'morizon', 'gratka', 'nieruchomosci-online', 'domiporta', 'adresowo', 'olx'];
+const SOURCE_PRIORITY = ['otodom', 'morizon', 'gratka', 'nieruchomosci-online', 'domiporta', 'adresowo', 'gethome', 'olx', 'lento', 'sprzedawacz', 'sprzedajemy'];
 
 /** Łączy oferty z jednej grupy w jeden rekord do wyświetlenia. */
 export function mergeCluster(clusterId, members) {

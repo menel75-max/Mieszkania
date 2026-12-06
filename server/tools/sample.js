@@ -34,12 +34,13 @@ function findArr(o, pred, path = '$', seen = new Set()) {
 
 
 
-// Runda 5: Gethome — obiekt oferty
+
+// Runda 6: Gethome — pola oferty bez zdjęć
 {
   const html = await get('https://gethome.pl/mieszkania/na-sprzedaz/miedzyrzec-podlaski/');
   const st = windowJson(html, 'window.__INITIAL_STATE__');
-  const o = st?.offerList?.offers;
-  out('meta', JSON.stringify(o?.meta), 400);
-  console.log(`n=${o?.offers?.length} pageCount=${o?.pageCount}`);
-  for (const x of (o?.offers || []).slice(0, 2)) out('oferta', JSON.stringify(x), 5000);
+  for (const x of (st?.offerList?.offers?.offers || []).slice(0, 2)) {
+    const c = { ...x }; delete c.pictures; delete c.agent; delete c.agency; delete c.description;
+    out('pola', JSON.stringify(c), 3000);
+  }
 }

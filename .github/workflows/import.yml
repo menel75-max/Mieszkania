@@ -47,7 +47,7 @@ jobs:
         working-directory: server
         env:
           MAX_PAGES: ${{ vars.MAX_PAGES || '3' }}
-          SOURCES: ${{ inputs.demo && 'mock' || vars.SOURCES || 'otodom,olx,morizon,gratka,nieruchomosci-online,domiporta,adresowo' }}
+          SOURCES: ${{ inputs.demo && 'mock' || vars.SOURCES || 'otodom,olx,morizon,gratka,nieruchomosci-online,domiporta,adresowo,gethome,lento,sprzedawacz,sprzedajemy' }}
           REFRESH_MINUTES: '0'
         run: node --no-warnings src/ingest.js ${{ vars.CITIES || 'miedzyrzec-podlaski radzyn-podlaski' }}
 
