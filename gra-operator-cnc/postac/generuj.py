@@ -552,6 +552,36 @@ def pose_sleep():
             f'<title>Operator CNC - śpi</title>{g}</svg>\n')
 
 
+
+def pose_carry(frame):
+    """Idzie i niesie przed sobą płaską skrzynkę z soczewkami (kolega z drugiej zmiany)."""
+    hip, rot, hr = (190, 392 + (4 if frame else 0)), 3, 4
+    SB, SF = tf(hip, rot, (-18, -116)), tf(hip, rot, (34, -112))
+    b = shadow(215, 100)
+    b += arm(SB, (SB[0]+30, SB[1]+70), (SB[0]+96, SB[1]+74), "fist")
+    if frame:
+        b += leg((178, 412), (196, 484), (206, 548), 0)
+    else:
+        b += leg((178, 410), (150, 480), (130, 544), -18)
+    b += torso(hip, rot)
+    if frame:
+        b += leg((214, 412), (212, 484), (206, 548), 0)
+    else:
+        b += leg((214, 410), (246, 480), (266, 546), 6)
+    b += neck_collar(hip, rot)
+    b += head(head_on_neck(hip, rot, hr), hr, "bored")
+    # płaska skrzynka: szara plastikowa taca z rzędem soczewek
+    cy = SF[1] + 66
+    b += (f'<path d="M 168,{cy} L 396,{cy} L 388,{cy+40} L 176,{cy+40} Z" fill="#59606b" stroke="{INK}" stroke-width="{W}" stroke-linejoin="round"/>'
+          f'<path d="M 172,{cy+12} L 392,{cy+12}" stroke="#3d434c" stroke-width="4"/>')
+    for i in range(6):
+        x = 190 + i * 35
+        b += (f'<ellipse cx="{x}" cy="{cy-4}" rx="15" ry="7" fill="#cfe3ee" stroke="{INK}" stroke-width="3"/>'
+              f'<path d="M {x-8},{cy-6} q 5,-3 10,-2" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/>')
+    b += arm(SF, (SF[0]+52, SF[1]+56), (SF[0]+120, SF[1]+56), "fist")
+    return svg(b, "Kolega niesie skrzynkę z soczewkami")
+
+
 if __name__ == "__main__":
     for name, fn in (("stoi", pose_stand), ("biegnie", pose_run), ("biegnie2", pose_run2), ("biegnie3", pose_run3), ("biegnie4", pose_run4), ("skacze", pose_jump),
                      ("pali", lambda: pose_treat("pali")), ("pije", lambda: pose_treat("pije")),

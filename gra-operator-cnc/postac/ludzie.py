@@ -360,6 +360,58 @@ def wariat(pose):
     return b
 
 
+
+# ---------------------------------------------------------------- sprzątaczka z mopem
+def sprzataczka():
+    APRON, APRON_D, SCARF = "#4f7fc4", "#355d99", "#d6312b"
+    b = ""
+    # mop: kij w obu rękach, frędzle na podłodze przed nią
+    b += path_("M 372,236 L 300,566", "none", 14)
+    b += path_("M 372,236 L 300,566", "none", 8).replace(f'stroke="{INK}"', 'stroke="#c9a56b"', 1)
+    b += path_("M 248,556 C 262,540 340,540 352,556 L 366,596 L 234,596 Z", "#e9e4d8")
+    for x in range(260, 350, 12):
+        b += f'<path d="M {x},566 L {x-4+(x%3)*3},594" stroke="#b7b1a2" stroke-width="3" stroke-linecap="round"/>'
+    b += g_arm((160, 270), (214, 352), (318, 420), "fist")
+    b += g_leg((180, 418), (176, 500), (176, 560)).replace(TROUSERS, "#2f3442")
+    b += g_leg((224, 418), (232, 500), (238, 560)).replace(TROUSERS, "#2f3442")
+    t = g_torso().replace(JACKET_D, APRON_D).replace(JACKET, APRON).replace(">BHP<", "><").replace("#2e8b3a", APRON)
+    b += t
+    # fartuch z kieszenią
+    b += path_("M 168,330 L 240,330 L 244,416 L 164,416 Z", "#6f9be0", W - 1)
+    b += path_("M 180,366 L 228,366 L 228,396 L 180,396 Z", "none", 3)
+    h = g_head(204, 168, "mila").replace(HAIR_D, "#9c9c9c").replace(HAIR, "#bdbdbd")
+    b += h
+    # chustka na głowie (czerwona w białe kropki), zawiązana z tyłu
+    b += path_("M 136,150 C 128,70 210,40 266,92 C 276,104 280,118 276,132 C 240,104 190,100 140,150 Z", SCARF)
+    for x, y in ((170, 92), (204, 78), (236, 90), (156, 122), (252, 112), (190, 106)):
+        b += f'<circle cx="{x}" cy="{y}" r="5" fill="#fff"/>'
+    b += path_("M 136,148 L 112,168 L 122,176 L 140,160 Z", SCARF, 4)
+    # żółte gumowe rękawice + przednia ręka na kiju
+    b += g_arm((246, 270), (290, 320), (344, 336), "fist")
+    b = b.replace(g.SKIN, SKIN).replace(JACKET, APRON)
+    b += f'<circle cx="344" cy="336" r="15" fill="#f2d13a" stroke="{INK}" stroke-width="{W-1}"/>'
+    b += f'<circle cx="318" cy="420" r="15" fill="#f2d13a" stroke="{INK}" stroke-width="{W-1}"/>'
+    return b
+
+
+# ---------------------------------------------------------------- gość wycieczki: garnitur, biały kask, kamizelka odblaskowa
+def gosc(suit, suit_d, hair):
+    b = audytor()
+    b = b.replace("#5d6470", suit).replace("#454b55", suit_d).replace("#2f2a26", hair)
+    b = b.replace('>ISO<', '><')
+    # bez teczki: zamiast niej zwykła dłoń
+    b = re.sub(r'<path d="M 108,388 L 176,388.*?</rect>', '', b, count=1, flags=re.S)
+    # kamizelka odblaskowa (pod przednią ręką - wstawiamy przed nią)
+    vest = (path_("M 150,268 L 186,256 L 204,330 L 226,256 L 258,268 C 266,330 262,380 260,424 L 146,424 C 142,380 142,330 150,268 Z", "#ffb31a", W - 1)
+            + f'<path d="M 148,372 L 262,372 M 147,396 L 262,396" stroke="#e8e8e8" stroke-width="9"/>')
+    i = b.rfind('<path d="M 262,300')
+    b = b[:i] + vest + b[i:]
+    # biały kask
+    b += path_("M 148,150 C 146,82 270,74 272,146 L 284,150 C 286,160 280,164 270,162 L 150,162 C 140,162 138,152 148,150 Z", "#ffffff")
+    b += path_("M 210,92 L 210,150", "none", 3)
+    return b
+
+
 if __name__ == "__main__":
     files = {
         "grazyna.svg": svg(grazyna("mila"), "Grażyna z BHP"),
@@ -369,6 +421,9 @@ if __name__ == "__main__":
         "prezes.svg": svg(prezes(), "Prezes"),
         "wariat_wysoko.svg": svg(wariat("wysoko"), "Wariat z BHP - taśma wysoko"),
         "wariat_nisko.svg": svg(wariat("nisko"), "Wariat z BHP - taśma nisko"),
+        "sprzataczka.svg": svg(sprzataczka(), "Sprzątaczka z mopem"),
+        "gosc.svg": svg(gosc("#3c4a63", "#2c374b", "#2f2a26"), "Gość wycieczki"),
+        "gosc2.svg": svg(gosc("#6b4f3a", "#523b2b", "#9c9c9c"), "Gość wycieczki"),
     }
     for name, content in files.items():
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
@@ -395,4 +450,7 @@ if __name__ == "__main__":
     for name in ("biegnie", "biegnie2", "biegnie3", "biegnie4", "skacze"):
         with open(os.path.join(OUT, f"kolega_{name}.svg"), "w", encoding="utf-8") as f:
             f.write(POSES[name]().replace("Operator CNC", "Kolega z drugiej zmiany"))
+    for fr in (0, 1):
+        with open(os.path.join(OUT, f"kolega_niesie{fr + 1}.svg"), "w", encoding="utf-8") as f:
+            f.write(g.pose_carry(fr))
     print("zapisano kolega_*.svg")

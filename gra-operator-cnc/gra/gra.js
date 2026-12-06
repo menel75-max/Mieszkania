@@ -4461,6 +4461,24 @@
     ctx.fillStyle = '#e8e4da'; ctx.fillText('wersja ' + VERSION, W - 16, H - 10);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   }
+  // zapowiedź aktualizacji: tylko na stronie GitHub (link „Automaty Gang” dostaje nowości wcześniej)
+  const ZAP = { t: Date.parse('2026-12-10T06:00:00+01:00'), txt: 'AKTUALIZACJA 10 GRUDNIA O 6:00 RANO', sub: 'Nowe postacie na hali - przytrzymaj palec, żeby przepuścić!' };
+  const zapOn = () => (location.hostname.endsWith('github.io') || /[?&]zapowiedz=1/.test(location.search)) && Date.now() < ZAP.t;
+  function drawZap(t, y) {
+    const w = 1180, x = (W - w) / 2, h = 96, p = 1 + Math.sin(t * 4) * 0.015;
+    ctx.save(); ctx.translate(W / 2, y + h / 2); ctx.scale(p, p); ctx.translate(-W / 2, -(y + h / 2));
+    ctx.fillStyle = 'rgba(27,23,20,0.88)'; ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 16) : ctx.rect(x, y, w, h); ctx.fill(); ctx.stroke();
+    // żółto-czarne paski po bokach jak taśma ostrzegawcza
+    for (const sx of [x + 8, x + w - 48]) {
+      ctx.save(); ctx.beginPath(); ctx.rect(sx, y + 8, 40, h - 16); ctx.clip();
+      for (let k = -4; k < 10; k++) { ctx.fillStyle = k % 2 ? '#1b1714' : '#f2c230'; ctx.beginPath(); ctx.moveTo(sx + k * 16, y); ctx.lineTo(sx + k * 16 + 16, y); ctx.lineTo(sx + k * 16 - 24, y + h); ctx.lineTo(sx + k * 16 - 40, y + h); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+    }
+    outlined('🔔 ' + ZAP.txt, W / 2, y + 34, 36, Math.floor(t * 2) % 2 ? '#f2c230' : '#ffffff');
+    outlined(ZAP.sub, W / 2, y + 74, 22, '#d8d4cc');
+    ctx.restore();
+  }
   const TSND = { x: 1316, y: 22, w: 260, h: 60 };
   let titleSnd = false;
   function drawTitle(t) {
@@ -4474,6 +4492,7 @@
       ctx.font = 'bold 22px Arial, sans-serif'; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       ctx.fillText(on ? 'WYCISZ' : 'WŁĄCZ DŹWIĘK', r.x + 74, r.y + r.h / 2 + 1); ctx.restore(); }
     const p = 1 + Math.sin(t * 5) * 0.06;
+    if (zapOn()) drawZap(t, 680);
     ctx.fillStyle = 'rgba(27,23,20,0.55)'; ctx.fillRect(0, 790, W, 110);
     outlined('KLIKNIJ TUTAJ', W / 2, 845, 64 * p, '#f2c230');
     drawVersion();
