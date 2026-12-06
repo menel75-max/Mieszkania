@@ -313,9 +313,78 @@ def sm80(running):
     return svg(720, 690, s, f"SM 80 CNC - {'pracuje' if running else 'otwarta'}")
 
 
+# ---------------------------------------------------------------- RSP 20 (trzy wrzeciona, stół)
+
+RSP_X = (250, 470, 690)        # osie wrzecion - gra rysuje na nich ruch (gra.js: RSP_SPX)
+
+
+def rsp20():
+    """Polerka RSP 20: biały stół na nóżkach, ciemny blat, trzy głowice z niebieskimi kopułami,
+    ekran na słupku. Jeden plik - wrzeciona, lampki i poler animuje gra."""
+    s = ""
+    # rama i nóżki
+    for x in (110, 840):
+        s += rect(x, 620, 50, 70, WHITE2, 5)
+        s += rect(x - 14, 684, 78, 16, GREY_D, 4, rx=3)
+    s += rect(150, 640, 700, 20, GREY, 4)                       # poprzeczka przy podłodze
+    # szafka pod blatem
+    s += poly([(80, 360), (110, 330), (110, 640), (80, 620)], WHITE2)
+    s += rect(110, 360, 780, 270, WHITE)
+    s += path("M 110,470 L 890,470", sw=3)
+    for i, x in enumerate(RSP_X):
+        # manometr pod każdym wrzecionem
+        s += f'<circle cx="{x}" cy="{415}" r="24" fill="#f4f3ee" stroke="{INK}" stroke-width="5"/>'
+        s += path(f"M {x},{415} l {12 if i != 1 else -10},-12", sw=4)
+        s += f'<circle cx="{x}" cy="{415}" r="4" fill="{INK}"/>'
+        # pokrętło i rurka
+        s += f'<circle cx="{x + 60}" cy="{430}" r="11" fill="{GREY}" stroke="{INK}" stroke-width="4"/>'
+        s += path(f"M {x - 50},{480} C {x - 40},{540} {x + 30},{520} {x + 40},{600}", sw=7, extra=f'stroke="{HOSE}"')
+    # tabliczka
+    s += rect(130, 500, 120, 40, "#2a2f3a", 4, rx=4)
+    s += text(190, 529, "RSP 20", 26, "#ffffff", "bold")
+    s += rect(780, 520, 80, 60, WHITE2, 4, rx=4)
+    s += f'<circle cx="820" cy="550" r="14" fill="#c43b30" stroke="{INK}" stroke-width="4"/>'
+    # blat
+    s += poly([(80, 360), (110, 330), (890, 330), (900, 360)], "#55595f")
+    s += rect(80, 340, 830, 26, "#3b3e44", 5)
+    for x0 in (130, 520, 860):
+        s += dirt_drips(x0, 368, x0, 2, 30)
+    # głowice
+    for x in RSP_X:
+        # podstawa stanowiska
+        s += rect(x - 80, 296, 160, 44, GREY, 5, rx=4)
+        s += rect(x - 64, 304, 30, 20, "#2b2b2b", 3, rx=2)       # gniazdo lampki (gra ją zapala)
+        # kolumna wrzeciona
+        s += rect(x - 26, 120, 52, 120, "#c9ced4", 5)
+        s += path(f"M {x - 26},{170} L {x + 26},{170}", sw=3)
+        # silnik u góry z czerwonym paskiem
+        s += rect(x - 46, 70, 92, 58, "#e3e5e8", 5, rx=6)
+        s += rect(x - 46, 92, 92, 14, "#c43b30", 4)
+        s += rect(x - 12, 52, 24, 20, GREY_D, 4, rx=3)
+        # uchwyt soczewki pod kopułą
+        s += rect(x - 18, 262, 36, 36, GREY_D, 4)
+        s += (f'<path d="M {x - 30},{262} Q {x},{248} {x + 30},{262} Q {x},{270} {x - 30},{262} Z" '
+              f'fill="{GLASS}" stroke="{INK}" stroke-width="3"/>')
+        # niebieska kopuła (przezroczysta)
+        s += (f'<path d="M {x - 74},{298} L {x - 74},{232} Q {x - 74},{178} {x},{178} Q {x + 74},{178} {x + 74},{232} '
+              f'L {x + 74},{298} Z" fill="#5b86d6" fill-opacity=".55" stroke="{INK}" stroke-width="5"/>')
+        s += path(f"M {x - 52},{278} L {x - 52},{236} Q {x - 52},{200} {x - 20},{196}", sw=0,
+                  extra='stroke="#ffffff" stroke-width="6" opacity=".75"')
+    # słupek z ekranem
+    s += rect(880, 120, 18, 214, GREY_D, 4)
+    s += rect(800, 20, 180, 130, "#2c3e57", 5, rx=6)
+    s += rect(812, 32, 156, 100, "#b9cbe0", 3)
+    s += estop(950, 166)
+    s += text(890, 92, "RSP 20", 22, "#2c3e57", "bold")
+    return svg(1000, 720, s, "RSP 20 - polerka trzywrzecionowa")
+
+
 if __name__ == "__main__":
     for name, fn in (("slp120", slp120), ("spm140", spm140), ("sm80", sm80)):
         for running, suffix in ((False, "otwarta"), (True, "pracuje")):
             with open(os.path.join(OUT, f"{name}_{suffix}.svg"), "w", encoding="utf-8") as f:
                 f.write(fn(running))
             print("zapisano", f"{name}_{suffix}.svg")
+    with open(os.path.join(OUT, "rsp20.svg"), "w", encoding="utf-8") as f:
+        f.write(rsp20())
+    print("zapisano rsp20.svg")

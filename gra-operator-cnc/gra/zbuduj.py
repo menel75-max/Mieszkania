@@ -8,6 +8,7 @@ Uruchom po każdej zmianie grafik:  python3 zbuduj.py
 import json
 import os
 import re
+import xml.dom.minidom
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 FOLDERS = ["postac", "maszyny", "przeszkody", "ui", "tlo"]
@@ -20,6 +21,7 @@ for folder in FOLDERS:
             continue
         with open(os.path.join(ROOT, folder, name), encoding="utf-8") as f:
             svg = f.read().strip()
+        xml.dom.minidom.parseString(svg)   # błędny SVG = gra by nie ruszyła; lepiej zatrzymać budowanie
         if folder == "postac":
             svg = SHADOW.sub("", svg)
         assets[f"{folder}/{name[:-4]}"] = svg

@@ -30,7 +30,7 @@
   const NIGHT_AT = 50, SLEEP = 5;           // nocna zmiana: drzemka na materacu (s)
   const WASH = 3;                           // mycie maszyny Karczerem (najwyżej s)
   const SMOKE = 2;                          // palenie (s)
-  const DUR = { pali: SMOKE, kawa: PAUSE, myje: WASH, spi: SLEEP, foto: 5, medal: 5, fajrant: 5, oplatek: 5.2 };
+  const DUR = { pali: SMOKE, kawa: PAUSE, myje: WASH, spi: SLEEP, foto: 5, medal: 5, fajrant: 5, oplatek: 5.2, rsp: 1.0 };
   const COFFEE_MUL = 1.10, COFFEE_CHAIN = 5;  // kawa: +10% tempa, najwyżej 5 pod rząd
   const SPEED_CAP = 1500;                   // twardy limit tempa (żeby dało się grać)
   const SLOW_MUL = 0.85, SLOW_TIME = 5;     // po papierosie: 5 s wolniej o 15%
@@ -124,7 +124,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.06a';
+  const VERSION = '026.12.06b';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -693,6 +693,11 @@
   let sandwiches = [], sandQ = 0, sandNext = 0, breakfastAt = 0, ate = false, hungry = false, hungrySandAt = 0;
   let nightHall = 0, rainNext = 0, calShown = false, overHint = false, fajrantAte = true;
   let hitStop = 0, hurtA = 0, oplAt = 0, oplDone = false, nyDone = false, nyT = 0;
+  // RSP 20: polerka z trzema wrzecionami - co 10-16 maszyn; operator sam staje na 1 s przy każdym wrzecionie
+  const RSP_SPX = [250, 470, 690];          // osie wrzecion w obrazku maszyny (maszyny/generuj.py: RSP_X)
+  const RSP_WIN = [0.48, 0.8];              // kiedy stuknięcie jest idealne (s od zatrzymania)
+  let rsps = [], rspIn = 0, rspCur = null;
+  const rspNear = () => rsps.some(r => !r.done && r.x < W + 1700);
   const PK = () => female ? 'postac/k_' : 'postac/';
   const PORTRAIT = () => female ? 'tlo/zasluzona' : 'tlo/zasluzony';
 
@@ -703,7 +708,7 @@
     env = null; envAt = lrint(60, 110); envDone = false; mietek = null; nextMietekAt = lrint(25, 45); duet = null; nextDuetAt = lrint(40, 70);
     news = null; lastNewsT = -99; donutPending = false; G = { cigs: 0, sleeps: 0, caught: 0, donuts: 0, env: 0, maxStreak: 0, lost: 0, missed: 0 };
     clockMin = 360; rank = ''; shareFile = null; boardPos = -1; NET.pos = -1; passedNames = new Set(); quiz = null; cards = null; ups = {}; hurtA = 0; hitStop = 0;
-    oplAt = lrint(12, 22); oplDone = false; nyDone = false; nyT = 0;
+    oplAt = lrint(12, 22); oplDone = false; nyDone = false; nyT = 0; rsps = []; rspIn = lrint(10, 16); rspCur = null;
     audit = null; auditAt = lrint(55, 85); power = null; powerAt = lrint(28, 45); puddles = []; nextPuddleAt = lrint(18, 30); slipT = 0; lens = null;
     shiftNo = 0; shiftMul = 1; shiftStart = { started: 0, missed: 0, streak: 0, score: 0 }; lastHit = ''; lastHitAt = ''; protocol = [];
     rush = null; rushAt = lrint(32, 50); prez = null; prezAt = lrint(70, 85); prezDone = false; dust = null; smokeAt = lrint(24, 40);
@@ -727,6 +732,15 @@
 
   // losowa maszyna; zwraca x, od którego może stanąć następna (losowy odstęp)
   function addMachine(x) {
+    if (--rspIn <= 0) {
+      if (state === 'play' && !prez && !audit && !rush && !power && nvgT <= 0 && !specials.length && !due) {
+        const a = IMG['maszyny/rsp20'];
+        rsps.push({ x, w: a.w * MK, h: a.h * MK, stop: 0, done: false, spin: [-1, -1, -1], perf: 0, tap: -1, seen: false });
+        rspIn = lrint(10, 16);
+        return x + a.w * MK + lrnd(300, 700);
+      }
+      rspIn = 2;                                 // coś się dzieje - za chwilę
+    }
     const def = MACHINES[Math.floor(lr() * MACHINES.length)];
     const a = IMG['maszyny/' + def.id + '_otwarta'];
     machines.push({ def, x, w: a.w * MK, h: a.h * MK, running: false, missed: false, t: 0, boss: -1, bossSide: 1 });
@@ -810,6 +824,7 @@
     if (paused) { setPause(false); return; }
     if (quiz || cards) return;                     // szkolenie / wybór premii: nie skacze
     if (state === 'play' && pauseT > 0) {          // na przerwie nie skacze
+      if (pauseKind === 'rsp') { rspTap(); return; }
       if (pauseKind === 'myje' && DUR.myje - pauseT > 0.5) pauseT = Math.min(pauseT, 0.001);   // dość mycia
       return;
     }
@@ -963,7 +978,7 @@
 
     // przeszkody
     const fajrantDue = passed >= Math.ceil((shiftNo + 1) * SHIFT_LEN);
-    if (!due && !specials.length && !donutPending && donutT <= 0 && !fajrantDue && nvgT <= 0) nextObs -= dx;   // przy pączkach podłoga wolna     // przed Karczerem / materacem droga musi być pusta
+    if (!due && !specials.length && !donutPending && donutT <= 0 && !fajrantDue && nvgT <= 0 && !rspNear()) nextObs -= dx;   // przy pączkach podłoga wolna     // przed Karczerem / materacem droga musi być pusta
     if (nextObs <= 0) {
       const delay = tryObstacle();
       if (delay > 0) nextObs = delay;                // przesuń za strefę lądowania
@@ -1008,7 +1023,7 @@
     const roadClear = !obstacles.some(o => o.x + o.def.hb[1] * o.w > P.x - 60);
     // myjka staje tak, żeby tuż przed nią była maszyna do umycia
     const washTarget = machines.some(m => { const b0 = m.x + m.def.body[0] * m.w; return b0 > W + 560 && b0 < W + 1100; });
-    if (due && roadClear && (due === 'spi' || washTarget)) {
+    if (due && roadClear && !rspNear() && (due === 'spi' || washTarget)) {
       const key = due === 'spi' ? 'ui/materac' : 'ui/karczer', a = IMG[key];
       specials.push({ kind: due, key, x: W + 60, w: a.w * S, h: a.h * S });
       if (due === 'spi') { night = true; nextSleepAt = (Math.floor(passed / NIGHT_AT) + 1) * NIGHT_AT; say('ŚWIATŁA GASNĄ...', W / 2, 260, '#bcd0ff'); }
@@ -1017,6 +1032,15 @@
       due = ''; nextObs = 0;
     }
     if (night && !specials.some(sp => sp.kind === 'spi') && !(pauseT > 0 && pauseKind === 'spi') && passed >= dimUntil) night = false;   // jasno po 10 maszynach
+    for (const r of rsps) {
+      r.x -= dx;
+      if (!r.seen && r.x < W - 150) {
+        r.seen = true; say('RSP 20: TRZY WRZECIONA!', W / 2, 260, '#7fb3ff');
+        if (!LS.get('rspHint', 0)) { LS.set('rspHint', 1); say('STUKNIJ, GDY KÓŁKO BĘDZIE ZIELONE', W / 2, 310, '#4cc35a'); }
+      }
+      if (!r.done && !P.air && P.x >= r.x + RSP_SPX[r.stop] * MK - 30) { rspCur = r; startPause('rsp'); updateFx(dt, dx); return; }
+    }
+    rsps = rsps.filter(r => r.x + r.w > -80);
     for (const sp of specials) {
       sp.x -= dx;
       // Karczer: wbiegł na niego (myjka zostaje tuż za plecami); materac: doszedł do poduszki
@@ -1029,7 +1053,7 @@
     specials = specials.filter(sp => sp.x + sp.w > -100);
 
     // 120 maszyn: fotograf; 220 miniętych maszyn: medal od kierownika
-    const nearFree = !obstacles.some(o => o.x + o.w > P.x - 60 && o.x < P.x + 700) && !P.air && !specials.length;
+    const nearFree = !obstacles.some(o => o.x + o.w > P.x - 60 && o.x < P.x + 700) && !P.air && !specials.length && !rsps.some(r => !r.done && r.x < W);
     if (!fotoDone && started >= FOTO_AT && nearFree) { fotoDone = true; startPause('foto'); updateFx(dt, dx); return; }
     if (CAL.wigilia && !oplDone && passed >= oplAt && nearFree && !prez && !audit && !power && !rush && !mietek && !duet && !gz && !klima && nvgT <= 0 && donutT <= 0 && !donutPending) {
       oplDone = true; startPause('oplatek'); updateFx(dt, dx); return;
@@ -1082,7 +1106,7 @@
       say('+20 NA NOWY ROK!', W / 2, 330, '#f2c230'); speak('Szczęśliwego Nowego Roku!', 'boss', false, false, true);
     }
 
-    const free = !specials.length && !due && !locked();
+    const free = !specials.length && !due && !locked() && !rspNear();
     // pączkowy czwartek (raz na zmianę): najpierw przestają się pojawiać przeszkody,
     // a pączki lecą dopiero, gdy na podłodze przed operatorem nic już nie stoi
     if (!donutDone && !donutPending && passed >= donutAt && free) {
@@ -1304,7 +1328,7 @@
   // wizytacja prezesa z delegacją (raz na grę): pomyłki kosztują podwójnie
   function updatePrez(dt) {
     // prezes: pierwszy raz od 70 minionej maszyny, potem co jakiś czas (losowo)
-    if (!prez && passed >= prezAt && !specials.length && !due && !audit && !power && !rush && donutT <= 0 && !donutPending && !klima && !gz && !mietek && !duet && zakazT <= 0 && nvgT <= 0 && !nvgItem) {
+    if (!prez && passed >= prezAt && !specials.length && !due && !audit && !rspNear() && !power && !rush && donutT <= 0 && !donutPending && !klima && !gz && !mietek && !duet && zakazT <= 0 && nvgT <= 0 && !nvgItem) {
       prez = { t: 0, bad: 0, done: false }; prezDone = true; prezAt = passed + lrint(45, 90);
       announce('WIZYTACJA PREZESA!', 'postac/prezes', 'Uwaga! Prezes na hali!', 'boss');
       setTimeout(() => { if (prez) speak('Zobaczymy, co tu się wyprawia.', 'prezes', true); }, 3200);
@@ -2185,6 +2209,16 @@
     if (kind === 'myje') { stopWater = waterSound(); say('MYCIE MASZYNY!', P.x + 120, P.y - 340, '#5aa9d6'); }
     if (kind === 'foto') foto = { wx: 0 };
     if (kind === 'spi') { snoreT = 0.4; }
+    if (kind === 'rsp' && rspCur) { rspCur.spin[rspCur.stop] = clock; rspCur.tap = -1; sfx.machine(); }
+  }
+  function rspTap() {
+    const r = rspCur; if (!r || r.tap >= 0) return;
+    const el = DUR.rsp - pauseT, x = r.x + RSP_SPX[r.stop] * MK;
+    r.tap = el;
+    if (el >= RSP_WIN[0] && el <= RSP_WIN[1]) {
+      r.perf++; score++; sfx.coin(); say('IDEALNIE! +1', x, MACH_BASE_Y - r.h - 30, '#4cc35a', true);
+      burst(x, MACH_BASE_Y - r.h * 0.55, 14, ['#ffffff', '#cfe3ee', '#4cc35a'], 300, 120);
+    } else say(el < RSP_WIN[0] ? 'ZA WCZEŚNIE' : 'ZA PÓŹNO', x, MACH_BASE_Y - r.h - 30, '#9aa0a6', true);
   }
   // dysza lancy w pozie "myje" (obrazek 420x610, stopy w 205,574)
   const nozzle = () => ({ x: P.x + (400 - 205) * S, y: P.y - (574 - 278) * S });
@@ -2265,6 +2299,17 @@
         shiftStart = { started, missed: G.missed || 0, streak: 0, score };
       }
       if (pauseKind === 'medal') { say('DO ROBOTY!', P.x + 80, P.y - 330, '#4cc35a'); }
+      if (pauseKind === 'rsp' && rspCur) {
+        const r = rspCur, x = r.x + RSP_SPX[r.stop] * MK;
+        score++; started++; counterFlash = 0.3;
+        say('+1', x, MACH_BASE_Y - r.h - 80, '#4cc35a', true);
+        r.stop++;
+        if (r.stop >= 3) {
+          r.done = true; passed++; rspCur = null;
+          if (r.perf === 3) { score += 2; sfx.record(); say('KOMPLET IDEALNY! +2', W / 2, 260, '#f2c230'); }
+          else say('RSP 20 CHODZI!', W / 2, 260, '#4cc35a');
+        }
+      }
       if (queued.length) { startPause(queued.shift()); return; }
       if (pauseKind === 'kawa') {
         coffees++; chain++; coffeeMul *= COFFEE_MUL; boost = Math.round((coffeeMul - 1) * 100);
@@ -2677,6 +2722,7 @@
       }
     }
 
+    for (const r of rsps) if (r.x < W + 40 && r.x + r.w > -40) drawRsp(r, t);
     // rozlane chłodziwo na podłodze
     for (const pd of puddles) {
       if (pd.x > W + 20 || pd.x + pd.w < -20) continue;
@@ -2824,7 +2870,7 @@
     let key;
     if (state === 'start' || state === 'menu') key = 'stoi';
     else if (state === 'dying' || state === 'over') key = 'skacze';
-    else if (pauseT > 0 && (pauseKind === 'foto' || pauseKind === 'medal' || pauseKind === 'fajrant' || pauseKind === 'oplatek')) key = 'stoi';
+    else if (pauseT > 0 && (pauseKind === 'foto' || pauseKind === 'medal' || pauseKind === 'fajrant' || pauseKind === 'oplatek' || pauseKind === 'rsp')) key = 'stoi';
     else if (pauseT > 0) key = pauseKind === 'myje' ? 'myje' : pauseKind === 'spi' ? 'spi'
       : (pauseKind === 'kawa' && PAUSE - pauseT > 1.05) ? 'stoi' : pauseKind === 'kawa' ? 'pije' : 'pali';
     else if (P.air) key = 'skacze';
@@ -3016,6 +3062,57 @@
     ctx.restore();
   }
 
+
+  // RSP 20: wrzeciona kręcą się po zatrzymaniu, lampki przy stanowiskach, kółko do stuknięcia
+  function drawRsp(r, t) {
+    const top = MACH_BASE_Y - r.h;
+    draw('maszyny/rsp20', r.x, top, MK);
+    ctx.save(); ctx.translate(r.x, top); ctx.scale(MK, MK);
+    for (let i = 0; i < 3; i++) {
+      const x = RSP_SPX[i], on = r.spin[i] >= 0, a = on ? (t - r.spin[i]) : 0;
+      // lampka przy stanowisku: zielona = pracuje, żółta miga = tu się zatrzymasz
+      const next = !r.done && i === r.stop;
+      ctx.fillStyle = on ? '#4cc35a' : next && Math.floor(t * 4) % 2 ? '#f2c230' : '#2b2b2b';
+      ctx.fillRect(x - 64, 304, 30, 20);
+      if (on) lampGlow(x - 49, 314, '76,195,90', 0.6, 36); else if (next) lampGlow(x - 49, 314, '242,194,48', 0.45, 32);
+      if (!on) continue;
+      // kolumna wrzeciona: przesuwające się pasy = obroty
+      ctx.save(); ctx.beginPath(); ctx.rect(x - 23, 123, 46, 114); ctx.clip();
+      ctx.fillStyle = 'rgba(27,23,20,0.28)';
+      for (let k = 0; k < 3; k++) ctx.fillRect(x - 23 + ((a * 260 + k * 34) % 102) - 28, 123, 9, 114);
+      ctx.restore();
+      // poler pod kopułą
+      ctx.save(); ctx.beginPath(); ctx.rect(x - 70, 182, 140, 114); ctx.clip();
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#7fa6c4'; ctx.lineWidth = 1.5;
+      for (let k = 0; k < 12; k++) {
+        const ph = (a * 2.2 + k / 12) % 1, an = -Math.PI / 2 + (((k * 0.618) % 1) - 0.5) * 2.8, v = 110 + (k % 3) * 25;
+        const px = x + Math.cos(an) * v * ph, py = 256 + Math.sin(an) * v * ph + 220 * ph * ph;
+        ctx.beginPath(); ctx.arc(px, py, 5 * (1 - ph) + 1.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // ekran: postęp całej maszyny
+    ctx.fillStyle = '#0c1a26'; ctx.fillRect(812, 32, 156, 100);
+    ctx.font = 'bold 18px "Courier New", monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = '#3dff6a';
+    ctx.fillText(r.done ? 'PRACA 3/3' : 'WRZECIONO ' + Math.min(3, r.stop + 1), 822, 42);
+    for (let i = 0; i < 3; i++) { ctx.fillStyle = r.spin[i] >= 0 ? '#4cc35a' : '#26384a'; ctx.fillRect(822 + i * 48, 100, 40, 20); }
+    ctx.restore();
+    // kółko do stuknięcia nad wrzecionem
+    if (pauseT > 0 && pauseKind === 'rsp' && rspCur === r && r.stop < 3) {
+      const el = DUR.rsp - pauseT, cx = r.x + RSP_SPX[r.stop] * MK, cy = top + 236 * MK, mid = (RSP_WIN[0] + RSP_WIN[1]) / 2;
+      const inWin = el >= RSP_WIN[0] && el <= RSP_WIN[1], res = r.tap < 0 ? 0 : (r.tap >= RSP_WIN[0] && r.tap <= RSP_WIN[1]) ? 1 : -1;
+      ctx.lineWidth = 7; ctx.strokeStyle = '#1b1714';
+      ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 5; ctx.strokeStyle = res > 0 ? '#4cc35a' : res < 0 ? '#9aa0a6' : inWin ? '#4cc35a' : '#f2c230';
+      ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.stroke();
+      if (r.tap < 0) {
+        const rr = Math.max(4, 34 + (mid - el) * 180);
+        ctx.lineWidth = 6; ctx.strokeStyle = inWin ? '#4cc35a' : '#ffffff';
+        ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke();
+        if (inWin) outlined('STUKNIJ!', cx, cy - 70, 30, '#4cc35a');
+      }
+    }
+  }
   // ------------------------------------------------------------ święta
   // zima: śnieg za oknami hali (okna w kafelku ściany)
   function drawSnow(t) {
@@ -3479,6 +3576,7 @@
       ['Pilne zlecenie:', '8 maszyn w 20 s. Uda się +10, nie uda −3.'],
       ['Audyt ISO (10 s):', 'maszyny liczą się podwójnie, ominięta −3. Bez wpadki certyfikat +5.'],
       ['Wizytacja prezesa (od 70 maszyn, 16 s):', 'potem losowo, tylko gdy nic innego się nie dzieje. Pomyłki kosztują podwójnie, bez pomyłek +10.'],
+      ['RSP 20 (co 10–16 maszyn):', 'polerka z trzema wrzecionami. Nie skaczesz - operator sam staje na 1 s przy każdym wrzecionie (+1 za każde). Stuknij, gdy kółko jest zielone: +1, a za komplet 3 idealnych jeszcze +2.'],
       ['Mietek z drugiej zmiany:', 'czasem pomoże włączyć maszynę, a czasem ją podbierze.'],
       ['Zdjęcie ZASŁUŻONY / medal:', 'po 50 włączonych / po 100 minionych maszynach.'],
       ['Fajrant (co 50 maszyn):', 'podsumowanie zmiany, szkolenie BHP z Grażyną (dobra odpowiedź +5) i wybór 1 z 3 kart premii. Potem tempo +5%.']]],
@@ -4096,7 +4194,7 @@
     set nextObs(v) { nextObs = v; }, dbgSmoke() { smokeAt = 0; }, set dust(v) { dust = v; }, set lensT(v) {},
     get helpOpen() { return helpOpen; }, openHelp, set helpPage(v) { helpPage = v; },
     setPause, pressBtn, startGame, get stateObj() { return { state }; },
-    dbgPause(k) { startPause(k); }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
+    dbgPause(k) { startPause(k); }, get rsps() { return rsps; }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
 
   resize();
   loadAssets().then(() => {
