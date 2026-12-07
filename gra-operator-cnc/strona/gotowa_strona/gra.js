@@ -127,7 +127,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.08c';
+  const VERSION = '026.12.08d';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -764,7 +764,7 @@
     env = null; envAt = lrint(60, 110); envDone = false; mietek = null; nextMietekAt = lrint(25, 45); duet = null; nextDuetAt = lrint(40, 70);
     news = null; lastNewsT = -99; donutPending = false; G = { cigs: 0, sleeps: 0, caught: 0, donuts: 0, env: 0, maxStreak: 0, lost: 0, missed: 0 };
     clockMin = 360; rank = ''; shareFile = null; boardPos = -1; NET.pos = -1; passedNames = new Set(); quiz = null; quizDue = false; countT = 0; cards = null; ups = {}; hurtA = 0; hitStop = 0;
-    oplAt = lrint(12, 22); oplDone = false; nyDone = false; nyT = 0; rsps = []; rspIn = lrint(10, 16); rspCur = null; vend = null; vendIn = lrint(4, 8); buda = null; budaIn = lrint(8, 14); cross = null; crossIn = lrint(8, 12); crossLast = ''; holdStop = false; padWear = PAD_WEAR0; lk = null; lkAt = lrint(22, 30); lkBad = null; pad = null; padFast = false; padTop = false; padSeen = false; padCray = -1;
+    oplAt = lrint(12, 22); oplDone = false; nyDone = false; nyT = 0; rsps = []; rspIn = lrint(10, 16); rspCur = null; vend = null; vendIn = lrint(4, 8); buda = null; budaIn = lrint(6, 10); cross = null; crossIn = lrint(8, 12); crossLast = ''; holdStop = false; padWear = PAD_WEAR0; lk = null; lkAt = lrint(2, 3); lkBad = null; pad = null; padFast = false; padTop = false; padSeen = false; padCray = -1;
     audit = null; auditAt = lrint(55, 85); power = null; powerAt = lrint(28, 45); puddles = []; nextPuddleAt = lrint(18, 30); slipT = 0; lens = null;
     shiftNo = 0; shiftMul = 1; shiftStart = { started: 0, missed: 0, streak: 0, score: 0 }; lastHit = ''; lastHitAt = ''; protocol = [];
     rush = null; rushAt = lrint(32, 50); prez = null; prezAt = lrint(70, 85); prezDone = false; dust = null; smokeAt = lrint(24, 40);
@@ -807,7 +807,9 @@
     if (--budaIn <= 0) {          // buda do kontroli soczewek z krzesłem przed nią (krzesło = przeszkoda)
       if (state === 'play' && passed >= 10 && !buda && !cross && !prez && !audit && !rush && !power && nvgT <= 0 && !specials.length && !due && !rspNear()) {
         const a = IMG['maszyny/buda'];
-        buda = { x: x + 80, w: a.w * MK, h: a.h * MK, chair: false }; budaIn = lrint(14, 22);
+        const check = --lkAt <= 0;                 // co 3.-4. buda: operator nie przeskakuje, tylko siada do kontroli soczewki
+        if (check) lkAt = lrint(2, 3);
+        buda = { x: x + 80, w: a.w * MK, h: a.h * MK, chair: false, check, done: false }; budaIn = lrint(10, 16);
         return x + 80 + a.w * MK + lrnd(350, 650);
       }
       budaIn = 2;
@@ -977,7 +979,6 @@
     for (const m of machines) { if (m.running) m.t += dt; if (m.boss >= 0) m.boss += dt; }
     zakazT = Math.max(0, zakazT - dt); flashA = Math.max(0, flashA - dt * 1.8);
     if (pauseT > 0) { updateGrazyna(dt, 0); updatePause(dt); return; }     // przerwa: świat stoi
-    if (lkAt && started >= lkAt && !P.air && P.slide <= 0 && countT <= 0 && !cross && !prez && !audit && !rush && !power && nvgT <= 0 && !specials.length && !due && !rspNear() && !queued.length) { startLens(); return; }
     if (lkBad && passed >= lkBad.at && !news && !prez && !audit && !rush) lkComplaint();
     time += dt;
     slowT = Math.max(0, slowT - dt); slipT = Math.max(0, slipT - dt); djT = Math.max(0, djT - dt); fatT = Math.max(0, fatT - dt);
@@ -1137,7 +1138,13 @@
     rsps = rsps.filter(r => r.x + r.w > -80);
     if (buda) {
       buda.x -= dx;
-      if (!buda.chair && buda.x < W + 300) {
+      if (buda.check) {
+        const cx = buda.x + buda.w * 0.52 - IMG['przeszkody/krzeslo'].w * S / 2;
+        if (!buda.done && P.x >= cx - 150 && countT <= 0) {      // dobiegł do budy: siada do kontroli (bez skakania)
+          buda.done = true; P.y = FEET_Y; P.vy = 0; P.air = false; P.dj = false; P.slide = 0; P.slideQ = false; P.buf = 0;
+          startLens(); updateFx(dt, dx); return;
+        }
+      } else if (!buda.chair && buda.x < W + 300) {
         const def = OBSTACLES.find(o => o.id === 'krzeslo'), a = IMG['przeszkody/krzeslo'], w = a.w * S, h = a.h * S;
         obstacles.push({ def, x: buda.x + buda.w * 0.52 - w / 2, w, h, y: FEET_Y - h * def.ground, bob: 0, v: 0 });
         buda.chair = true;
@@ -2659,7 +2666,6 @@
     lk = { ph: 'intro', t: 0, pt: 0, total: 0, lamp: false, lampT: 0, hold: false, pid: -1, off: 0, mx: LK_MAG.x, my: LK_MAG.y, bx: LK_BRUSH.x, by: LK_BRUSH.y, fx: 0, fy: 0, clean: false, sweepT: 0,
       dust: Array.from({ length: 26 }, (_, i) => { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 0.82; return { x: Math.cos(a) * r, y: Math.sin(a) * r, r: rnd(1.4, 3.4), k: i < 3 ? 'hair' : 'dot', a: Math.random() * 6, gone: false, t: 0, vx: 0, vy: 0 }; }),
       defs: lkDefects(), fa: 0, marks: [], msg: '', msgT: 0, insT: 0, res: null };
-    lkAt = started + lrint(30, 40);
     sfx.chime(); say('KONTROLA SOCZEWKI!', P.x + 60, P.y - 330, '#7fd3ff');
   }
   function lkMsg(s, ok) { lk.msg = s; lk.msgT = 2; lk.msgOk = !!ok; }
@@ -4122,7 +4128,14 @@
 
     for (const r of rsps) if (r.x < W + 40 && r.x + r.w > -40) drawRsp(r, t);
     if (vend && vend.x < W + 40 && vend.x + vend.w > -260) drawVend(vend, t);
-    if (buda && buda.x < W + 40 && buda.x + buda.w > -40) draw('maszyny/buda', buda.x, MACH_BASE_Y - buda.h, MK);
+    if (buda && buda.x < W + 40 && buda.x + buda.w > -40) {
+      draw('maszyny/buda', buda.x, MACH_BASE_Y - buda.h, MK);
+      if (buda.check && !buda.done) {              // buda z kontrolą: krzesło czeka na operatora, nad budą miga napis
+        const a = IMG['przeszkody/krzeslo'];
+        draw('przeszkody/krzeslo', buda.x + buda.w * 0.52 - a.w * S / 2, FEET_Y - a.h * S * 0.975, S);
+        if (!buda.done && Math.floor(t * 3) % 2) outlined('KONTROLA SOCZEWKI', buda.x + buda.w / 2, MACH_BASE_Y - buda.h - 30, 34, '#7fd3ff');
+      }
+    }
     drawCrossFloor(t);
     // rozlane chłodziwo na podłodze
     for (const pd of puddles) {
@@ -4975,7 +4988,7 @@
       ['Soczewka z maszyny:', 'złap ją w skoku = +2. Jeśli spadnie, stłucze się. Rzadko trafia się ZŁOTA: +20.'],
       ['Gogle noktowizyjne (co 20–50 maszyn):', 'złap w skoku - przez 8 s cała hala w zielonym widoku NVG, bez żadnych przeszkód - tylko włączasz maszyny.'],
       ['Zepsuty automat z kawą (od 30 maszyn):', 'operator sam przy nim staje. Stukaj szybko: po 5 stuknięciach leci kawa (+1, turbo jak zwykła kawa). Stukaj dalej do 14 = 3 kawy naraz (+3). Za wolno - automat zjada monetę.'],
-      ['Kontrola soczewki (co 30–40 maszyn):', 'włącz lampkę, najedź lupą 8× na soczewkę, w 12 s wskaż rysy, odpryski i matowe plamy. Wada +2, pomyłka −1. Przeoczona wada = reklamacja od kierownika (−3).']]],
+      ['Kontrola soczewki (przy budzie):', 'budę z krzesłem zwykle przeskakujesz, ale co 3.–4. raz operator siada do kontroli: lampa, pędzelek, lupa 8×, w 12 s wskaż rysy, odpryski i matowe plamy. Wada +2, pomyłka −1. Przeoczona wada = reklamacja od kierownika (−3).']]],
     ['CO CIĘ SPOTKA NA ZMIANIE (2/2)', [
       ['Kałuża chłodziwa:', 'przez 4 s ślizgasz się i biegniesz szybciej.'],
       ['Awaria prądu:', 'kilka sekund ciemności - widać tylko przeszkody i okna maszyn.'],
@@ -5663,7 +5676,7 @@
     set nextObs(v) { nextObs = v; }, dbgSmoke() { smokeAt = 0; }, set dust(v) { dust = v; }, set lensT(v) {},
     get helpOpen() { return helpOpen; }, openHelp, set helpPage(v) { helpPage = v; },
     setPause, pressBtn, startGame, get stateObj() { return { state }; },
-    dbgPause(k) { startPause(k); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get vend() { return vend; }, get buda() { return buda; }, set budaIn(v) { budaIn = v; }, spawnVend(dx) { vend = vendNew(P.x + (dx || 600)); }, get lk() { return lk; }, set lkAt(v) { lkAt = v; }, get lkBad() { return lkBad; }, set lkBadAt(v) { if (lkBad) lkBad.at = v; }, startLens() { startLens(); }, lkDown(x, y, tch) { lkDown(x, y, tch, 1); }, lkMove(x, y) { lkMove(x, y, 1); }, lkUp() { lkUp(1); }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
+    dbgPause(k) { startPause(k); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get vend() { return vend; }, get buda() { return buda; }, set budaIn(v) { budaIn = v; }, spawnVend(dx) { vend = vendNew(P.x + (dx || 600)); }, get lk() { return lk; }, set lkAt(v) { lkAt = v; }, get lkAt() { return lkAt; }, get lkBad() { return lkBad; }, set lkBadAt(v) { if (lkBad) lkBad.at = v; }, startLens() { startLens(); }, lkDown(x, y, tch) { lkDown(x, y, tch, 1); }, lkMove(x, y) { lkMove(x, y, 1); }, lkUp() { lkUp(1); }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
 
   resize();
   loadAssets().then(() => {
