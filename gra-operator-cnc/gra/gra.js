@@ -113,6 +113,7 @@
     tasma_wysoko: ['wbiegł w taśmę rozciągniętą przez wariata z BHP', 'wbiegła w taśmę rozciągniętą przez wariata z BHP'],
     suwnica: ['wszedł pod ładunek suwnicy', 'weszła pod ładunek suwnicy'],
     mokra_podloga: ['wbiegł na świeżo umytą podłogę, choć sprzątaczka ostrzegała', 'wbiegła na świeżo umytą podłogę, choć sprzątaczka ostrzegała'],
+    krzeslo: ['potknął się o krzesło przed budą do kontroli soczewek', 'potknęła się o krzesło przed budą do kontroli soczewek'],
     skrzynka_soczewek: ['wpadł na kolegę niosącego skrzynkę soczewek', 'wpadła na kolegę niosącego skrzynkę soczewek'],
     kabel: ['zaplątał się w zwisające kable 400V', 'zaplątała się w zwisające kable 400V'],
     rura_cieknaca: ['uderzył głową w cieknącą rurę z chłodziwem', 'uderzyła głową w cieknącą rurę z chłodziwem'],
@@ -126,7 +127,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.08b';
+  const VERSION = '026.12.08c';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -266,6 +267,7 @@
     { id: 'grill',            hb: [0.06, 0.94, 0.24], ground: 0.98, season: 'majowka' },      // tylko na majówkę
     { id: 'basen',            hb: [0.04, 0.96, 0.32], ground: 0.97, season: 'wakacje' },      // tylko w wakacje
     { id: 'sopel',            hb: [0.03, 0.97, 0, 0.94], over: true, frost: true, stems: [[0.5, 'pipe']] },      // tylko w mrozie
+    { id: 'krzeslo',          hb: [0.10, 0.94, 0.40], ground: 0.975, weight: 0 },   // tylko przed budą do kontroli soczewek
     { id: 'wozek_soczewki',   hb: [0.06, 0.94, 0.12], ground: 0.97, weight: 0, move: 190 },   // sam jedzie na operatora
   ];
   const CART = OBSTACLES.find(o => o.move);
@@ -733,8 +735,8 @@
   // RSP 20: polerka z trzema wrzecionami - co 10-16 maszyn; operator sam staje na 1 s przy każdym wrzecionie
   const RSP_SPX = [250, 470, 690];          // osie wrzecion w obrazku maszyny (maszyny/generuj.py: RSP_X)
   const RSP_WIN = [0.48, 0.8];              // kiedy stuknięcie jest idealne (s od zatrzymania)
-  let rsps = [], rspIn = 0, rspCur = null, vend = null, vendIn = 0;
-  const rspNear = () => rsps.some(r => !r.done && r.x < W + 1700) || (!!vend && !vend.done && vend.x < W + 1700);
+  let rsps = [], rspIn = 0, rspCur = null, vend = null, vendIn = 0, buda = null, budaIn = 0;
+  const rspNear = () => rsps.some(r => !r.done && r.x < W + 1700) || (!!vend && !vend.done && vend.x < W + 1700) || (!!buda && buda.x + buda.w > P.x - 150 && buda.x < W + 1700);
   // przejście przez halę (w poprzek drogi operatora): sprzątaczka z mopem, kierownik z wycieczką, kolega ze skrzynką soczewek.
   // Trzeba przytrzymać palec (operator stoi), aż przejdą. Wbiegniesz w nich - kara, przepuścisz - +2.
   const CROSS_KINDS = ['mop', 'wycieczka', 'skrzynka'];
@@ -762,7 +764,7 @@
     env = null; envAt = lrint(60, 110); envDone = false; mietek = null; nextMietekAt = lrint(25, 45); duet = null; nextDuetAt = lrint(40, 70);
     news = null; lastNewsT = -99; donutPending = false; G = { cigs: 0, sleeps: 0, caught: 0, donuts: 0, env: 0, maxStreak: 0, lost: 0, missed: 0 };
     clockMin = 360; rank = ''; shareFile = null; boardPos = -1; NET.pos = -1; passedNames = new Set(); quiz = null; quizDue = false; countT = 0; cards = null; ups = {}; hurtA = 0; hitStop = 0;
-    oplAt = lrint(12, 22); oplDone = false; nyDone = false; nyT = 0; rsps = []; rspIn = lrint(10, 16); rspCur = null; vend = null; vendIn = lrint(4, 8); cross = null; crossIn = lrint(8, 12); crossLast = ''; holdStop = false; padWear = PAD_WEAR0; lk = null; lkAt = lrint(22, 30); lkBad = null; pad = null; padFast = false; padTop = false; padSeen = false; padCray = -1;
+    oplAt = lrint(12, 22); oplDone = false; nyDone = false; nyT = 0; rsps = []; rspIn = lrint(10, 16); rspCur = null; vend = null; vendIn = lrint(4, 8); buda = null; budaIn = lrint(8, 14); cross = null; crossIn = lrint(8, 12); crossLast = ''; holdStop = false; padWear = PAD_WEAR0; lk = null; lkAt = lrint(22, 30); lkBad = null; pad = null; padFast = false; padTop = false; padSeen = false; padCray = -1;
     audit = null; auditAt = lrint(55, 85); power = null; powerAt = lrint(28, 45); puddles = []; nextPuddleAt = lrint(18, 30); slipT = 0; lens = null;
     shiftNo = 0; shiftMul = 1; shiftStart = { started: 0, missed: 0, streak: 0, score: 0 }; lastHit = ''; lastHitAt = ''; protocol = [];
     rush = null; rushAt = lrint(32, 50); prez = null; prezAt = lrint(70, 85); prezDone = false; dust = null; smokeAt = lrint(24, 40);
@@ -801,6 +803,14 @@
         return x + 150 + VEND_W + lrnd(450, 750);
       }
       vendIn = 2;
+    }
+    if (--budaIn <= 0) {          // buda do kontroli soczewek z krzesłem przed nią (krzesło = przeszkoda)
+      if (state === 'play' && passed >= 10 && !buda && !cross && !prez && !audit && !rush && !power && nvgT <= 0 && !specials.length && !due && !rspNear()) {
+        const a = IMG['maszyny/buda'];
+        buda = { x: x + 80, w: a.w * MK, h: a.h * MK, chair: false }; budaIn = lrint(14, 22);
+        return x + 80 + a.w * MK + lrnd(350, 650);
+      }
+      budaIn = 2;
     }
     if (--crossIn <= 0) {
       if (state === 'play' && passed >= 12 && !cross && !prez && !audit && !rush && !power && nvgT <= 0 && !specials.length && !due && !rspNear()) {
@@ -1125,6 +1135,15 @@
       if (!r.done && !P.air && P.x >= r.x + RSP_SPX[r.stop] * MK - 30) { rspCur = r; startPause('rsp'); updateFx(dt, dx); return; }
     }
     rsps = rsps.filter(r => r.x + r.w > -80);
+    if (buda) {
+      buda.x -= dx;
+      if (!buda.chair && buda.x < W + 300) {
+        const def = OBSTACLES.find(o => o.id === 'krzeslo'), a = IMG['przeszkody/krzeslo'], w = a.w * S, h = a.h * S;
+        obstacles.push({ def, x: buda.x + buda.w * 0.52 - w / 2, w, h, y: FEET_Y - h * def.ground, bob: 0, v: 0 });
+        buda.chair = true;
+      }
+      if (buda.x + buda.w < -150) buda = null;
+    }
     if (vend) {
       vend.x -= dx;
       if (!vend.seen && vend.x < W - 120) { vend.seen = true; say('AUTOMAT Z KAWĄ!', W / 2, 260, '#f2c230'); }
@@ -2604,7 +2623,7 @@
   // ------------------------------------------------------------ kontrola soczewki pod lampą (minigra co 30-40 włączonych maszyn)
   // plansza z instrukcją → stół: włącz lampkę, przeciągnij lupę 8× nad soczewkę → widok w powiększeniu: wskaż rysy, odpryski, mat → ocena
   // przeoczona wada wraca później jako reklamacja od kierownika
-  const LK_TIME = 12, LK_LENS = { x: 930, y: 500, r: 170 }, LK_LAMP = { x: 300, y: 250 }, LK_MAG = { x: 400, y: 640 }, LK_MR = 92;
+  const LK_TIME = 12, LK_LENS = { x: 810, y: 610, r: 135 }, LK_LAMP = { x: 810, y: 190 }, LK_MAG = { x: 1190, y: 650 }, LK_MR = 78, LK_BRUSH = { x: 470, y: 600 };
   const LK_BIG = { x: 800, y: 470, r: 370 }, LK_BTN = { x: 1290, y: 790, w: 270, h: 84 };
   const LK_NAME = { rysa: 'RYSA', odprysk: 'ODPRYSK', mat: 'MAT' };
   let lk = null, lkAt = 0, lkBad = null;
@@ -2637,12 +2656,13 @@
     return out;
   }
   function startLens() {
-    lk = { ph: 'intro', t: 0, pt: 0, total: 0, lamp: false, lampT: 0, hold: false, pid: -1, off: 0, mx: LK_MAG.x, my: LK_MAG.y, fx: 0, fy: 0,
+    lk = { ph: 'intro', t: 0, pt: 0, total: 0, lamp: false, lampT: 0, hold: false, pid: -1, off: 0, mx: LK_MAG.x, my: LK_MAG.y, bx: LK_BRUSH.x, by: LK_BRUSH.y, fx: 0, fy: 0, clean: false, sweepT: 0,
+      dust: Array.from({ length: 26 }, (_, i) => { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 0.82; return { x: Math.cos(a) * r, y: Math.sin(a) * r, r: rnd(1.4, 3.4), k: i < 3 ? 'hair' : 'dot', a: Math.random() * 6, gone: false, t: 0, vx: 0, vy: 0 }; }),
       defs: lkDefects(), fa: 0, marks: [], msg: '', msgT: 0, insT: 0, res: null };
     lkAt = started + lrint(30, 40);
     sfx.chime(); say('KONTROLA SOCZEWKI!', P.x + 60, P.y - 330, '#7fd3ff');
   }
-  function lkMsg(s) { lk.msg = s; lk.msgT = 2; }
+  function lkMsg(s, ok) { lk.msg = s; lk.msgT = 2; lk.msgOk = !!ok; }
   const inBox = (gx, gy, b, m) => gx > b.x - m && gx < b.x + b.w + m && gy > b.y - m && gy < b.y + b.h + m;
   const lkBig = d => ({ x: LK_BIG.x + d.x * LK_BIG.r, y: LK_BIG.y + d.y * LK_BIG.r });
   function lkHitDef(d, gx, gy) {
@@ -2660,15 +2680,24 @@
     if (p.ph === 'intro') { if (p.t > 1.2 && inBox(gx, gy, padIntroBtn, 20)) { p.ph = 'table'; p.pt = 0; sfx.chime(); } return; }
     if (p.ph === 'done') { if (p.pt > 2.4) lkFinish(); return; }
     if (p.ph === 'table') {
-      if (Math.hypot(gx - LK_LAMP.x, gy - LK_LAMP.y) < 130) {
+      if (Math.hypot(gx - LK_LAMP.x, gy - LK_LAMP.y) < 105) {
         p.lamp = !p.lamp; p.lampT = 0; tone('square', 2200, 1800, 0.03, 0.05); if (p.lamp) tone('sine', 120, 120, 0.25, 0.02);
         return;
       }
-      if (Math.hypot(gx - p.mx, gy - p.my) < LK_MR + 30 || Math.hypot(gx - (p.mx - 110), gy - (p.my + 110)) < 60) {
-        if (!p.lamp) { lkMsg('NAJPIERW WŁĄCZ LAMPĘ'); sfx.miss(); return; }
-        p.hold = true; p.pid = id; p.off = touch ? 120 : 0; p.fx = gx - p.mx; p.fy = gy - p.my; sfx.throwCup();
-        if (touch) { p.fx = 0; p.fy = p.off; }
+      const grab = (item, ox, oy) => {
+        p.hold = item; p.pid = id; sfx.throwCup();
+        if (touch) { p.fx = 0; p.fy = 120; } else { p.fx = gx - ox; p.fy = gy - oy; }
         lkMoveTo(gx, gy);
+      };
+      const ba = lkBrushAng(p), onBrush = [0, 80, 160, 240].some(d => Math.hypot(gx - (p.bx + Math.cos(ba) * d), gy - (p.by + Math.sin(ba) * d)) < 58);
+      if (onBrush) {
+        if (!p.lamp) { lkMsg('NAJPIERW WŁĄCZ LAMPĘ'); sfx.miss(); return; }
+        grab('brush', p.bx, p.by); return;
+      }
+      if (Math.hypot(gx - p.mx, gy - p.my) < LK_MR + 30) {
+        if (!p.lamp) { lkMsg('NAJPIERW WŁĄCZ LAMPĘ'); sfx.miss(); return; }
+        if (!p.clean) { lkMsg('NAJPIERW ODKURZ SOCZEWKĘ PĘDZELKIEM'); sfx.miss(); return; }
+        grab('mag', p.mx, p.my);
       }
       return;
     }
@@ -2681,11 +2710,35 @@
     }
   }
   function lkMoveTo(gx, gy) {
-    const p = lk; p.mx = gx - p.fx; p.my = gy - p.fy;
+    const p = lk;
+    if (p.hold === 'brush') {
+      const ox = p.bx, oy = p.by; p.bx = gx - p.fx; p.by = gy - p.fy;
+      const mvx = p.bx - ox, mvy = p.by - oy, sp = Math.hypot(mvx, mvy);
+      if (sp > 2) {
+        let n = 0;
+        for (const d of p.dust) {
+          if (d.gone) continue;
+          const x = LK_LENS.x + d.x * LK_LENS.r, y = LK_LENS.y + d.y * LK_LENS.r * 0.8;
+          if (Math.hypot(x - p.bx, y - p.by) < 52) { d.gone = true; d.t = 0; d.vx = mvx * 12 + rnd(-60, 60); d.vy = mvy * 12 + rnd(-60, 60); n++; }
+        }
+        if (Math.hypot(p.bx - LK_LENS.x, p.by - LK_LENS.y) < LK_LENS.r + 30 && p.sweepT <= 0) { noise(0.12, 0.05, 2500); p.sweepT = 0.12; }
+        if (n && !p.clean && p.dust.filter(d => !d.gone).length <= 1) {
+          p.clean = true; for (const d of p.dust) if (!d.gone) { d.gone = true; d.t = 0; }
+          tone('sine', 660, 990, 0.18, 0.05); lkMsg('CZYSTA! TERAZ LUPA', true);
+        }
+      }
+      return;
+    }
+    if (p.hold !== 'mag') return;
+    p.mx = gx - p.fx; p.my = gy - p.fy;
     if (Math.hypot(p.mx - LK_LENS.x, p.my - LK_LENS.y) < LK_LENS.r * 0.6) { p.hold = false; p.ph = 'zoom'; p.pt = 0; p.zx = p.mx; p.zy = p.my; tone('sine', 300, 900, 0.35, 0.05); }
   }
   function lkMove(gx, gy, id) { const p = lk; if (p && p.hold && id === p.pid) lkMoveTo(gx, gy); }
-  function lkUp(id) { const p = lk; if (p && p.hold && id === p.pid) p.hold = false; }
+  function lkUp(id) {
+    const p = lk; if (!p || !p.hold || id !== p.pid) return;
+    if (p.hold === 'brush') { p.bx = LK_BRUSH.x; p.by = LK_BRUSH.y; }   // pędzel wraca na swoje miejsce
+    p.hold = false;
+  }
   function lkResults() {
     const p = lk, n = p.defs.length, f = p.defs.filter(d => d.found).length, T = p.insT, rows = [];
     if (n) {
@@ -2718,6 +2771,8 @@
     const p = lk; p.t += dt; p.pt += dt; p.msgT = Math.max(0, p.msgT - dt); p.lampT += dt;
     if (p.ph === 'table' || p.ph === 'zoom' || p.ph === 'inspect') p.total += dt;
     if (p.ph === 'zoom' && p.pt > 0.7) { p.ph = 'inspect'; p.pt = 0; }
+    p.sweepT -= dt;
+    for (const d of p.dust) if (d.gone) { d.t += dt; d.x += d.vx * dt / LK_LENS.r; d.y += d.vy * dt / LK_LENS.r; }
     if (p.ph === 'inspect') {
       p.insT += dt;
       for (const d of p.defs) if (d.found) d.ft += dt;
@@ -2726,84 +2781,204 @@
     }
     updateFx(dt, 0);
   }
-  // ---- rysowanie
-  function drawLamp(x, y, s, on) {
+  // ---- rysowanie: stanowisko kontroli w "budzie" (czarna skrzynia z ledem, zielona mata, kartka w kratkę)
+  function drawBudaLamp(x, y, s, on) {
+    // czarna cylindryczna lampa na ramieniu, zielony przycisk na górze
     ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-    // ramię do głowicy nad soczewką
-    ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 26; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(150, -60); ctx.lineTo(300, 40); ctx.stroke();
-    ctx.strokeStyle = '#5b6470'; ctx.lineWidth = 16; ctx.stroke();
-    // podstawa
-    ctx.fillStyle = '#2c3138'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.arc(0, 0, 78, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#3d444d'; ctx.beginPath(); ctx.arc(-10, -10, 60, 0, Math.PI * 2); ctx.fill();
-    // przełącznik
-    ctx.fillStyle = on ? '#4cc35a' : '#e1302b'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.arc(0, 0, 30, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.arc(-8, -9, 9, 0, Math.PI * 2); ctx.fill();
-    // głowica
-    ctx.translate(300, 40); ctx.rotate(0.5);
-    ctx.fillStyle = '#4a525c'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.ellipse(0, 0, 92, 54, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = on ? '#fff6c8' : '#80868d';
-    ctx.beginPath(); ctx.ellipse(0, 0, 70, 36, 0, 0, Math.PI * 2); ctx.fill();
-    if (on) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(0, 0, 40, 18, 0, 0, Math.PI * 2); ctx.fill(); }
+    ctx.strokeStyle = '#0c0c0d'; ctx.lineWidth = 30; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-440, -150); ctx.quadraticCurveTo(-250, -110, -70, -40); ctx.stroke();
+    ctx.strokeStyle = '#2a2b2e'; ctx.lineWidth = 12; ctx.stroke();
+    ctx.fillStyle = '#141516'; ctx.strokeStyle = '#000'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-62, -48, 124, 112, 14) : ctx.rect(-62, -48, 124, 112); ctx.fill(); ctx.stroke();
+    const hg = ctx.createLinearGradient(-62, 0, 62, 0); hg.addColorStop(0, 'rgba(255,255,255,0.0)'); hg.addColorStop(0.3, 'rgba(255,255,255,0.12)'); hg.addColorStop(0.45, 'rgba(255,255,255,0)');
+    ctx.fillStyle = hg; ctx.fillRect(-60, -46, 120, 108);
+    ctx.fillStyle = '#26272a'; ctx.beginPath(); ctx.ellipse(0, -48, 62, 15, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = on ? '#4cd964' : '#1f7a35'; ctx.beginPath(); ctx.ellipse(14, -50, 13, 5, 0, 0, Math.PI * 2); ctx.fill();
+    if (on) { ctx.fillStyle = 'rgba(76,217,100,0.35)'; ctx.beginPath(); ctx.ellipse(14, -50, 24, 10, 0, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '#0c0c0d'; ctx.beginPath(); ctx.ellipse(0, 64, 62, 15, 0, 0, Math.PI); ctx.fill();
+    ctx.fillStyle = on ? '#fffbe8' : '#55585c'; ctx.beginPath(); ctx.ellipse(0, 66, 40, 9, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
-  function drawMag(x, y, s) {
-    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-    ctx.save(); ctx.translate(-LK_MR * 0.72, LK_MR * 0.72); ctx.rotate(Math.PI / 4);
-    ctx.fillStyle = '#1b1714'; ctx.fillRect(-20, 10, 40, 180);
-    ctx.fillStyle = '#3a3f46'; ctx.fillRect(-14, 14, 28, 172);
-    ctx.fillStyle = '#c9ced3'; ctx.fillRect(-22, 0, 44, 22);
-    ctx.rotate(-Math.PI / 2); outlined('8×', -110, 0, 30, '#f2c230');
+  function drawBrush(x, y, s, ang) {
+    // pędzel: (x, y) = środek włosia, trzonek idzie w kierunku ang
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(160, 22, 190, 16, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e2cfa3'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(70, -13, 280, 26, 13) : ctx.rect(70, -13, 280, 26); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(80, -9, 260, 5);
+    ctx.fillStyle = '#c9b48a'; ctx.fillRect(56, -16, 40, 32); ctx.strokeRect(56, -16, 40, 32);
+    ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 3; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(40 + i * 5, -18); ctx.lineTo(46 + i * 5, 18); ctx.stroke(); }
+    ctx.fillStyle = '#9b8a6a'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4; ctx.fillRect(30, -18, 30, 36); ctx.strokeRect(30, -18, 30, 36);
+    ctx.fillStyle = '#3a2a20'; ctx.beginPath();
+    ctx.moveTo(32, -18); ctx.quadraticCurveTo(-30, -52, -62, -6); ctx.quadraticCurveTo(-66, 30, -20, 44); ctx.quadraticCurveTo(14, 40, 32, 18); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(120,90,70,0.7)'; ctx.lineWidth = 1.5;
+    for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.moveTo(28, -12 + i * 3.6); ctx.quadraticCurveTo(-10, -20 + i * 7, -54 + Math.abs(i - 4) * 4, -26 + i * 8); ctx.stroke(); }
     ctx.restore();
-    const g = ctx.createRadialGradient(-30, -30, 10, 0, 0, LK_MR);
-    g.addColorStop(0, 'rgba(235,248,255,0.55)'); g.addColorStop(1, 'rgba(160,200,225,0.3)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, LK_MR, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 22; ctx.stroke();
-    ctx.strokeStyle = '#6d757e'; ctx.lineWidth = 12; ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(0, 0, LK_MR - 22, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
+  }
+  function drawLoupe(x, y, s) {
+    // lupa PZO 8×: czarny cylinder z oprawą i soczewką
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(18, 30, LK_MR + 6, LK_MR * 0.85, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#111214'; ctx.strokeStyle = '#000'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.ellipse(0, 26, LK_MR, LK_MR * 0.86, 0, 0, Math.PI); ctx.lineTo(-LK_MR, 0); ctx.ellipse(0, 0, LK_MR, LK_MR * 0.86, 0, Math.PI, 0, true); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#9aa3ab'; ctx.font = 'bold 15px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('PZO 8×', 0, LK_MR * 0.86 + 12);
+    ctx.fillStyle = '#1c1d20'; ctx.beginPath(); ctx.ellipse(0, 0, LK_MR, LK_MR * 0.86, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#70777e'; ctx.beginPath(); ctx.ellipse(0, 0, LK_MR - 12, LK_MR * 0.86 - 11, 0, 0, Math.PI * 2); ctx.fill();
+    const g = ctx.createRadialGradient(-20, -18, 6, 0, 0, LK_MR - 20);
+    g.addColorStop(0, 'rgba(240,250,255,0.95)'); g.addColorStop(0.6, 'rgba(170,195,210,0.85)'); g.addColorStop(1, 'rgba(110,130,145,0.9)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, LK_MR - 22, LK_MR * 0.86 - 20, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-18, -16, 7, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(20, 10, 4, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
   function drawLensDisc(x, y, r) {
+    // płaska soczewka leżąca na kartce: widać grubość (rant) i blik
     ctx.save();
-    ctx.fillStyle = 'rgba(40,50,60,0.25)'; ctx.beginPath(); ctx.ellipse(x + 10, y + 14, r, r, 0, 0, Math.PI * 2); ctx.fill();
-    const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
-    g.addColorStop(0, 'rgba(250,253,255,0.85)'); g.addColorStop(0.7, 'rgba(205,228,240,0.6)'); g.addColorStop(1, 'rgba(150,190,210,0.75)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(70,100,120,0.8)'; ctx.lineWidth = Math.max(2, r * 0.03); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = Math.max(2, r * 0.04); ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(x, y, r * 0.8, Math.PI * 1.1, Math.PI * 1.4); ctx.stroke();
+    ctx.fillStyle = 'rgba(40,50,60,0.18)'; ctx.beginPath(); ctx.ellipse(x + r * 0.1, y + r * 0.2, r, r * 0.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(200,215,225,0.55)'; ctx.strokeStyle = 'rgba(90,110,125,0.8)'; ctx.lineWidth = Math.max(1.5, r * 0.02);
+    ctx.beginPath(); ctx.ellipse(x, y + r * 0.16, r, r * 0.8, 0, 0, Math.PI); ctx.lineTo(x - r, y); ctx.ellipse(x, y, r, r * 0.8, 0, Math.PI, 0, true); ctx.closePath(); ctx.fill(); ctx.stroke();
+    const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.05, x, y, r);
+    g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.6, 'rgba(225,236,244,0.55)'); g.addColorStop(1, 'rgba(170,195,210,0.75)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x + r * 0.05, y - r * 0.22, Math.max(2, r * 0.06), 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x - r * 0.35, y + r * 0.1, Math.max(1.5, r * 0.035), 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  function drawCard(x, y, rot, i) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+    ctx.fillStyle = '#efe4cf'; ctx.strokeStyle = '#5a2b24'; ctx.lineWidth = 2;
+    ctx.fillRect(-30, -44, 60, 88); ctx.strokeRect(-30, -44, 60, 88); ctx.strokeRect(-25, -39, 50, 78);
+    ctx.fillStyle = '#5a2b24';
+    ctx.beginPath(); ctx.arc(0, -10, 11, 0, Math.PI * 2); ctx.fill();                       // czaszka
+    ctx.fillStyle = '#efe4cf'; ctx.beginPath(); ctx.arc(-4, -11, 3, 0, Math.PI * 2); ctx.arc(4, -11, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#5a2b24'; ctx.fillRect(-12, 3, 24, 26 - (i % 2) * 8);
+    ctx.font = 'bold 11px Georgia, serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(['A', 'K', 'Q', 'J', 'J'][i % 5], -26, -41);
+    ctx.restore();
+  }
+  function drawMug(x, y, col, dark) {
+    ctx.save(); ctx.fillStyle = col; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.ellipse(x + 44, y - 42, 20, 24, 0, -1.4, 1.4); ctx.lineWidth = 9; ctx.strokeStyle = col; ctx.stroke(); ctx.lineWidth = 4; ctx.strokeStyle = '#1b1714';
+    ctx.fillRect(x - 36, y - 86, 72, 86); ctx.strokeRect(x - 36, y - 86, 72, 86);
+    ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(x, y - 86, 36, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  // pędzel / lupa w ręce: co trzymamy i gdzie leży
+  const lkBrushAng = p => p.hold === 'brush' ? 2.3 : 2.55;
+  function drawBudaScene(p, t) {
+    // tylna ściana budy: czarna blacha, led u góry
+    ctx.fillStyle = '#121315'; ctx.fillRect(0, 0, W, 330);
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 2;
+    for (const x of [240, 1360]) { ctx.beginPath(); ctx.moveTo(x, 20); ctx.lineTo(x, 330); ctx.stroke(); }
+    ctx.fillStyle = '#d9f2ff'; ctx.fillRect(0, 0, W, 10);
+    const led = ctx.createLinearGradient(0, 10, 0, 140); led.addColorStop(0, 'rgba(200,235,255,0.22)'); led.addColorStop(1, 'rgba(200,235,255,0)');
+    ctx.fillStyle = led; ctx.fillRect(0, 10, W, 130);
+    for (const s of [[150, 120], [1450, 120], [800, 40]]) { ctx.fillStyle = '#3a3c40'; ctx.beginPath(); ctx.arc(s[0], s[1], 5, 0, Math.PI * 2); ctx.fill(); }
+    // karty z czaszkami na ścianie
+    [[420, 110, -0.12], [560, 150, 0.15], [1010, 120, 0.08], [1130, 190, -0.2], [1240, 110, 0.1], [1330, 80, -0.08]].forEach(([x, y, r], i) => drawCard(x, y, r, i));
+    // tabliczka UWAGA
+    ctx.save(); ctx.translate(1490, 160); ctx.rotate(0.02);
+    ctx.fillStyle = '#f5d01e'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 3; ctx.fillRect(-70, -95, 140, 190); ctx.strokeRect(-70, -95, 140, 190);
+    ctx.fillStyle = '#1b1714'; ctx.beginPath(); ctx.moveTo(-52, -60); ctx.lineTo(-36, -86); ctx.lineTo(-20, -60); ctx.fill();
+    ctx.font = '900 20px Arial, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('UWAGA!', -16, -72);
+    ctx.font = 'bold 11px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('PORZĄDEK TO NIE OPCJA.', 0, -40);
+    ctx.font = '900 15px Arial, sans-serif'; ctx.fillText('TO OBOWIĄZEK.', 0, -22);
+    ctx.fillStyle = 'rgba(27,23,20,0.75)'; for (let i = 0; i < 4; i++) ctx.fillRect(-60 + i * 31, -6, 26, 40);
+    ctx.fillStyle = '#1b1714'; ctx.font = '900 13px Arial, sans-serif'; ctx.fillText('KARY: CIELESNE', 0, 50); ctx.fillText('I PSYCHICZNE.', 0, 66);
+    ctx.restore();
+    // stojak z czujnikiem zegarowym po lewej
+    ctx.fillStyle = '#b9c0c6'; ctx.fillRect(96, 70, 16, 300); ctx.fillStyle = '#5b6168'; ctx.fillRect(60, 360, 110, 22);
+    ctx.fillStyle = '#e9ecef'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(104, 190, 54, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#c7d3c4'; ctx.fillRect(74, 172, 60, 30); ctx.fillStyle = '#e1302b'; ctx.beginPath(); ctx.arc(134, 158, 6, 0, Math.PI * 2); ctx.fill();
+    // blat (czarny) + krawędź tylnej ściany
+    ctx.fillStyle = '#1b1b1d'; ctx.fillRect(0, 330, W, H - 330);
+    ctx.fillStyle = '#0a0a0b'; ctx.fillRect(0, 326, W, 8);
+    // kubki i butelka na tyłach blatu
+    drawMug(1260, 392, '#d6312b', '#6b4a2a'); ctx.fillStyle = '#ffffff'; ctx.font = '900 13px Arial, sans-serif'; ctx.save(); ctx.translate(1240, 352); ctx.rotate(-1.4); ctx.fillText('NESCAFÉ', 0, 0); ctx.restore();
+    drawMug(1480, 420, '#f08a24', '#5a3a1a');
+    ctx.save(); ctx.fillStyle = 'rgba(215,235,245,0.55)'; ctx.strokeStyle = 'rgba(60,70,80,0.7)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(1340, 190, 70, 200, 16) : ctx.rect(1340, 190, 70, 200); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#d98fd0'; ctx.fillRect(1342, 230, 66, 60); ctx.fillStyle = '#7b3fb0'; ctx.fillRect(1358, 168, 34, 24); ctx.restore();
+    // kubek na długopisy
+    ctx.fillStyle = '#3b6fd6'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4; ctx.fillRect(250, 300, 80, 92); ctx.strokeRect(250, 300, 80, 92);
+    ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.arc(290, 346, 16, 0, Math.PI * 2); ctx.fill();
+    [['#e1302b', 262], ['#1b1714', 280], ['#e1302b', 298], ['#7fd3ff', 314]].forEach(([c, x], i) => { ctx.fillStyle = c; ctx.fillRect(x, 248 + i * 6, 8, 54); });
+    // zielona mata do cięcia z żółtą siatką (perspektywa)
+    const mat = [[330, 372], [1290, 372], [1470, H + 10], [150, H + 10]];
+    ctx.save(); ctx.beginPath(); mat.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath();
+    ctx.fillStyle = '#14957a'; ctx.fill(); ctx.clip();
+    const vx = 810, vy = -900;
+    for (let i = -24; i <= 24; i++) {
+      const bx = 810 + i * 46; ctx.strokeStyle = i % 5 ? 'rgba(232,214,75,0.55)' : 'rgba(240,222,80,0.95)'; ctx.lineWidth = i % 5 ? 1.5 : 3;
+      ctx.beginPath(); ctx.moveTo(bx, H + 10); ctx.lineTo(vx + (bx - vx) * (372 - vy) / (H + 10 - vy), 372); ctx.stroke();
+    }
+    for (let j = 0, y = 372; y < H + 10; j++) { ctx.strokeStyle = j % 5 ? 'rgba(232,214,75,0.55)' : 'rgba(240,222,80,0.95)'; ctx.lineWidth = j % 5 ? 1.5 : 3; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); y += 18 + j * 0.9; }
+    ctx.strokeStyle = 'rgba(240,222,80,0.9)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(150, H + 10, 330, -Math.PI / 2, 0); ctx.stroke(); ctx.beginPath(); ctx.arc(150, H + 10, 420, -Math.PI / 2, 0); ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = '#0c5f4c'; ctx.lineWidth = 3; ctx.beginPath(); mat.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+    // dwie ciemne soczewki z boku i długopisy
+    for (const [x, y] of [[470, 430], [560, 424]]) { ctx.fillStyle = '#1e2a24'; ctx.strokeStyle = '#0b0b0b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y, 34, 22, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.ellipse(x - 8, y - 6, 10, 4, -0.3, 0, Math.PI * 2); ctx.fill(); }
+    ctx.save(); ctx.translate(1300, 560); ctx.rotate(-1.1); ctx.fillStyle = '#e9edf2'; ctx.fillRect(-120, -7, 240, 14); ctx.fillStyle = '#2f62d6'; ctx.fillRect(60, -9, 60, 18); ctx.fillRect(-120, -4, 30, 8); ctx.restore();
+    // kartka w kratkę pod soczewką
+    ctx.save(); ctx.translate(LK_LENS.x + 10, LK_LENS.y + 10); ctx.rotate(-0.03);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-282, -158, 580, 340);
+    ctx.fillStyle = '#eef0f5'; ctx.fillRect(-290, -170, 580, 340);
+    ctx.strokeStyle = 'rgba(120,150,200,0.35)'; ctx.lineWidth = 1;
+    for (let x = -290; x <= 290; x += 18) { ctx.beginPath(); ctx.moveTo(x, -170); ctx.lineTo(x, 170); ctx.stroke(); }
+    for (let y = -170; y <= 170; y += 18) { ctx.beginPath(); ctx.moveTo(-290, y); ctx.lineTo(290, y); ctx.stroke(); }
+    ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(250, -120); ctx.lineTo(200, 140); ctx.stroke();
+    ctx.fillStyle = '#2b2b2b'; ctx.font = '28px "Comic Sans MS", cursive'; ctx.textAlign = 'center'; ctx.fillText('63', 238, 100);
     ctx.restore();
   }
   function drawLkTable() {
     const p = lk, t = p.t;
-    drawMat();
-    drawLensDisc(LK_LENS.x, LK_LENS.y, LK_LENS.r);
-    if (!p.hold) drawMag(p.mx, p.my, 1);
-    // światło lampki / półmrok
+    drawBudaScene(p, t);
+    // światło lampy na soczewkę
     if (p.lamp) {
       const a = Math.min(1, p.lampT / 0.15);
-      const g = ctx.createRadialGradient(LK_LENS.x, LK_LENS.y, 120, LK_LENS.x, LK_LENS.y, 900);
-      g.addColorStop(0, `rgba(255,246,200,${0.18 * a})`); g.addColorStop(0.35, 'rgba(10,12,20,0.1)'); g.addColorStop(1, 'rgba(10,12,20,0.5)');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    } else { ctx.fillStyle = 'rgba(10,12,20,0.66)'; ctx.fillRect(0, 0, W, H); }
-    drawLamp(LK_LAMP.x, LK_LAMP.y, 1, p.lamp);
-    if (p.hold) drawMag(p.mx, p.my, 1);
-    // podpowiedzi
-    const step = !p.lamp ? 0 : 1;
-    outlined(step ? 'ZŁAP LUPĘ I NAJEDŹ NIĄ NA SOCZEWKĘ' : 'WŁĄCZ LAMPKĘ - DOTKNIJ PRZEŁĄCZNIKA', W / 2, 60, 44, '#f2c230');
-    if (!p.lamp) {
-      const pu = 1 + Math.sin(t * 6) * 0.12;
-      ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(LK_LAMP.x, LK_LAMP.y, 50 * pu, 0, Math.PI * 2); ctx.stroke();
-    } else if (!p.hold) {
-      const ph = (t * 0.7) % 1, e = easeOut(Math.min(1, ph * 1.4));
-      ctx.save(); ctx.globalAlpha = 0.55 * (1 - ph); ctx.setLineDash([18, 14]); ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.moveTo(p.mx, p.my); ctx.lineTo(p.mx + (LK_LENS.x - p.mx) * e, p.my + (LK_LENS.y - p.my) * e); ctx.stroke(); ctx.restore();
+      ctx.save(); ctx.globalAlpha = a;
+      const cone = ctx.createLinearGradient(0, LK_LAMP.y + 60, 0, LK_LENS.y + 120);
+      cone.addColorStop(0, 'rgba(255,252,230,0.35)'); cone.addColorStop(1, 'rgba(255,252,230,0.08)');
+      ctx.fillStyle = cone; ctx.beginPath(); ctx.moveTo(LK_LAMP.x - 40, LK_LAMP.y + 66); ctx.lineTo(LK_LAMP.x + 40, LK_LAMP.y + 66);
+      ctx.lineTo(LK_LENS.x + 300, LK_LENS.y + 60); ctx.lineTo(LK_LENS.x - 300, LK_LENS.y + 60); ctx.closePath(); ctx.fill();
+      const spot = ctx.createRadialGradient(LK_LENS.x, LK_LENS.y, 20, LK_LENS.x, LK_LENS.y, 330);
+      spot.addColorStop(0, 'rgba(255,253,235,0.45)'); spot.addColorStop(1, 'rgba(255,253,235,0)');
+      ctx.fillStyle = spot; ctx.beginPath(); ctx.ellipse(LK_LENS.x, LK_LENS.y, 330, 250, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
     }
-    if (p.msgT > 0) outlined(p.msg, W / 2, 840, 40, '#ff5a4f');
+    drawLensDisc(LK_LENS.x, LK_LENS.y, LK_LENS.r);
+    // kurz na soczewce
+    for (const d of p.dust) {
+      const x = LK_LENS.x + d.x * LK_LENS.r, y = LK_LENS.y + d.y * LK_LENS.r * 0.8, a = d.gone ? Math.max(0, 1 - d.t / 0.5) : 1;
+      if (a <= 0) continue;
+      ctx.save(); ctx.globalAlpha = a * (p.lamp ? 1 : 0.35);
+      if (d.k === 'hair') { ctx.strokeStyle = '#4a4540'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + Math.cos(d.a) * 14, y + Math.sin(d.a) * 14 + 6, x + Math.cos(d.a) * 26, y + Math.sin(d.a) * 26); ctx.stroke(); }
+      else { ctx.fillStyle = d.r > 2.6 ? '#5c564f' : '#8a847b'; ctx.beginPath(); ctx.arc(x, y, d.r, 0, Math.PI * 2); ctx.fill(); if (p.lamp) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(x - d.r * 0.4, y - d.r * 0.4, d.r * 0.35, 0, Math.PI * 2); ctx.fill(); } }
+      ctx.restore();
+    }
+    if (p.hold !== 'brush') drawBrush(p.bx, p.by, 1, lkBrushAng(p));
+    if (p.hold !== 'mag') drawLoupe(p.mx, p.my, 1);
+    if (!p.lamp) { ctx.fillStyle = 'rgba(6,7,10,0.5)'; ctx.fillRect(0, 0, W, H); }
+    drawBudaLamp(LK_LAMP.x, LK_LAMP.y, 1, p.lamp);
+    if (p.hold === 'brush') drawBrush(p.bx, p.by, 1.05, lkBrushAng(p));
+    if (p.hold === 'mag') drawLoupe(p.mx, p.my, 1.08);
+    // podpowiedzi
+    const step = !p.lamp ? 0 : !p.clean ? 1 : 2;
+    const tip = ['WŁĄCZ LAMPĘ - ZIELONY PRZYCISK NA GÓRZE', 'ODKURZ SOCZEWKĘ PĘDZELKIEM', 'ZŁAP LUPĘ I NAJEDŹ NIĄ NA SOCZEWKĘ'][step];
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(W / 2 - 470, 836, 940, 56);
+    outlined(tip, W / 2, 864, 38, '#f2c230');
+    const pu = 1 + Math.sin(t * 6) * 0.12;
+    ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 6;
+    if (step === 0) { ctx.beginPath(); ctx.ellipse(LK_LAMP.x + 14, LK_LAMP.y - 50, 40 * pu, 22 * pu, 0, 0, Math.PI * 2); ctx.stroke(); }
+    else if (!p.hold) {
+      const fx = step === 1 ? p.bx : p.mx, fy = step === 1 ? p.by : p.my, ph = (t * 0.7) % 1, e = easeOut(Math.min(1, ph * 1.4));
+      ctx.save(); ctx.globalAlpha = 0.6 * (1 - ph); ctx.setLineDash([18, 14]);
+      ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx + (LK_LENS.x - fx) * e, fy + (LK_LENS.y - fy) * e); ctx.stroke(); ctx.restore();
+      ctx.beginPath(); ctx.arc(fx, fy, 70 * pu, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (step === 1 && p.dust.length) {
+      const left = p.dust.filter(d => !d.gone).length;
+      outlined('Pyłki: ' + left, LK_LENS.x, LK_LENS.y - LK_LENS.r - 40, 30, '#ffffff');
+    }
+    if (p.msgT > 0) outlined(p.msg, W / 2, 790, 40, p.msgOk ? '#4cc35a' : '#ff5a4f');
   }
   function drawLkBig(reveal) {
     const p = lk, t = p.t, R = LK_BIG.r, cx = LK_BIG.x, cy = LK_BIG.y;
@@ -2916,15 +3091,16 @@
     const p = lk, a = Math.min(1, p.t / 0.3);
     ctx.save(); ctx.globalAlpha = a;
     ctx.fillStyle = 'rgba(27,23,20,0.93)'; ctx.fillRect(0, 0, W, H);
-    outlined('KONTROLA SOCZEWKI POD LAMPĄ', W / 2, 62, 56, '#7fd3ff');
-    outlined('Operator zdjął soczewkę z maszyny. Sprawdź ją, zanim pojedzie do klienta.', W / 2, 116, 26, '#d8d4cc');
+    outlined('KONTROLA SOCZEWKI W BUDZIE', W / 2, 62, 56, '#7fd3ff');
+    outlined('Operator zdjął soczewkę z maszyny i zaniósł ją do budy. Sprawdź ją, zanim pojedzie do klienta.', W / 2, 116, 26, '#d8d4cc');
     const steps = [
-      ['1. WŁĄCZ LAMPKĘ', 'Dotknij przełącznika na podstawie lampki. Bez światła nic nie zobaczysz.'],
-      ['2. NAJEDŹ LUPĄ', 'Złap lupę 8× i przeciągnij ją nad soczewkę. Widok się powiększy.'],
-      ['3. WSKAŻ WADY', 'W ' + LK_TIME + ' s stuknij każdą rysę, odprysk i matową plamę. Nic nie widać? GOTOWE.'],
+      ['1. WŁĄCZ LAMPĘ', 'Stuknij zielony przycisk na górze lampy. Światło pada na soczewkę.'],
+      ['2. ODKURZ', 'Złap pędzelek i zamiataj po soczewce, aż znikną wszystkie pyłki.'],
+      ['3. NAJEDŹ LUPĄ', 'Złap lupę PZO 8× i przeciągnij ją nad soczewkę. Widok się powiększy.'],
+      ['4. WSKAŻ WADY', 'W ' + LK_TIME + ' s stuknij rysy, odpryski i matowe plamy. Czysta? GOTOWE.'],
     ];
     steps.forEach(([h, txt], i) => {
-      const x = 60 + i * 500, y = 160, w = 480, hh = 560, k = Math.max(0, Math.min(1, easeOut((p.t - 0.15 - i * 0.12) / 0.35)));
+      const x = 48 + i * 382, y = 160, w = 358, hh = 560, k = Math.max(0, Math.min(1, easeOut((p.t - 0.15 - i * 0.12) / 0.35)));
       ctx.save(); ctx.globalAlpha = a * k; ctx.translate(0, (1 - k) * 60);
       ctx.fillStyle = '#2a2f3a'; ctx.strokeStyle = '#7fd3ff'; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, hh, 20) : ctx.rect(x, y, w, hh); ctx.fill(); ctx.stroke();
@@ -2946,25 +3122,39 @@
     ctx.restore();
     ctx.restore();
   }
+  const LK_ILLU_DUST = Array.from({ length: 14 }, (_, i) => [Math.cos(i * 2.4) * (0.2 + (i % 4) * 0.18), Math.sin(i * 2.4) * (0.2 + (i % 4) * 0.18)]);
   function drawLkIllu(i, x, y, w, h, t) {
     const cx = x + w / 2, cy = y + h / 2, emoji = (ex, ey) => { ctx.font = '56px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('👆', ex, ey); };
-    if (i < 2) { ctx.fillStyle = '#c3ccd1'; ctx.fillRect(x, y, w, h); }
+    if (i < 3) {
+      ctx.fillStyle = '#121315'; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#14957a'; ctx.fillRect(x, y + 110, w, h - 110);
+      ctx.strokeStyle = 'rgba(232,214,75,0.6)'; ctx.lineWidth = 1.5;
+      for (let gx = x; gx < x + w; gx += 22) { ctx.beginPath(); ctx.moveTo(gx, y + 110); ctx.lineTo(gx, y + h); ctx.stroke(); }
+      for (let gy = y + 110; gy < y + h; gy += 22) { ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x + w, gy); ctx.stroke(); }
+      ctx.fillStyle = '#eef0f5'; ctx.fillRect(cx - 120, cy + 10, 240, 120);
+    }
     if (i === 0) {
       const on = (t * 0.8) % 1 > 0.45;
-      if (on) { ctx.fillStyle = 'rgba(255,246,200,0.35)'; ctx.beginPath(); ctx.arc(cx + 90, cy + 60, 90, 0, Math.PI * 2); ctx.fill(); }
-      drawLensDisc(cx + 100, cy + 70, 60);
-      drawLamp(cx - 110, cy - 50, 0.62, on);
-      if (!on) { ctx.fillStyle = 'rgba(10,12,20,0.45)'; ctx.fillRect(x, y, w, h); }
-      emoji(cx - 100, cy - 10);
+      if (on) { ctx.fillStyle = 'rgba(255,253,235,0.35)'; ctx.beginPath(); ctx.moveTo(cx - 20, cy - 40); ctx.lineTo(cx + 20, cy - 40); ctx.lineTo(cx + 120, cy + 100); ctx.lineTo(cx - 120, cy + 100); ctx.fill(); }
+      drawLensDisc(cx, cy + 70, 50);
+      if (!on) { ctx.fillStyle = 'rgba(6,7,10,0.5)'; ctx.fillRect(x, y, w, h); }
+      drawBudaLamp(cx, cy - 70, 0.6, on);
+      emoji(cx + 16, cy - 70);
     } else if (i === 1) {
-      ctx.fillStyle = 'rgba(255,246,200,0.3)'; ctx.beginPath(); ctx.arc(cx + 80, cy, 110, 0, Math.PI * 2); ctx.fill();
-      drawLensDisc(cx + 80, cy, 70);
-      const ph = Math.min(1, ((t * 0.6) % 1) * 1.4), e = easeOut(ph), mx = cx - 120 + 200 * e, my = cy + 70 - 70 * e;
-      drawMag(mx, my, 0.55);
-      emoji(mx + 4, my + 70);
+      drawLensDisc(cx, cy + 70, 60);
+      const ph = (t * 0.7) % 1;
+      LK_ILLU_DUST.forEach(([dx, dy], k) => { if (k / LK_ILLU_DUST.length > ph) { ctx.fillStyle = '#5c564f'; ctx.beginPath(); ctx.arc(cx + dx * 60, cy + 70 + dy * 48, 2.6, 0, Math.PI * 2); ctx.fill(); } });
+      const bx = cx - 50 + Math.sin(ph * Math.PI * 6) * 50, by = cy + 60 + Math.cos(ph * Math.PI * 4) * 12;
+      drawBrush(bx, by, 0.5, 2.3);
+      emoji(bx - 30, by + 50);
+    } else if (i === 2) {
+      drawLensDisc(cx + 40, cy + 70, 60);
+      const ph = Math.min(1, ((t * 0.6) % 1) * 1.4), e = easeOut(ph), mx = cx - 100 + 140 * e, my = cy - 10 + 70 * e;
+      drawLoupe(mx, my, 0.55);
+      emoji(mx + 4, my + 60);
     } else {
       ctx.fillStyle = '#0b0d10'; ctx.fillRect(x, y, w, h);
-      const R = 120, g = ctx.createRadialGradient(cx - 40, cy - 40, 10, cx, cy, R);
+      const R = 110, g = ctx.createRadialGradient(cx - 40, cy - 40, 10, cx, cy, R);
       g.addColorStop(0, '#2f3d48'); g.addColorStop(1, '#3b5566');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#6d757e'; ctx.lineWidth = 12; ctx.beginPath(); ctx.arc(cx, cy, R + 14, 0, Math.PI * 2); ctx.stroke();
@@ -3932,6 +4122,7 @@
 
     for (const r of rsps) if (r.x < W + 40 && r.x + r.w > -40) drawRsp(r, t);
     if (vend && vend.x < W + 40 && vend.x + vend.w > -260) drawVend(vend, t);
+    if (buda && buda.x < W + 40 && buda.x + buda.w > -40) draw('maszyny/buda', buda.x, MACH_BASE_Y - buda.h, MK);
     drawCrossFloor(t);
     // rozlane chłodziwo na podłodze
     for (const pd of puddles) {
@@ -5472,7 +5663,7 @@
     set nextObs(v) { nextObs = v; }, dbgSmoke() { smokeAt = 0; }, set dust(v) { dust = v; }, set lensT(v) {},
     get helpOpen() { return helpOpen; }, openHelp, set helpPage(v) { helpPage = v; },
     setPause, pressBtn, startGame, get stateObj() { return { state }; },
-    dbgPause(k) { startPause(k); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get vend() { return vend; }, spawnVend(dx) { vend = vendNew(P.x + (dx || 600)); }, get lk() { return lk; }, set lkAt(v) { lkAt = v; }, get lkBad() { return lkBad; }, set lkBadAt(v) { if (lkBad) lkBad.at = v; }, startLens() { startLens(); }, lkDown(x, y, tch) { lkDown(x, y, tch, 1); }, lkMove(x, y) { lkMove(x, y, 1); }, lkUp() { lkUp(1); }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
+    dbgPause(k) { startPause(k); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get vend() { return vend; }, get buda() { return buda; }, set budaIn(v) { budaIn = v; }, spawnVend(dx) { vend = vendNew(P.x + (dx || 600)); }, get lk() { return lk; }, set lkAt(v) { lkAt = v; }, get lkBad() { return lkBad; }, set lkBadAt(v) { if (lkBad) lkBad.at = v; }, startLens() { startLens(); }, lkDown(x, y, tch) { lkDown(x, y, tch, 1); }, lkMove(x, y) { lkMove(x, y, 1); }, lkUp() { lkUp(1); }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
 
   resize();
   loadAssets().then(() => {
