@@ -30,7 +30,7 @@
   const NIGHT_AT = 50, SLEEP = 5;           // nocna zmiana: drzemka na materacu (s)
   const WASH = 3;                           // mycie maszyny Karczerem (najwyżej s)
   const SMOKE = 2;                          // palenie (s)
-  const DUR = { pali: SMOKE, kawa: PAUSE, myje: WASH, spi: SLEEP, foto: 5, medal: 5, fajrant: 5, oplatek: 5.2, rsp: 1.0 };
+  const DUR = { pali: SMOKE, kawa: PAUSE, myje: WASH, spi: SLEEP, foto: 5, medal: 5, fajrant: 5, oplatek: 5.2, rsp: 1.0, automat: 99 };
   const COFFEE_MUL = 1.06, COFFEE_CHAIN = 5;  // kawa: +6% tempa, najwyżej 5 pod rząd
   const SPEED_CAP = 1350;                   // twardy limit tempa (żeby dało się grać)
   const SLOW_MUL = 0.85, SLOW_TIME = 5;     // po papierosie: 5 s wolniej o 15%
@@ -126,7 +126,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.08';
+  const VERSION = '026.12.08b';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -733,8 +733,8 @@
   // RSP 20: polerka z trzema wrzecionami - co 10-16 maszyn; operator sam staje na 1 s przy każdym wrzecionie
   const RSP_SPX = [250, 470, 690];          // osie wrzecion w obrazku maszyny (maszyny/generuj.py: RSP_X)
   const RSP_WIN = [0.48, 0.8];              // kiedy stuknięcie jest idealne (s od zatrzymania)
-  let rsps = [], rspIn = 0, rspCur = null;
-  const rspNear = () => rsps.some(r => !r.done && r.x < W + 1700);
+  let rsps = [], rspIn = 0, rspCur = null, vend = null, vendIn = 0;
+  const rspNear = () => rsps.some(r => !r.done && r.x < W + 1700) || (!!vend && !vend.done && vend.x < W + 1700);
   // przejście przez halę (w poprzek drogi operatora): sprzątaczka z mopem, kierownik z wycieczką, kolega ze skrzynką soczewek.
   // Trzeba przytrzymać palec (operator stoi), aż przejdą. Wbiegniesz w nich - kara, przepuścisz - +2.
   const CROSS_KINDS = ['mop', 'wycieczka', 'skrzynka'];
@@ -762,7 +762,7 @@
     env = null; envAt = lrint(60, 110); envDone = false; mietek = null; nextMietekAt = lrint(25, 45); duet = null; nextDuetAt = lrint(40, 70);
     news = null; lastNewsT = -99; donutPending = false; G = { cigs: 0, sleeps: 0, caught: 0, donuts: 0, env: 0, maxStreak: 0, lost: 0, missed: 0 };
     clockMin = 360; rank = ''; shareFile = null; boardPos = -1; NET.pos = -1; passedNames = new Set(); quiz = null; quizDue = false; countT = 0; cards = null; ups = {}; hurtA = 0; hitStop = 0;
-    oplAt = lrint(12, 22); oplDone = false; nyDone = false; nyT = 0; rsps = []; rspIn = lrint(10, 16); rspCur = null; cross = null; crossIn = lrint(8, 12); crossLast = ''; holdStop = false; padWear = PAD_WEAR0; lk = null; lkAt = lrint(22, 30); lkBad = null; pad = null; padFast = false; padTop = false; padSeen = false; padCray = -1;
+    oplAt = lrint(12, 22); oplDone = false; nyDone = false; nyT = 0; rsps = []; rspIn = lrint(10, 16); rspCur = null; vend = null; vendIn = lrint(4, 8); cross = null; crossIn = lrint(8, 12); crossLast = ''; holdStop = false; padWear = PAD_WEAR0; lk = null; lkAt = lrint(22, 30); lkBad = null; pad = null; padFast = false; padTop = false; padSeen = false; padCray = -1;
     audit = null; auditAt = lrint(55, 85); power = null; powerAt = lrint(28, 45); puddles = []; nextPuddleAt = lrint(18, 30); slipT = 0; lens = null;
     shiftNo = 0; shiftMul = 1; shiftStart = { started: 0, missed: 0, streak: 0, score: 0 }; lastHit = ''; lastHitAt = ''; protocol = [];
     rush = null; rushAt = lrint(32, 50); prez = null; prezAt = lrint(70, 85); prezDone = false; dust = null; smokeAt = lrint(24, 40);
@@ -794,6 +794,13 @@
         return x + a.w * MK + lrnd(300, 700);
       }
       rspIn = 2;                                 // coś się dzieje - za chwilę
+    }
+    if (--vendIn <= 0) {
+      if (state === 'play' && started >= COFFEE_AT && !vend && !cross && !prez && !audit && !rush && !power && nvgT <= 0 && !specials.length && !due && !rspNear()) {
+        vend = vendNew(x + 150); vendIn = lrint(18, 26);
+        return x + 150 + VEND_W + lrnd(450, 750);
+      }
+      vendIn = 2;
     }
     if (--crossIn <= 0) {
       if (state === 'play' && passed >= 12 && !cross && !prez && !audit && !rush && !power && nvgT <= 0 && !specials.length && !due && !rspNear()) {
@@ -888,6 +895,7 @@
     if (quiz || cards || pad || lk || (countT > 0.8 && state === 'play')) return;   // szkolenie / premia / wymiana padu / odliczanie: nie skacze
     if (state === 'play' && pauseT > 0) {          // na przerwie nie skacze
       if (pauseKind === 'rsp') { rspTap(); return; }
+      if (pauseKind === 'automat') { vendTap(); return; }
       if (pauseKind === 'myje' && DUR.myje - pauseT > 0.5) pauseT = Math.min(pauseT, 0.001);   // dość mycia
       return;
     }
@@ -1117,6 +1125,12 @@
       if (!r.done && !P.air && P.x >= r.x + RSP_SPX[r.stop] * MK - 30) { rspCur = r; startPause('rsp'); updateFx(dt, dx); return; }
     }
     rsps = rsps.filter(r => r.x + r.w > -80);
+    if (vend) {
+      vend.x -= dx;
+      if (!vend.seen && vend.x < W - 120) { vend.seen = true; say('AUTOMAT Z KAWĄ!', W / 2, 260, '#f2c230'); }
+      if (!vend.done && vend.ph === 'idle' && !P.air && P.x >= vend.x - 190) { vendStart(); updateFx(dt, dx); return; }
+      if (vend.x + vend.w < -260) vend = null;
+    }
     for (const sp of specials) {
       sp.x -= dx;
       // Karczer: wbiegł na niego (myjka zostaje tuż za plecami); materac: doszedł do poduszki
@@ -2978,6 +2992,133 @@
     }
     ctx.restore();
   }
+  // ------------------------------------------------------------ zepsuty automat z kawą (od 30 maszyn, co 18-26 maszyn)
+  // operator staje przy automacie; kawa nie leci, dopóki nie postukasz (5 stuknięć). Kto stuka dalej jak szalony (14+), dostaje 3 kawy naraz.
+  const VEND_W = 210, VEND_H = 410, VEND_WAIT = 4, VEND_POUR = 1.7, VEND_GO = 5, VEND_MAX = 14;
+  function vendNew(x) { return { x, w: VEND_W, h: VEND_H, ph: 'idle', t: 0, taps: 0, shk: 0, res: -1, seen: false, done: false, cups: [] }; }
+  function vendStart() {
+    const v = vend; v.ph = 'wait'; v.t = 0; v.taps = 0;
+    startPause('automat');
+    sfx.coin(); setTimeout(() => { noise(0.25, 0.25, 300); tone('square', 140, 90, 0.25, 0.05); }, 350);   // moneta... i zgrzyt
+    if (!LS.get('vendHint', 0)) { LS.set('vendHint', 1); speak('Znowu zjadł monetę. Trzeba go trochę postukać.', OPV()); }
+  }
+  function vendTap() {
+    const v = vend; if (!v || (v.ph !== 'wait' && v.ph !== 'pour')) return;
+    v.taps++; v.shk = 0.18;
+    noise(0.08, 0.3, 900 + Math.random() * 600); tone('square', 110 + v.taps * 6, 70, 0.07, 0.05);
+    burst(v.x + v.w * rnd(0.2, 0.8), MACH_BASE_Y - v.h * rnd(0.3, 0.8), 4, ['#ffffff', '#f2c230'], 160, 60);
+    if (v.ph === 'wait' && v.taps >= VEND_GO) { v.ph = 'pour'; v.t = 0; noise(VEND_POUR, 0.08, 500); }
+    if (v.taps === VEND_MAX) { tone('sawtooth', 200, 900, 0.4, 0.05); }
+  }
+  function updateVend(dt) {
+    const v = vend; v.t += dt; v.shk = Math.max(0, v.shk - dt);
+    for (const c of v.cups) { c.t += dt; if (c.y < c.y1) { c.vy += 2200 * dt; c.y = Math.min(c.y1, c.y + c.vy * dt); c.x += c.vx * dt; if (c.y >= c.y1) tone('triangle', 700, 400, 0.08, 0.04); } }
+    if (v.ph === 'wait' && v.t >= VEND_WAIT) {
+      v.ph = 'end'; v.t = 0; v.res = 0; sfx.miss();
+      say('ZJADŁ MONETĘ!', v.x + v.w / 2, MACH_BASE_Y - v.h - 60, '#e1302b', true);
+    } else if (v.ph === 'pour' && v.t >= VEND_POUR) {
+      v.ph = 'end'; v.t = 0; v.res = v.taps >= VEND_MAX ? 3 : 1;
+      if (v.res === 3) {
+        shake(0.4, 10); noise(0.4, 0.3, 2000);
+        for (let i = 0; i < 2; i++) v.cups.push({ x: v.x + v.w / 2, y: MACH_BASE_Y - 110, vx: (i ? 1 : -1) * rnd(160, 240), vy: -700, y1: MACH_BASE_Y - 4, t: 0 });
+        say('3 KAWY NARAZ!', v.x + v.w / 2, MACH_BASE_Y - v.h - 60, '#f2c230', true);
+      } else say('KAWUSIA!', v.x + v.w / 2, MACH_BASE_Y - v.h - 60, '#f2c230', true);
+      sfx.coffee();
+    }
+    if (v.ph === 'end' && v.t >= (v.res ? 1.2 : 0.9)) pauseT = Math.min(pauseT, 0.001);
+  }
+  function vendEnd() {
+    const v = vend, n = v.res;
+    v.ph = 'done'; v.done = true;
+    if (!n) { say('BEZ KAWY...', P.x + 60, P.y - 330, '#9aa0a6'); return; }
+    score += n; counterFlash = 0.3;
+    for (let i = 0; i < n && chain < COFFEE_CHAIN; i++) { coffees++; chain++; coffeeMul *= COFFEE_MUL; }
+    boost = Math.round((coffeeMul - 1) * 100);
+    djT = DJ_TIME * (ups.termos ? 1.75 : 1) * (n === 3 ? 1.5 : 1);
+    sfx.turbo();
+    say('+' + n + (n === 3 ? ' TRZY KAWY! RĘCE SIĘ TRZĘSĄ' : ' TURBO! +6%'), P.x + 60, P.y - 330, n === 3 ? '#f2c230' : '#4cc35a');
+    say('PODWÓJNY SKOK!', P.x + 60, P.y - 390, '#7fd3ff');
+    if (chain >= COFFEE_CHAIN) unlock('kofeinista');
+    burst(P.x - 40, P.y - 20, 14, ['#d8cfc2', '#ffffff'], 260, 80);
+  }
+  function drawCup(x, y, k, fill) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+    ctx.fillStyle = '#fffdf6'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(-22, -54); ctx.lineTo(22, -54); ctx.lineTo(16, 0); ctx.lineTo(-16, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (fill > 0) { ctx.fillStyle = '#6b3f22'; const h = 48 * fill; ctx.beginPath(); ctx.moveTo(-16 - 6 * h / 54, -h); ctx.lineTo(16 + 6 * h / 54, -h); ctx.lineTo(16, -2); ctx.lineTo(-16, -2); ctx.closePath(); ctx.fill(); }
+    ctx.fillStyle = '#c0392b'; ctx.fillRect(-19, -38, 38, 9);
+    ctx.restore();
+  }
+  function drawVend(v, t) {
+    const sx = v.shk > 0 ? Math.sin(v.shk * 120) * 7 : 0, x = v.x + sx, y = MACH_BASE_Y - v.h, w = v.w, h = v.h;
+    const active = pauseT > 0 && pauseKind === 'automat' && (v.ph === 'wait' || v.ph === 'pour' || v.ph === 'end');
+    ctx.save();
+    ctx.fillStyle = 'rgba(27,23,20,0.25)'; ctx.beginPath(); ctx.ellipse(v.x + w / 2, MACH_BASE_Y + 4, w * 0.6, 14, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.translate(x + w / 2, MACH_BASE_Y); ctx.rotate(sx * 0.003); ctx.translate(-(x + w / 2), -MACH_BASE_Y);
+    // obudowa
+    ctx.fillStyle = '#9b2420'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 14) : ctx.rect(x, y, w, h); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#7a1a17'; ctx.fillRect(x + w - 26, y + 8, 18, h - 16);
+    // podświetlany napis (migocze, bo zepsuty)
+    const flick = Math.sin(t * 23) + Math.sin(t * 7.3) > -0.6;
+    ctx.fillStyle = '#1b1714'; ctx.fillRect(x + 14, y + 14, w - 28, 56);
+    outlined('KAWA', x + w / 2, y + 43, 38, flick ? '#ffd84d' : '#6b5a2a');
+    // szyba z kubkami
+    ctx.fillStyle = '#bcd3df'; ctx.fillRect(x + 16, y + 86, 112, 170); ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4; ctx.strokeRect(x + 16, y + 86, 112, 170);
+    for (let r = 0; r < 3; r++) {
+      ctx.fillStyle = '#5b6470'; ctx.fillRect(x + 18, y + 140 + r * 54, 108, 5);
+      for (let c = 0; c < 3; c++) { ctx.fillStyle = r === 1 && c === 2 ? '#3a2416' : '#f4efe4'; ctx.fillRect(x + 28 + c * 34, y + 108 + r * 54, 20, 30); }
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.moveTo(x + 24, y + 250); ctx.lineTo(x + 70, y + 92); ctx.lineTo(x + 90, y + 92); ctx.lineTo(x + 44, y + 250); ctx.fill();
+    // kartka "NIE KOPAĆ"
+    ctx.save(); ctx.translate(x + 74, y + 214); ctx.rotate(-0.12);
+    ctx.fillStyle = '#fffbea'; ctx.fillRect(-46, -20, 92, 40); ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 2; ctx.strokeRect(-46, -20, 92, 40);
+    ctx.fillStyle = '#e1302b'; ctx.font = '900 14px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('NIE KOPAĆ!', 0, -6); ctx.fillStyle = '#1b1714'; ctx.font = 'bold 10px Arial, sans-serif'; ctx.fillText('kierownik', 0, 10);
+    ctx.fillStyle = 'rgba(242,194,48,0.7)'; ctx.fillRect(-14, -26, 28, 10); ctx.restore();
+    // panel: wyświetlacz, przyciski, wrzutnia
+    const err = !active || v.ph === 'wait' ? (Math.floor(t * 3) % 2 ? 'AWARIA' : 'E-07') : v.ph === 'pour' ? 'NALEWAM' : v.res ? 'SMACZNEJ' : 'BRAK';
+    ctx.fillStyle = '#0c1a26'; ctx.fillRect(x + 136, y + 90, 48, 34);
+    ctx.fillStyle = v.ph === 'pour' || (v.ph === 'end' && v.res) ? '#3dff6a' : '#ff5a4f'; ctx.font = 'bold 9px "Courier New", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(err, x + 160, y + 107);
+    for (let i = 0; i < 4; i++) { ctx.fillStyle = '#d8d4cc'; ctx.fillRect(x + 142, y + 138 + i * 26, 36, 18); ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 2; ctx.strokeRect(x + 142, y + 138 + i * 26, 36, 18); }
+    ctx.fillStyle = '#2b2b2b'; ctx.fillRect(x + 150, y + 252, 20, 6);
+    // wgniecenia od kopania
+    ctx.strokeStyle = 'rgba(27,23,20,0.45)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x + 60, y + h - 40, 14, 3.6, 5.6); ctx.stroke(); ctx.beginPath(); ctx.arc(x + 150, y + h - 30, 10, 3.6, 5.8); ctx.stroke();
+    // wnęka na kubek
+    const nx = x + 52, ny = y + 280, nw = 106, nh = 84;
+    ctx.fillStyle = '#1b1714'; ctx.fillRect(nx, ny, nw, nh);
+    ctx.fillStyle = '#5b6470'; ctx.fillRect(nx + nw / 2 - 9, ny, 18, 12);
+    if (active || v.done) {
+      const fill = v.ph === 'pour' ? Math.min(1, v.t / VEND_POUR) : (v.ph === 'end' && v.res) || (v.done && v.res) ? 1 : 0;
+      if (v.ph === 'pour') { ctx.fillStyle = '#6b3f22'; ctx.fillRect(nx + nw / 2 - 3, ny + 12, 6, nh - 12 - 48 * fill); }
+      if (v.ph !== 'done' && (v.ph !== 'wait' || v.taps > 0)) drawCup(nx + nw / 2, ny + nh - 2, 1, fill);
+      if (fill >= 1 && v.ph === 'end') for (let i = 0; i < 3; i++) {   // para
+        const ph = (t * 0.8 + i / 3) % 1; ctx.strokeStyle = `rgba(255,255,255,${0.6 * (1 - ph)})`; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(nx + nw / 2 - 10 + i * 10, ny + nh - 56 - ph * 40); ctx.quadraticCurveTo(nx + nw / 2 + i * 10, ny + nh - 66 - ph * 40, nx + nw / 2 - 6 + i * 10, ny + nh - 76 - ph * 40); ctx.stroke();
+      }
+    }
+    ctx.restore();
+    for (const c of v.cups) if (v.ph === 'end') drawCup(c.x, c.y, 0.9, 1);
+    if (!active || v.ph === 'end') return;
+    // miernik stuknięć z progami
+    const mx = v.x + w + 40, my = MACH_BASE_Y - 40, mh = 300, k = Math.min(1, v.taps / (VEND_MAX + 2));
+    ctx.fillStyle = 'rgba(27,23,20,0.75)'; ctx.fillRect(mx - 6, my - mh - 6, 46, mh + 12);
+    const z = n => my - mh * n / (VEND_MAX + 2);
+    ctx.fillStyle = '#5a3a30'; ctx.fillRect(mx, z(VEND_GO), 34, my - z(VEND_GO));
+    ctx.fillStyle = '#2f6b3a'; ctx.fillRect(mx, z(VEND_MAX), 34, z(VEND_GO) - z(VEND_MAX));
+    ctx.fillStyle = '#8a6a12'; ctx.fillRect(mx, my - mh, 34, z(VEND_MAX) - (my - mh));
+    ctx.fillStyle = v.taps >= VEND_MAX ? '#f2c230' : v.taps >= VEND_GO ? '#4cc35a' : '#e1302b'; ctx.fillRect(mx + 6, my - mh * k, 22, mh * k);
+    outlined('1 KAWA', mx + 46, (z(VEND_GO) + z(VEND_MAX)) / 2, 22, '#4cc35a', 'left');
+    outlined('3 KAWY', mx + 46, (z(VEND_MAX) + my - mh) / 2, 22, '#f2c230', 'left');
+    outlined(String(v.taps), mx + 17, my + 26, 26, '#ffffff');
+    if (v.ph === 'wait') {
+      const left = Math.max(0, VEND_WAIT - v.t), pu = 1 + Math.sin(t * 14) * 0.08;
+      outlined('STUKAJ W AUTOMAT!', W / 2, 250, 56 * pu, '#f2c230');
+      ctx.fillStyle = '#3a3530'; ctx.fillRect(W / 2 - 160, 290, 320, 16); ctx.fillStyle = left < 1.5 ? '#ff3b30' : '#f2c230'; ctx.fillRect(W / 2 - 160, 290, 320 * left / VEND_WAIT, 16);
+    } else outlined(v.taps >= VEND_MAX ? 'TRZY KAWY!' : 'LECI! STUKAJ DALEJ = 3 KAWY', W / 2, 250, 46, v.taps >= VEND_MAX ? '#f2c230' : '#4cc35a');
+  }
   const quizBtns = () => [0, 1, 2].map(i => ({ x: 330, y: 420 + i * 112, w: 940, h: 92 }));
   function startQuiz() {
     if (!quizBag.length) quizBag = QUIZ.map((q, i) => i).sort(() => Math.random() - 0.5);
@@ -3285,6 +3426,7 @@
   function updatePause(dt) {
     const el = DUR[pauseKind] - pauseT;           // ile już trwa przerwa
     pauseT -= dt;
+    if (pauseKind === 'automat' && vend) updateVend(dt);
     if (pauseKind === 'myje') {
       // strumień wody na najbliższą maszynę przed operatorem
       const n = nozzle();
@@ -3374,6 +3516,7 @@
           if (padWear >= 0.999) startPadGame();           // pad zużyty: od razu wymiana
         }
       }
+      if (pauseKind === 'automat' && vend) vendEnd();
       if (queued.length) { startPause(queued.shift()); return; }
       if (pauseKind === 'kawa') {
         coffees++; chain++; coffeeMul *= COFFEE_MUL; boost = Math.round((coffeeMul - 1) * 100);
@@ -3788,6 +3931,7 @@
     }
 
     for (const r of rsps) if (r.x < W + 40 && r.x + r.w > -40) drawRsp(r, t);
+    if (vend && vend.x < W + 40 && vend.x + vend.w > -260) drawVend(vend, t);
     drawCrossFloor(t);
     // rozlane chłodziwo na podłodze
     for (const pd of puddles) {
@@ -3937,7 +4081,7 @@
     let key;
     if (state === 'start' || state === 'menu') key = 'stoi';
     else if (state === 'dying' || state === 'over') key = 'skacze';
-    else if (pauseT > 0 && (pauseKind === 'foto' || pauseKind === 'medal' || pauseKind === 'fajrant' || pauseKind === 'oplatek' || pauseKind === 'rsp')) key = 'stoi';
+    else if (pauseT > 0 && (pauseKind === 'foto' || pauseKind === 'medal' || pauseKind === 'fajrant' || pauseKind === 'oplatek' || pauseKind === 'rsp' || pauseKind === 'automat')) key = 'stoi';
     else if (pauseT > 0) key = pauseKind === 'myje' ? 'myje' : pauseKind === 'spi' ? 'spi'
       : (pauseKind === 'kawa' && PAUSE - pauseT > 1.05) ? 'stoi' : pauseKind === 'kawa' ? 'pije' : 'pali';
     else if (P.air) key = 'skacze';
@@ -4639,6 +4783,7 @@
       ['Koperta z premią:', '+10.'],
       ['Soczewka z maszyny:', 'złap ją w skoku = +2. Jeśli spadnie, stłucze się. Rzadko trafia się ZŁOTA: +20.'],
       ['Gogle noktowizyjne (co 20–50 maszyn):', 'złap w skoku - przez 8 s cała hala w zielonym widoku NVG, bez żadnych przeszkód - tylko włączasz maszyny.'],
+      ['Zepsuty automat z kawą (od 30 maszyn):', 'operator sam przy nim staje. Stukaj szybko: po 5 stuknięciach leci kawa (+1, turbo jak zwykła kawa). Stukaj dalej do 14 = 3 kawy naraz (+3). Za wolno - automat zjada monetę.'],
       ['Kontrola soczewki (co 30–40 maszyn):', 'włącz lampkę, najedź lupą 8× na soczewkę, w 12 s wskaż rysy, odpryski i matowe plamy. Wada +2, pomyłka −1. Przeoczona wada = reklamacja od kierownika (−3).']]],
     ['CO CIĘ SPOTKA NA ZMIANIE (2/2)', [
       ['Kałuża chłodziwa:', 'przez 4 s ślizgasz się i biegniesz szybciej.'],
@@ -5327,7 +5472,7 @@
     set nextObs(v) { nextObs = v; }, dbgSmoke() { smokeAt = 0; }, set dust(v) { dust = v; }, set lensT(v) {},
     get helpOpen() { return helpOpen; }, openHelp, set helpPage(v) { helpPage = v; },
     setPause, pressBtn, startGame, get stateObj() { return { state }; },
-    dbgPause(k) { startPause(k); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get lk() { return lk; }, set lkAt(v) { lkAt = v; }, get lkBad() { return lkBad; }, set lkBadAt(v) { if (lkBad) lkBad.at = v; }, startLens() { startLens(); }, lkDown(x, y, tch) { lkDown(x, y, tch, 1); }, lkMove(x, y) { lkMove(x, y, 1); }, lkUp() { lkUp(1); }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
+    dbgPause(k) { startPause(k); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get vend() { return vend; }, spawnVend(dx) { vend = vendNew(P.x + (dx || 600)); }, get lk() { return lk; }, set lkAt(v) { lkAt = v; }, get lkBad() { return lkBad; }, set lkBadAt(v) { if (lkBad) lkBad.at = v; }, startLens() { startLens(); }, lkDown(x, y, tch) { lkDown(x, y, tch, 1); }, lkMove(x, y) { lkMove(x, y, 1); }, lkUp() { lkUp(1); }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
 
   resize();
   loadAssets().then(() => {
