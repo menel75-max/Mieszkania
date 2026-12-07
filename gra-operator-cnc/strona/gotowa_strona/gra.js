@@ -126,7 +126,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.07b';
+  const VERSION = '026.12.07c';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -1066,7 +1066,7 @@
       o.x -= dx + o.v * dt;
       if (!o.heard && o.x < W - 60) { o.heard = true; seen(o); }
       if (o.def.id === 'rura_cieknaca' && o.x < W && Math.random() < dt * 5)      // kapie chłodziwo
-        particles.push({ x: o.x + 0.8 * o.w, y: o.y + 0.9 * o.h, vx: -speed * 0.5, vy: 40, r: rnd(3, 5), c: '#5ad1c4', life: 0.5, t: 0 });
+        particles.push({ x: o.x + 0.8 * o.w, y: o.y + 0.9 * o.h, vx: -speed * 0.5, vy: 40, r: rnd(3, 5), c: '#f4f7f8', life: 0.5, t: 0 });
       if (!o.hit && P.inv <= 0 && state === 'play') {
         const hx0 = o.x + o.def.hb[0] * o.w, hx1 = o.x + o.def.hb[1] * o.w;
         const hy0 = o.def.over ? -1e9 : o.y + o.def.hb[2] * o.h, hy1 = o.def.over ? o.y + o.def.hb[3] * o.h : 1e9;
@@ -1325,7 +1325,7 @@
         if (ups.klapki) { say('KLAPKI TRZYMAJĄ!', P.x + 40, P.y - 330, '#5ad1c4'); continue; }
         slipT = SLIP_TIME; P.slipA = 0.7; sfx.splash();
         say('ŚLISKO!', P.x + 40, P.y - 330, '#5ad1c4');
-        burst(P.x + 20, FEET_Y - 4, 16, ['#8fe0d6', '#ffffff'], 300, 160);
+        burst(P.x + 20, FEET_Y - 4, 16, ['#e8eef2', '#ffffff'], 300, 160);
       }
     }
     puddles = puddles.filter(pd => pd.x + pd.w > -60);
@@ -2025,7 +2025,7 @@
   const QUIZ = [
     ['Maszyna dymi. Co robisz?', 'Wyłączam ją i zgłaszam', 'Gaszę ją kawą', 'Dzwonię do Mietka'],
     ['Gdzie powinny być okulary ochronne?', 'Na oczach', 'Na czole, dla stylu', 'W szafce, są jeszcze nowe'],
-    ['Na podłodze rozlany polerit. Co robisz?', 'Zabezpieczam i sprzątam', 'Ślizgam się dla zabawy', 'Czekam, aż wyschnie do jutra'],
+    ['Na podłodze rozlany poler. Co robisz?', 'Zabezpieczam i sprzątam', 'Ślizgam się dla zabawy', 'Czekam, aż wyschnie do jutra'],
     ['Ile osób może jechać wózkiem Miśka?', 'Tylko Misiek', 'Dwie, jak się ściśnie', 'Cała zmiana na fajrant'],
     ['Co oznacza żółto-czarna taśma?', 'Strefę niebezpieczną', 'Metę wyścigu', 'Kibicujemy Borussii'],
     ['Gdzie wolno palić?', 'W palarni', 'Przy maszynie, szybciej', 'Za regałem, Grażyna nie widzi'],
@@ -2698,6 +2698,8 @@
     }
     const o = (str, x, y, size, fill) => outlined(str, x, y, size, fill, 'left', g);
     o('AUTOMATY GANG', 560, 80, 70, '#f2c230');
+    { const nm = String(LS.get('imie', '') || '').trim();      // nazwa gracza na obrazku z wynikiem
+      if (nm) o((female ? 'Operatorka: ' : 'Operator: ') + nm.toUpperCase(), 560, 130, 34, '#7fd3ff'); }
     o((female ? 'Uruchomiłam ' : 'Uruchomiłem ') + started + ' ' + maszyn(started), 560, 175, 44, '#ffffff');
     o('WYNIK: ' + score, 560, 250, 64, '#4cc35a');
     o('STANOWISKO:', 560, 330, 34, '#ffffff');
@@ -3397,12 +3399,12 @@
     for (const pd of puddles) {
       if (pd.x > W + 20 || pd.x + pd.w < -20) continue;
       const cx = pd.x + pd.w / 2, cy = FEET_Y - 2;
-      ctx.fillStyle = 'rgba(90,209,196,0.55)'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4;
+      ctx.fillStyle = 'rgba(248,249,250,0.9)'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4;   // chłodziwo: białe jak mleko
       ctx.beginPath(); ctx.ellipse(cx, cy, pd.w / 2, 20, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      ctx.fillStyle = 'rgba(190,205,215,0.8)';
       ctx.beginPath(); ctx.ellipse(cx - pd.w * 0.18, cy - 6, pd.w * 0.12, 4, 0, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.ellipse(cx + pd.w * 0.2, cy + 4, pd.w * 0.06, 3, 0, 0, Math.PI * 2); ctx.fill();
-      if (!pd.used) outlined('CHŁODZIWO!', cx, cy - 40 + Math.sin(t * 5 + pd.ph) * 4, 26, '#5ad1c4');
+      if (!pd.used) outlined('CHŁODZIWO!', cx, cy - 40 + Math.sin(t * 5 + pd.ph) * 4, 26, '#ffffff');
     }
     drawKlimaBack(t);
     // pora dnia: rano ciepło, po południu pomarańczowo, nocą granatowo

@@ -408,7 +408,7 @@ def rura():
     # taśma klejąca na nieszczelności i kapiące chłodziwo
     s += poly([(196, 164), (216, 162), (220, 218), (198, 220)], "#d9d2bf", 4)
     for x, y in ((206, 236), (196, 250)):
-        s += path(f"M {x},{y-12} C {x+8},{y-2} {x+8},{y+6} {x},{y+6} C {x-8},{y+6} {x-8},{y-2} {x},{y-12} Z", "#5ad1c4", 3)
+        s += path(f"M {x},{y-12} C {x+8},{y-2} {x+8},{y+6} {x},{y+6} C {x-8},{y+6} {x-8},{y-2} {x},{y-12} Z", "#f4f7f8", 3)
     s += text(66, 70, "CHŁODZIWO", 13, INK, rot=-90)
     return svg(250, 262, s, "Przeciekająca rura")
 
