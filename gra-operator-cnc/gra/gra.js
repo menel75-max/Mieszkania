@@ -127,7 +127,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.17';
+  const VERSION = '026.12.18';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -272,7 +272,7 @@
   ];
   const CART = OBSTACLES.find(o => o.move);
   // przeszkody na podłodze rysujemy większe (lepiej widać); wiszące i taśma bez zmian (ślizg pod spodem)
-  const OBS_K = 1.2, obsK = d => d.over || d.tape ? S : S * OBS_K;
+  const OBS_K = 1.2, OBS_SMALL = ['golab_kontroler', 'slimak_soczewka'], obsK = d => d.over || d.tape || OBS_SMALL.includes(d.id) ? S : S * OBS_K;
   // klimatyzacja: mróz albo upał (ktoś dorwał pilota)
   let klima = null;
   const KLIMA_TIME = 10, HEAT_MUL = 0.85, GOO_MUL = 0.7, COOL_TIME = 5, DOZE_TIME = 1.6, DOZE_MUL = 0.12;
@@ -1133,8 +1133,8 @@
     // myjka staje tak, żeby tuż przed nią była maszyna do umycia
     const washTarget = machines.some(m => { const b0 = m.x + m.def.body[0] * m.w; return b0 > W + 560 && b0 < W + 1100; });
     if (due && roadClear && !rspNear() && !crossNear() && (due === 'spi' || washTarget)) {
-      const key = due === 'spi' ? 'ui/materac' : 'ui/karczer', a = IMG[key];
-      specials.push({ kind: due, key, x: W + 60, w: a.w * S, h: a.h * S });
+      const key = due === 'spi' ? 'ui/materac' : 'ui/karczer', a = IMG[key], k = due === 'spi' ? S : S * KARCHER_K;
+      specials.push({ kind: due, key, x: W + 60, w: a.w * k, h: a.h * k, k });
       if (due === 'spi') { night = true; nextSleepAt = (Math.floor(passed / NIGHT_AT) + 1) * NIGHT_AT; say('ŚWIATŁA GASNĄ...', W / 2, 260, '#bcd0ff'); }
       else { nextWashAt = passed + lrint(20, 30); say('KARCZER!', W / 2, 260, '#f2c230'); }
       if (nextWashAt <= nextSleepAt && nextWashAt > nextSleepAt - 8) nextWashAt = nextSleepAt + lrint(8, 14);   // nie tuż przed materacem
@@ -3741,6 +3741,7 @@
     if (r.stop >= 3) { r.tap = el - r.t1; pauseT = Math.min(pauseT, 0.45); }   // chwila, żeby zobaczyć trzecie wrzeciono, i w drogę
   }
   // dysza lancy w pozie "myje" (obrazek 420x610, stopy w 205,574)
+  const KARCHER_K = 1.35;                    // Karczer rysowany większy niż postacie
   const nozzle = () => ({ x: P.x + (400 - 205) * S, y: P.y - (574 - 278) * S });
 
   function updatePause(dt) {
@@ -4364,15 +4365,15 @@
       if (sp.x > W + 40 || sp.x + sp.w < -40) continue;
       const y = FEET_Y + 6 - sp.h;
       if (!sp.done) {
-        const g = glow(sp.key, S);
+        const g = glow(sp.key, sp.k || S);
         ctx.globalAlpha = 0.6 + 0.3 * Math.sin(t * 5);
         ctx.drawImage(g, sp.x - GLOW_PAD, y - GLOW_PAD, g.width / Q, g.height / Q);
         ctx.globalAlpha = 1;
       }
-      draw(sp.key, sp.x, y, S);
+      draw(sp.key, sp.x, y, sp.k || S);
       if (sp.kind === 'myje' && pauseT > 0 && pauseKind === 'myje') {
         // wąż od myjki do pistoletu
-        const ox = sp.x + 246 * S, oy = y + 232 * S, hx = P.x + (8 - 205) * S, hy = P.y + (600 - 574) * S - 4;
+        const ox = sp.x + 246 * (sp.k || S), oy = y + 232 * (sp.k || S), hx = P.x + (8 - 205) * S, hy = P.y + (600 - 574) * S - 4;
         ctx.lineCap = 'round';
         for (const [c, lw] of [['#1b1714', 16], ['#2b2b2b', 8]]) {
           ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(ox, oy);
@@ -4570,7 +4571,7 @@
 
   // soczewka z maszyny: duża, pulsująca poświata, promienie, ślad i napis ŁAP!
   function drawLens(t) {
-    const L = lens, a = IMG['ui/soczewka_pelna'], pul = 0.5 + 0.5 * Math.sin(t * 12), R0 = 80 + pul * 26;
+    const L = lens, a = IMG['ui/soczewka_pelna'], pul = 0.5 + 0.5 * Math.sin(t * 12), R0 = 125 + pul * 40;
     (L.trail || []).forEach((q, i, arr) => {
       ctx.globalAlpha = 0.12 + 0.35 * i / arr.length; ctx.fillStyle = '#bfe8ff';
       ctx.beginPath(); ctx.arc(q[0], q[1], 8 + 14 * i / arr.length, 0, Math.PI * 2); ctx.fill();
@@ -4578,13 +4579,13 @@
     ctx.globalAlpha = 1;
     const gr = ctx.createRadialGradient(L.x, L.y, 8, L.x, L.y, R0);
     const G2 = L.gold ? '242,194,48' : '127,211,255';
-    gr.addColorStop(0, 'rgba(255,255,230,0.95)'); gr.addColorStop(0.35, 'rgba(' + G2 + ',0.65)'); gr.addColorStop(1, 'rgba(' + G2 + ',0)');
+    gr.addColorStop(0, 'rgba(255,255,230,1)'); gr.addColorStop(0.4, 'rgba(' + G2 + ',0.8)'); gr.addColorStop(1, 'rgba(' + G2 + ',0)');
     ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(L.x, L.y, R0, 0, Math.PI * 2); ctx.fill();
     ctx.save(); ctx.translate(L.x, L.y); ctx.rotate(t * 1.8); ctx.fillStyle = 'rgba(255,255,255,0.55)';
     for (let i = 0; i < 8; i++) { ctx.rotate(Math.PI / 4); ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(6, 0); ctx.lineTo(0, R0 * 1.35); ctx.closePath(); ctx.fill(); }
     ctx.restore();
     const k = 0.62, g = glow('ui/soczewka_pelna', k, L.gold ? 'rgba(255, 190, 30, 1)' : undefined);
-    ctx.drawImage(g, L.x - a.w * k / 2 - GLOW_PAD, L.y - a.h * k / 2 - GLOW_PAD, g.width / Q, g.height / Q);
+    for (let i = 0; i < 3; i++) ctx.drawImage(g, L.x - a.w * k / 2 - GLOW_PAD, L.y - a.h * k / 2 - GLOW_PAD, g.width / Q, g.height / Q);
     ctx.save(); ctx.translate(L.x, L.y); ctx.rotate(L.rot);
     ctx.drawImage(L.gold ? goldLens(k) : sprite('ui/soczewka_pelna', k), -a.w * k / 2, -a.h * k / 2, a.w * k, a.h * k); ctx.restore();
     if (Math.floor(t * 6) % 2 === 0) outlined(L.gold ? 'ZŁOTA! ŁAP!' : 'ŁAP!', L.x, L.y - 78, 34, L.gold ? '#f2c230' : '#7fd3ff');
