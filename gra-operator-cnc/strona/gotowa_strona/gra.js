@@ -127,7 +127,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.20';
+  const VERSION = '026.12.21';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -455,6 +455,46 @@
     return c;
   }
 
+  // rudy operator na podeście na kółkach maluje napis od lewej do prawej (napis odsłania się za dyszą)
+  const GRAF_PAINT = 5, MAL_K = S * 0.86;
+  function drawGraffitiPainter(ph, t) {
+    const p = ph.p == null ? 1 : ph.p, x0 = 15, edge = x0 + p * (GRAF_W - 2 * x0);
+    const painting = p > 0 && p < 1;
+    const wob = painting ? Math.sin(t * 9) * 22 : 0;                 // ręka ze sprejem chodzi góra-dół po literach
+    ctx.save(); ctx.translate(ph.x + GRAF_W / 2, ph.y); ctx.rotate(ph.rot * Math.PI / 180); ctx.globalAlpha = 0.88;
+    if (p < 1) { ctx.beginPath(); ctx.rect(-GRAF_W / 2, -GRAF_H / 2 - 40, edge, GRAF_H + 120); ctx.clip(); }
+    if (p > 0) ctx.drawImage(graffiti(ph.v), -GRAF_W / 2, -GRAF_H / 2, GRAF_W, GRAF_H);
+    ctx.restore();
+    // podest: blat na wysokości stóp, rurki, kółka na podłodze
+    const nx = ph.x + edge - 14, nzY = ph.y - 10 + wob * 0.6;          // dysza puszki
+    const fx = nx - (325 - 205) * MAL_K, fy = ph.y + 222;               // stopy malarza
+    const px0 = fx - 90, px1 = fx + 70, fl = 748;
+    ctx.save(); ctx.lineCap = 'round';
+    ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.beginPath(); ctx.ellipse((px0 + px1) / 2, fl + 4, 100, 9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 9;
+    ctx.beginPath(); for (const xx of [px0 + 10, px1 - 10]) { ctx.moveTo(xx, fy + 8); ctx.lineTo(xx, fl - 12); } ctx.moveTo(px0 + 10, fy + 8); ctx.lineTo(px1 - 10, fl - 14); ctx.stroke();
+    ctx.strokeStyle = '#3f6fb5'; ctx.lineWidth = 5; ctx.stroke();
+    ctx.fillStyle = '#9aa0a6'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.rect(px0, fy - 2, px1 - px0, 14); ctx.fill(); ctx.stroke();
+    for (const xx of [px0 + 10, px1 - 10]) { ctx.fillStyle = '#2b2622'; ctx.beginPath(); ctx.arc(xx, fl - 6, 9, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#9aa0a6'; ctx.beginPath(); ctx.arc(xx, fl - 6, 3, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+    // malarz (klatki: ręka ze sprejem w górze / niżej)
+    const fr = painting && Math.floor(t * 4) % 2;
+    const a = IMG['postac/malarz1'];
+    ctx.drawImage(sprite(fr ? 'postac/malarz2' : 'postac/malarz1', MAL_K), fx - 205 * MAL_K, fy - 590 * MAL_K + wob * 0.25, a.w * MAL_K, a.h * MAL_K);
+    // mgiełka farby z dyszy na ścianę
+    if (painting) {
+      const col = GRAF_COL[ph.v % GRAF_COL.length][0];
+      ctx.save(); ctx.fillStyle = col;
+      for (let i = 0; i < 14; i++) {
+        const q = (t * 3.2 + i / 14) % 1, ang = (i * 0.618) % 1 - 0.5;
+        ctx.globalAlpha = 0.6 * (1 - q);
+        ctx.beginPath(); ctx.arc(nx + 6 + q * 34, nzY + wob * 0.4 + ang * q * 46, 2 + q * 7, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
   function glow(key, k, col) {
     const ck = key + '@' + k + '@glow' + (col || '');
     let c = cache.get(ck);
@@ -690,22 +730,14 @@
     record: () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone('square', f, f, 0.16, 0.06), i * 110)); },
     slide: () => { noise(0.35, 0.3, 1500); tone('sine', 300, 160, 0.2, 0.03); },
     alarm: () => { for (let i = 0; i < 3; i++) setTimeout(() => tone('square', 1320, 1320, 0.12, 0.045), i * 220); },
-    pigeon: () => {                 // gwizd jak na gołębie: kilka krótkich "fiu" i trel na koniec
+    spray: () => {                  // "psssst" puszki ze sprejem: płaski szum z szybkim wejściem i wygaszeniem
       const ac = AC; if (!ac) return;
-      const t0 = ac.currentTime + 0.02, v = 0.07;
-      const blip = (t, f0, f1, d) => {
-        const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine';
-        o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d * 0.6); o.frequency.exponentialRampToValueAtTime(f0 * 0.95, t + d);
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-        o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + 0.02);
-      };
-      for (let i = 0; i < 3; i++) blip(t0 + i * 0.16, 1700, 2500, 0.11);
-      // trel: wysoki ton z szybkim wibrato
-      const t = t0 + 0.55, o = ac.createOscillator(), g = ac.createGain(), m = ac.createOscillator(), mg = ac.createGain();
-      o.type = 'sine'; o.frequency.setValueAtTime(2300, t); o.frequency.linearRampToValueAtTime(2000, t + 0.6);
-      m.frequency.value = 26; mg.gain.value = 180; m.connect(mg).connect(o.frequency);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.04); g.gain.setValueAtTime(v, t + 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.62);
-      o.connect(g).connect(ac.destination); o.start(t); m.start(t); o.stop(t + 0.65); m.stop(t + 0.65);
+      const d = rnd(0.35, 0.75), len = Math.floor(ac.sampleRate * d), buf = ac.createBuffer(1, len, ac.sampleRate), ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+      const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime;
+      f.type = 'highpass'; f.frequency.value = rnd(3800, 5200); src.buffer = buf;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.11, t + 0.03); g.gain.setValueAtTime(0.11, t + d - 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      src.connect(f).connect(g).connect(ac.destination); src.start(t);
     },
     boom: () => { noise(0.9, 0.7, 400); tone('sine', 90, 40, 0.8, 0.12); },
   };
@@ -749,6 +781,7 @@
     const m = machines.find(m => { const bx = m.x + m.def.body[0] * m.w; return bx > W + 120 && bx < W + 1900 && m.boss < 0; });
     if (m && !palacz) palacz = { m, t: 0, ask: false, askT: 0 };
   }
+  const SZL_PEEK = 3.6;                // ile trwa wychylenie szlifierza zza maszyny po pytaniu palacza
   const palaczFx = o => o.m.x + o.m.def.body[0] * o.m.w - 62 * S;   // stopy: plecy i podeszwa przy lewej ścianie maszyny
   const rspNear = () => rsps.some(r => !r.done && r.x < W + 1700) || (!!vend && !vend.done && vend.x < W + 1700) || (!!buda && buda.x + buda.w > P.x - 150 && buda.x < W + 1700);
   // przejście przez halę (w poprzek drogi operatora): sprzątaczka z mopem, kierownik z wycieczką, kolega ze skrzynką soczewek.
@@ -789,7 +822,7 @@
     P = { x: PLAYER_X, y: FEET_Y, vy: 0, air: false, inv: 0, buf: 0, anim: 0, treat: null, dj: false, slide: 0, slideQ: false, skid: 0, doze: 0, dozeM: null, sq: 0, st: 0, slipA: 0 };
     machines = []; obstacles = []; particles = []; texts = [];
     speed = SPEED0; time = 0; score = 0; lives = LIVES; halfLens = 0; wallX = 0; floorX = 0; shakeT = 0; dyingT = 0;
-    items = []; photos = [{ x: rnd(40, 120), rot: rnd(-3, 1), graf: true, v: 0, y: 440 }, { x: rnd(760, 1100), rot: rnd(-5, 3) }]; smoke = []; flying = [];
+    items = []; photos = [{ x: rnd(40, 120), rot: rnd(-3, 1), graf: true, v: 0, y: 440, p: 0, snd: 0 }, { x: rnd(760, 1100), rot: rnd(-5, 3) }]; smoke = []; flying = [];
     started = 0; boost = 0; coffees = 0; coffeeMul = 1; chain = 0; slowT = 0; gz = null; lastGz = 0; zakazT = 0; flashA = 0;
     fotoDone = false; medalDone = false; hasMedal = false; foto = null; wallFoto = false; nextItem = lrnd(2, 5); nextPhoto = rnd(8, 15); pauseT = 0; pauseKind = '';
     specials = []; queued = []; water = []; nextWashAt = lrint(20, 30); nextSleepAt = NIGHT_AT; passed = 0; nvgAt = lrint(20, 50); nvgItem = null; nvgT = 0; nvgFly = null; due = ''; dimUntil = 0; night = false; nightA = 0;
@@ -1121,12 +1154,20 @@
     while (obstacles.length && obstacles[0].x + obstacles[0].w < -50) obstacles.shift();
 
     // zdjęcie na ścianie (jedzie z paralaksą ściany)
-    for (const ph of photos) ph.x -= dx * 0.45;
+    for (const ph of photos) {
+      ph.x -= dx * 0.45;
+      // rudy malarz maluje graffiti, gdy tylko napis wjedzie na ekran
+      if (ph.graf && ph.p < 1 && ph.x < W - 40) {
+        ph.p = Math.min(1, ph.p + dt / GRAF_PAINT);
+        ph.snd -= dt;
+        if (ph.p < 1 && ph.snd <= 0 && state === 'play') { sfx.spray(); ph.snd = rnd(0.5, 0.95); }
+      }
+    }
     photos = photos.filter(ph => ph.x > -(ph.graf ? GRAF_W + 50 : 300) && !(ph.fan && !klima && ph.x > W));
     nextPhoto -= dt;
     if (nextPhoto <= 0) {
       const b = shownBoard().length && Math.random() < 0.35;
-      if (!b && Math.random() < 0.3) photos.push({ x: W + 40, rot: rnd(-4, 2), graf: true, v: Math.random() < 0.6 ? 0 : 1 + Math.floor(Math.random() * 2), y: rnd(425, 450) });
+      if (!b && Math.random() < 0.3) photos.push({ x: W + 40, rot: rnd(-4, 2), graf: true, v: Math.random() < 0.6 ? 0 : 1 + Math.floor(Math.random() * 2), y: rnd(425, 450), p: 0, snd: 0 });
       else photos.push({ x: W + 40, rot: rnd(-6, 4), zasl: !b && wallFoto && Math.random() < 0.5, board: b });
       nextPhoto = rnd(10, 18);
     }
@@ -1233,7 +1274,7 @@
       if (nextItem <= 0 && !items.length && !P.treat) {
         const kawa = started >= COFFEE_AT && chain < COFFEE_CHAIN && lr() < 0.65;
         const key = kawa ? cupKey() : 'ui/paczka_papierosow', a = IMG[key];
-        if (!kawa) { sfx.pigeon(); palaczNew(); }
+        if (!kawa) palaczNew();
         items.push({ kind: kawa ? 'kawa' : 'pali', key, x: W + 60, w: a.w * ITEM_S, h: a.h * ITEM_S, ph: Math.random() * 6 });
         nextItem = lrnd(5, 9);
         if (!seenItem[kawa ? 1 : 0]) { seenItem[kawa ? 1 : 0] = true; say(kawa ? 'KAWA!' : 'FAJKI!', W - 260, 300, '#f2c230'); }
@@ -3235,7 +3276,7 @@
   }
   // ------------------------------------------------------------ zepsuty automat z kawą (od 30 maszyn, co 18-26 maszyn)
   // operator staje przy automacie; kawa nie leci, dopóki nie postukasz (5 stuknięć). Kto stuka dalej jak szalony (14+), dostaje 3 kawy naraz.
-  const VEND_K = 1.25;                      // automat rysowany większy (kształt w jednostkach 210x410)
+  const VEND_K = 1.14;                      // automat wysokości maszyn polerskich (~470 px; kształt w jednostkach 210x410)
   const VEND_W = 210, VEND_H = 410, VEND_WAIT = 4, VEND_POUR = 1.7, VEND_GO = 5, VEND_MAX = 14;
   function vendNew(x) { return { x, w: VEND_W * VEND_K, h: VEND_H * VEND_K, ph: 'idle', t: 0, taps: 0, shk: 0, res: -1, seen: false, done: false, cups: [] }; }
   function vendStart() {
@@ -3961,6 +4002,7 @@
       const o = palacz, fx = palaczFx(o); o.t += dt;
       if (!o.ask && fx < 1050) { o.ask = true; o.askT = 0; speak('Jaramy?', 'palacz', false, true); }
       if (o.ask) o.askT += dt;
+      if (o.ask && !o.szl && o.askT > 1.5) { o.szl = true; speak('Ja też!', 'szl', false, true); }
       if (fx < -260 || !machines.includes(o.m)) palacz = null;
     }
     for (const t of texts) { t.t += dt; t.y -= (t.lock ? 25 : 60) * dt; t.x -= dx * (t.lock ? 1 : 0.3); }
@@ -4293,8 +4335,7 @@
       if (ph.board) { drawBoard(ph.x, ph.rot); continue; }
       if (ph.fan) { drawFan(ph.x + 70, ph.y, t); continue; }
       if (ph.graf) {
-        ctx.save(); ctx.translate(ph.x + GRAF_W / 2, ph.y); ctx.rotate(ph.rot * Math.PI / 180); ctx.globalAlpha = 0.88;
-        ctx.drawImage(graffiti(ph.v), -GRAF_W / 2, -GRAF_H / 2, GRAF_W, GRAF_H); ctx.restore(); continue;
+        drawGraffitiPainter(ph, t); continue;
       }
       const key = ph.zasl ? PORTRAIT() : 'tlo/zdjecie_ramka', a = IMG[key], k = ph.zasl ? PHOTO_S * 1.1 : PHOTO_S;
       ctx.save(); ctx.translate(ph.x + a.w * k / 2, ph.zasl ? 40 : 30); ctx.rotate(ph.rot * Math.PI / 180);
@@ -4313,6 +4354,20 @@
       ctx.scale(-1, 1);                              // patrzy w lewo, na operatora
       ctx.drawImage(sprite(key, S), -205 * S, -590 * S, a.w * S, a.h * S);
       ctx.restore();
+    }
+    // na "Jaramy?" zza prawej krawędzi maszyny palacza wychyla się szlifierz z nożem
+    if (palacz && palacz.ask && palacz.askT < SZL_PEEK) {
+      const m = palacz.m, tt = palacz.askT - 0.35, T = SZL_PEEK - 0.35;
+      if (tt > 0) {
+        const p = tt < 0.3 ? easeOut(tt / 0.3) : tt > T - 0.35 ? Math.max(0, 1 - easeOut((tt - T + 0.35) / 0.35)) : 1;
+        const key = 'postac/szlifierz_krzyczy', a = IMG[key];
+        ctx.save();
+        ctx.translate(m.x + m.def.body[1] * m.w - 70 + p * 50, MACH_BASE_Y - 40);
+        ctx.rotate((p * 24 + Math.sin(tt * 16) * 2 * p) * Math.PI / 180);
+        ctx.scale(-1, 1);                            // patrzy w lewo, na palacza i operatora
+        ctx.drawImage(sprite(key, S), -205 * S, -590 * S, a.w * S, a.h * S);
+        ctx.restore();
+      }
     }
     for (const m of machines) {
       if (m.boss < 0 || m.boss > BOSS_TIME) continue;
@@ -5964,7 +6019,7 @@
     set nextObs(v) { nextObs = v; }, dbgSmoke() { smokeAt = 0; }, set dust(v) { dust = v; }, set lensT(v) {},
     get helpOpen() { return helpOpen; }, openHelp, set helpPage(v) { helpPage = v; },
     setPause, pressBtn, startGame, get stateObj() { return { state }; },
-    dbgPause(k) { startPause(k); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get vend() { return vend; }, get buda() { return buda; }, get szl() { return szl; }, get palacz() { return palacz; }, palaczNew() { palaczNew(); }, set nextItem(v) { nextItem = v; }, set szlIn(v) { szlIn = v; }, set budaIn(v) { budaIn = v; }, spawnVend(dx) { vend = vendNew(P.x + (dx || 600)); }, get lk() { return lk; }, set lkAt(v) { lkAt = v; }, get lkAt() { return lkAt; }, get lkBad() { return lkBad; }, set lkBadAt(v) { if (lkBad) lkBad.at = v; }, startLens() { startLens(); }, lkDown(x, y, tch) { lkDown(x, y, tch, 1); }, lkMove(x, y) { lkMove(x, y, 1); }, lkUp() { lkUp(1); }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, get padRuns() { return padRuns; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
+    dbgPause(k) { startPause(k); }, addGraf(x, v) { photos.push({ x, rot: -2, graf: true, v: v || 0, y: 440, p: 0, snd: 0 }); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get vend() { return vend; }, get buda() { return buda; }, get szl() { return szl; }, get palacz() { return palacz; }, palaczNew() { palaczNew(); }, set nextItem(v) { nextItem = v; }, set szlIn(v) { szlIn = v; }, set budaIn(v) { budaIn = v; }, spawnVend(dx) { vend = vendNew(P.x + (dx || 600)); }, get lk() { return lk; }, set lkAt(v) { lkAt = v; }, get lkAt() { return lkAt; }, get lkBad() { return lkBad; }, set lkBadAt(v) { if (lkBad) lkBad.at = v; }, startLens() { startLens(); }, lkDown(x, y, tch) { lkDown(x, y, tch, 1); }, lkMove(x, y) { lkMove(x, y, 1); }, lkUp() { lkUp(1); }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, get padRuns() { return padRuns; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
 
   resize();
   loadAssets().then(() => {

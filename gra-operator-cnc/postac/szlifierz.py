@@ -45,12 +45,35 @@ def grey_stubble():
     return "".join(out)
 
 
-def head(center, rot, mood, stubble=True):
+GINGER = "#d0622a"       # rude włosy / broda
+GINGER_D = "#9e4419"
+
+
+def ginger_hair():
+    """Krótko ostrzyżone rude włosy, przystrzyżona ruda broda i wąsy (układ głowy)."""
+    return (f'<path d="M -60,-40 C -56,-104 44,-118 62,-58 C 52,-74 20,-84 -8,-80 C -30,-76 -46,-66 -52,-40 '
+            f'C -54,-24 -58,-10 -62,2 C -66,-14 -64,-28 -60,-40 Z" fill="{GINGER}" stroke="{INK}" '
+            f'stroke-width="{W-1}" stroke-linejoin="round"/>'
+            f'<path d="M -30,-88 l 4,-8 M -6,-94 l 3,-8 M 18,-94 l 2,-8 M 38,-86 l 4,-7" stroke="{GINGER_D}" '
+            f'stroke-width="3" stroke-linecap="round"/>'
+            # broda: krótka, wzdłuż żuchwy
+            f'<path d="M -46,16 C -44,40 -30,62 -10,72 C 16,82 52,68 62,34 L 64,20 C 58,30 50,34 44,32 '
+            f'C 40,54 22,62 14,56 C 4,50 -2,40 -10,34 C -24,30 -36,24 -46,16 Z" fill="{GINGER}" stroke="{INK}" '
+            f'stroke-width="{W-2}" stroke-linejoin="round"/>'
+            # wąsy przystrzyżone
+            f'<path d="M 14,34 C 24,26 50,26 60,32 C 52,40 22,40 14,34 Z" fill="{GINGER}" stroke="{INK}" '
+            f'stroke-width="{W-2}" stroke-linejoin="round"/>'
+            f'<path d="M -30,48 l 3,4 M -16,60 l 2,5 M 4,66 l 1,5 M 30,62 l 1,5 M 50,48 l 3,4" stroke="{GINGER_D}" '
+            f'stroke-width="2.5" stroke-linecap="round"/>')
+
+
+def head(center, rot, mood, stubble=True, ginger=False):
     """mood: 'focus' (patrzy w dół na nóż), 'shout' (krzyczy), 'smoke' (pali, oczy przymknięte), 'ask' (pyta: jaramy?)."""
     x, y = center
     s = f'<g transform="translate({x:.1f},{y:.1f}) rotate({rot:.1f})">'
     # siwy wianuszek z tyłu głowy (łysy na czubku)
-    s += (f'<path d="M -58,-30 C -74,-24 -76,0 -68,10 C -74,22 -62,34 -50,30 L -44,-26 Z" fill="{GREY}" '
+    if not ginger:
+        s += (f'<path d="M -58,-30 C -74,-24 -76,0 -68,10 C -74,22 -62,34 -50,30 L -44,-26 Z" fill="{GREY}" '
           f'stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>')
     # czaszka
     s += (f'<path d="M -56,-56 C -48,-112 46,-116 60,-56 C 68,-26 70,8 64,34 '
@@ -58,15 +81,19 @@ def head(center, rot, mood, stubble=True):
           f'fill="{SKIN}" stroke="{INK}" stroke-width="{W}" stroke-linejoin="round"/>')
     if stubble:
         s += grey_stubble()
+    if ginger:
+        s += ginger_hair()
     # połysk łysiny i piegi
-    s += (f'<path d="M -22,-96 C -8,-104 12,-104 24,-98" fill="none" stroke="#fff" stroke-width="6" '
+    if not ginger:
+        s += (f'<path d="M -22,-96 C -8,-104 12,-104 24,-98" fill="none" stroke="#fff" stroke-width="6" '
           f'stroke-linecap="round" opacity=".7"/>'
           f'<ellipse cx="-14" cy="-78" rx="6" ry="4" fill="{SKIN_D}" opacity=".5"/>'
           f'<ellipse cx="30" cy="-84" rx="4" ry="3" fill="{SKIN_D}" opacity=".5"/>')
     # ucho z siwymi kłakami
     s += (f'<ellipse cx="-50" cy="2" rx="13" ry="19" fill="{SKIN}" stroke="{INK}" stroke-width="{W-1}"/>'
           f'<path d="M -46,-8 C -54,-6 -54,10 -46,12" fill="none" stroke="{INK}" stroke-width="2.5"/>'
-          f'<path d="M -60,-16 l -6,-6 M -62,-8 l -8,-2" stroke="{GREY_D}" stroke-width="2.5" stroke-linecap="round"/>')
+          f'<path d="M -60,-16 l -6,-6 M -62,-8 l -8,-2" stroke="{GINGER_D if ginger else GREY_D}" stroke-width="2.5" stroke-linecap="round"/>')
+    BR = GINGER_D if ginger else GREY_D
     # zmarszczki na czole
     fh = -62 if mood == "focus" else -72
     s += (f'<path d="M -8,{fh} q 30,-8 60,0 M -2,{fh-12} q 24,-7 48,0 M 4,{fh-24} q 18,-5 34,0" fill="none" '
@@ -78,13 +105,13 @@ def head(center, rot, mood, stubble=True):
               f'<circle cx="19" cy="-11" r="4" fill="{INK}"/><circle cx="46" cy="-9" r="4" fill="{INK}"/>'
               f'<path d="M 4,-13 C 6,-30 26,-30 28,-13 Z M 34,-11 C 36,-26 52,-26 54,-11 Z" fill="{SKIN}" '
               f'stroke="{INK}" stroke-width="{W-2}" stroke-linejoin="round"/>'
-              f'<path d="M 2,-40 Q 16,-46 30,-38 M 34,-38 Q 48,-44 60,-36" fill="none" stroke="{GREY_D}" stroke-width="6" stroke-linecap="round"/>')
+              f'<path d="M 2,-40 Q 16,-46 30,-38 M 34,-38 Q 48,-44 60,-36" fill="none" stroke="{BR}" stroke-width="6" stroke-linecap="round"/>')
     elif mood == "ask":      # jedna brew w górze, patrzy na operatora
         s += (f'<ellipse cx="16" cy="-18" rx="12" ry="13" fill="#fff" stroke="{INK}" stroke-width="{W-1}"/>'
               f'<ellipse cx="44" cy="-16" rx="10" ry="12" fill="#fff" stroke="{INK}" stroke-width="{W-1}"/>'
               f'<circle cx="22" cy="-16" r="4.5" fill="{INK}"/><circle cx="49" cy="-14" r="4.5" fill="{INK}"/>'
               f'<path d="M 34,-28 C 36,-34 52,-34 54,-26 L 54,-22 L 34,-24 Z" fill="{SKIN}" stroke="{INK}" stroke-width="{W-2}" stroke-linejoin="round"/>'
-              f'<path d="M 0,-46 Q 14,-60 30,-46 M 34,-36 L 60,-34" fill="none" stroke="{GREY_D}" stroke-width="6" stroke-linecap="round"/>')
+              f'<path d="M 0,-46 Q 14,-60 30,-46 M 34,-36 L 60,-34" fill="none" stroke="{BR}" stroke-width="6" stroke-linecap="round"/>')
     elif mood == "focus":
         s += (f'<ellipse cx="16" cy="-16" rx="11" ry="10" fill="#fff" stroke="{INK}" stroke-width="{W-1}"/>'
               f'<ellipse cx="44" cy="-14" rx="9" ry="9" fill="#fff" stroke="{INK}" stroke-width="{W-1}"/>'
@@ -92,12 +119,12 @@ def head(center, rot, mood, stubble=True):
               # zmrużone, skupione - górne powieki
               f'<path d="M 4,-16 C 6,-28 26,-28 28,-16 Z M 34,-14 C 36,-24 52,-24 54,-14 Z" fill="{SKIN}" '
               f'stroke="{INK}" stroke-width="{W-2}" stroke-linejoin="round"/>'
-              f'<path d="M 0,-34 L 30,-26 M 34,-26 L 60,-32" fill="none" stroke="{GREY_D}" stroke-width="7" stroke-linecap="round"/>')
+              f'<path d="M 0,-34 L 30,-26 M 34,-26 L 60,-32" fill="none" stroke="{BR}" stroke-width="7" stroke-linecap="round"/>')
     else:
         s += (f'<ellipse cx="16" cy="-22" rx="14" ry="16" fill="#fff" stroke="{INK}" stroke-width="{W-1}"/>'
               f'<ellipse cx="46" cy="-20" rx="12" ry="15" fill="#fff" stroke="{INK}" stroke-width="{W-1}"/>'
               f'<circle cx="22" cy="-21" r="4.5" fill="{INK}"/><circle cx="51" cy="-19" r="4.5" fill="{INK}"/>'
-              f'<path d="M -2,-50 Q 14,-60 30,-48 M 34,-48 Q 48,-58 62,-46" fill="none" stroke="{GREY_D}" '
+              f'<path d="M -2,-50 Q 14,-60 30,-48 M 34,-48 Q 48,-58 62,-46" fill="none" stroke="{BR}" '
               f'stroke-width="7" stroke-linecap="round"/>')
     # kurze łapki, wory, bruzdy
     s += (f'<path d="M -4,-24 l -10,-5 M -4,-16 l -11,0 M -4,-8 l -10,5" fill="none" stroke="{SKIN_D}" '
@@ -281,6 +308,32 @@ def pose_lean(mood):
     return svg(b, "Palacz oparty o maszynę - " + ("pali" if mood == "smoke" else "jaramy?"))
 
 
+def spray_can(p, ang):
+    x, y = p
+    return (f'<g transform="translate({x:.1f},{y:.1f}) rotate({ang:.1f})">'
+            f'<rect x="-15" y="-40" width="30" height="62" rx="6" fill="#d6312b" stroke="{INK}" stroke-width="4"/>'
+            f'<rect x="-15" y="-18" width="30" height="16" fill="#f2c230" stroke="{INK}" stroke-width="3"/>'
+            f'<path d="M -11,-40 C -10,-52 10,-52 11,-40 Z" fill="#cfd4da" stroke="{INK}" stroke-width="3.5"/>'
+            f'<rect x="-5" y="-58" width="10" height="9" rx="2" fill="#fff" stroke="{INK}" stroke-width="3"/>'
+            f'<rect x="4" y="-56" width="6" height="4" fill="{INK}"/>'
+            f'<path d="M -9,10 L -9,-34" stroke="#fff" stroke-width="3" opacity=".5" stroke-linecap="round"/></g>')
+
+
+def pose_spray(frame):
+    """Rudy malarz na podeście: ręka w górze ze sprejem (dysza w prawo, na ścianę)."""
+    hip, rot, hr = (192, 394), -4, -12 if frame == 0 else -6
+    SB, SF = g.tf(hip, rot, (-18, -116)), g.tf(hip, rot, (34, -112))
+    b = g.shadow(205, 80)
+    b += g.arm(SB, (SB[0] - 10, SB[1] + 64), (SB[0] + 6, SB[1] + 126), "limp")
+    b += body(hip, rot)
+    b += head(g.head_on_neck(hip, rot, hr), hr, "focus", stubble=False, ginger=True)
+    hand = (SF[0] + 96, SF[1] - 150) if frame == 0 else (SF[0] + 108, SF[1] - 118)
+    elb = (SF[0] + 66, SF[1] - 46) if frame == 0 else (SF[0] + 78, SF[1] - 30)
+    b += spray_can((hand[0] + 4, hand[1] - 4), 0)
+    b += g.arm(SF, elb, hand, "fist")
+    return svg(b, f"Rudy operator maluje sprejem ({frame + 1})")
+
+
 if __name__ == "__main__":
     files = {
         "szlifierz1.svg": pose_grind(0),
@@ -288,6 +341,8 @@ if __name__ == "__main__":
         "szlifierz_krzyczy.svg": pose_shout(),
         "palacz.svg": pose_lean("smoke"),
         "palacz_pyta.svg": pose_lean("ask"),
+        "malarz1.svg": pose_spray(0),
+        "malarz2.svg": pose_spray(1),
     }
     for name, s in files.items():
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
