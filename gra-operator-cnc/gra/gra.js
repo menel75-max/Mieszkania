@@ -127,7 +127,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.18';
+  const VERSION = '026.12.19';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -272,7 +272,8 @@
   ];
   const CART = OBSTACLES.find(o => o.move);
   // przeszkody na podłodze rysujemy większe (lepiej widać); wiszące i taśma bez zmian (ślizg pod spodem)
-  const OBS_K = 1.2, OBS_SMALL = ['golab_kontroler', 'slimak_soczewka'], obsK = d => d.over || d.tape || OBS_SMALL.includes(d.id) ? S : S * OBS_K;
+  const OBS_K = 1.2, OBS_OWN = { golab_kontroler: 1, slimak_soczewka: 1, waz_myjacy: 1.02 };   // gołąb, ślimak: dawny rozmiar; wąż: o 15% mniejszy
+  const obsK = d => d.over || d.tape ? S : S * (OBS_OWN[d.id] || OBS_K);
   // klimatyzacja: mróz albo upał (ktoś dorwał pilota)
   let klima = null;
   const KLIMA_TIME = 10, HEAT_MUL = 0.85, GOO_MUL = 0.7, COOL_TIME = 5, DOZE_TIME = 1.6, DOZE_MUL = 0.12;
@@ -1133,7 +1134,7 @@
     // myjka staje tak, żeby tuż przed nią była maszyna do umycia
     const washTarget = machines.some(m => { const b0 = m.x + m.def.body[0] * m.w; return b0 > W + 560 && b0 < W + 1100; });
     if (due && roadClear && !rspNear() && !crossNear() && (due === 'spi' || washTarget)) {
-      const key = due === 'spi' ? 'ui/materac' : 'ui/karczer', a = IMG[key], k = due === 'spi' ? S : S * KARCHER_K;
+      const key = due === 'spi' ? 'ui/materac' : 'ui/karczer', a = IMG[key], k = due === 'spi' ? S * MAT_K : S * KARCHER_K;
       specials.push({ kind: due, key, x: W + 60, w: a.w * k, h: a.h * k, k });
       if (due === 'spi') { night = true; nextSleepAt = (Math.floor(passed / NIGHT_AT) + 1) * NIGHT_AT; say('ŚWIATŁA GASNĄ...', W / 2, 260, '#bcd0ff'); }
       else { nextWashAt = passed + lrint(20, 30); say('KARCZER!', W / 2, 260, '#f2c230'); }
@@ -1150,7 +1151,10 @@
       }
       if (!r.done && P.x >= r.x + RSP_SPX[0] * MK - 90 && countT <= 0) {   // dobiegł: staje przed maszyną (bez przeskakiwania)
         P.y = FEET_Y; P.vy = 0; P.air = false; P.dj = false; P.slide = 0; P.slideQ = false; P.buf = 0;
-        if (padWear >= 0.999 && r.stop === 0) { startPadGame(); updateFx(dt, dx); return; }   // zużyty pad: najpierw wymiana, potem wrzeciona
+        if (padWear >= 0.999 && r.stop === 0) {        // zużyty pad: wymiana padu zamiast stukania wrzecion; po minigrze biegnie dalej
+          r.done = true; r.stop = 3; r.spin = [clock, clock, clock]; passed++;
+          startPadGame(); updateFx(dt, dx); return;
+        }
         rspCur = r; startPause('rsp'); updateFx(dt, dx); return;
       }
     }
@@ -3523,8 +3527,9 @@
 
   // śpiący leży na materacu (obrazek 660x250: głowa po lewej, plecy ok. y=232)
   function sleepPos() {
-    const m = specials.find(sp => sp.kind === 'spi') || { x: P.x - 120, w: 726 * S };
-    return { x: m.x - 28, y: FEET_Y + 6 - 150 * S + 40 * S - 226 * S + 50, mx: m.x };
+    const m = specials.find(sp => sp.kind === 'spi') || { x: P.x - 120, w: 726 * S * MAT_K }, mk = S * MAT_K;
+    // operator leży na środku (większego) materaca, na jego powierzchni
+    return { x: m.x - 28 + (m.w - 726 * S) / 2, y: FEET_Y + 6 - 150 * mk + 40 * mk - 226 * S + 50, mx: m.x };
   }
   function startPause(kind) {
     if (kind === 'pali' && Math.random() < 0.7) grazynaOut(true);
@@ -3741,7 +3746,7 @@
     if (r.stop >= 3) { r.tap = el - r.t1; pauseT = Math.min(pauseT, 0.45); }   // chwila, żeby zobaczyć trzecie wrzeciono, i w drogę
   }
   // dysza lancy w pozie "myje" (obrazek 420x610, stopy w 205,574)
-  const KARCHER_K = 1.35;                    // Karczer rysowany większy niż postacie
+  const KARCHER_K = 1.35, MAT_K = 1.3;       // Karczer i materac rysowane większe niż postacie                    // Karczer rysowany większy niż postacie
   const nozzle = () => ({ x: P.x + (400 - 205) * S, y: P.y - (574 - 278) * S });
 
   function updatePause(dt) {
@@ -5174,7 +5179,7 @@
       ['Pilne zlecenie:', '8 maszyn w 20 s. Uda się +10, nie uda −3.'],
       ['Audyt ISO (10 s):', 'maszyny liczą się podwójnie, ominięta −3. Bez wpadki certyfikat +5.'],
       ['Wizytacja prezesa (od 70 maszyn, 16 s):', 'potem losowo, tylko gdy nic innego się nie dzieje. Pomyłki kosztują podwójnie, bez pomyłek +10.'],
-      ['RSP 20 (co 10–16 maszyn):', 'nie przeskoczysz - operator staje i czeka. Stuknij 3× w ekran (każde = wrzeciono, +1), 3 szybkie w 1 s +2. Pad: 9–10 pkt = 4 uruchomienia, 6–8 = 3, 4–5 = 2, mniej = 1.'],
+      ['RSP 20 (co 10–16 maszyn):', 'nie przeskoczysz - operator staje i czeka. Stuknij 3× w ekran (każde = wrzeciono, +1), 3 szybkie w 1 s +2. Zużyty pad: zamiast stukania wymiana padu. Pad: 9–10 pkt = 4 uruchomienia, 6–8 = 3, 4–5 = 2, mniej = 1.'],
       ['Przejście przez halę (od 12 maszyn):', 'sprzątaczka z mopem, kierownik z wycieczką albo kolega ze skrzynką soczewek. PRZYTRZYMAJ PALEC (albo spację) - operator stoi. Puść, gdy przejdą: +2. Wbiegniesz: mokra podłoga albo stłuczone soczewki = −1 soczewka, wycieczka = −5.'],
       ['Mietek z drugiej zmiany:', 'czasem pomoże włączyć maszynę, a czasem ją podbierze.'],
       ['Zdjęcie ZASŁUŻONY / medal:', 'po 50 włączonych / po 100 minionych maszynach.'],
