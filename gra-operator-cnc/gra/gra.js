@@ -127,7 +127,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.21';
+  const VERSION = '026.12.22';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -2070,7 +2070,7 @@
 
   // ------------------------------------------------------------ kto jest na hali (Supabase Realtime: obecność + komunikaty)
   const LIVE_TOPIC = 'realtime:' + ((/[?&]kanal=(\w+)/.exec(location.search) || [])[1] || 'hala');   // ?kanal=... tylko do testów
-  const LIVE = { ws: null, ok: false, ready: false, ref: 0, who: new Map(), key: Math.random().toString(36).slice(2, 10), hb: null, retry: 2, tracked: false };
+  const LIVE = { ws: null, ok: false, ready: false, ref: 0, who: new Map(), fem: new Map(), key: Math.random().toString(36).slice(2, 10), hb: null, retry: 2, tracked: false };
   const liveCount = () => LIVE.ok ? Math.max(1, LIVE.who.size) : 0;
   function liveSend(event, payload, topic) {
     if (!LIVE.ws || LIVE.ws.readyState !== 1) return;
@@ -2081,6 +2081,7 @@
     if (document.hidden) { if (LIVE.tracked) { liveSend('presence', { type: 'presence', event: 'untrack' }); LIVE.tracked = false; } return; }
     liveSend('presence', { type: 'presence', event: 'track', payload: { imie: String(LS.get('imie', '') || '').slice(0, 16), k: female ? 1 : 0 } }); LIVE.tracked = true;
   }
+  function liveFem(metas) { const m = (metas || [])[(metas || []).length - 1]; return m && m.k === 1 ? 1 : 0; }
   function liveName(metas) { const m = (metas || [])[metas.length - 1]; return m && m.imie ? String(m.imie).toUpperCase() : ''; }
   function liveHello(key, metas) {
     if (key === LIVE.key || !LIVE.ready || LIVE.who.has(key)) return;
@@ -2089,11 +2090,11 @@
   }
   function liveMsg(d) {
     if (d.event === 'phx_reply' && d.ref === '1') { if (d.payload && d.payload.status === 'ok') { LIVE.ok = true; LIVE.retry = 2; liveTrack(); } return; }
-    if (d.event === 'presence_state') { LIVE.who = new Map(Object.entries(d.payload || {}).map(([k, v]) => [k, liveName(v.metas)])); LIVE.ready = true; return; }
+    if (d.event === 'presence_state') { LIVE.who = new Map(Object.entries(d.payload || {}).map(([k, v]) => [k, liveName(v.metas)])); LIVE.fem = new Map(Object.entries(d.payload || {}).map(([k, v]) => [k, liveFem(v.metas)])); LIVE.ready = true; return; }
     if (d.event === 'presence_diff') {
       const p = d.payload || {};
-      for (const [k, v] of Object.entries(p.leaves || {})) if (!(p.joins || {})[k]) LIVE.who.delete(k);
-      for (const [k, v] of Object.entries(p.joins || {})) { liveHello(k, v.metas); LIVE.who.set(k, liveName(v.metas)); }
+      for (const [k, v] of Object.entries(p.leaves || {})) if (!(p.joins || {})[k]) { LIVE.who.delete(k); LIVE.fem.delete(k); }
+      for (const [k, v] of Object.entries(p.joins || {})) { liveHello(k, v.metas); LIVE.who.set(k, liveName(v.metas)); LIVE.fem.set(k, liveFem(v.metas)); }
       return;
     }
     if (d.event === 'broadcast' && d.payload && d.payload.event === 'rekord') {
@@ -2113,7 +2114,7 @@
     };
     ws.onmessage = m => { try { liveMsg(JSON.parse(m.data)); } catch (e) { /* */ } };
     ws.onclose = () => {
-      clearInterval(LIVE.hb); LIVE.ok = false; LIVE.ready = false; LIVE.tracked = false; LIVE.who = new Map();
+      clearInterval(LIVE.hb); LIVE.ok = false; LIVE.ready = false; LIVE.tracked = false; LIVE.who = new Map(); LIVE.fem = new Map();
       setTimeout(liveConnect, LIVE.retry * 1000); LIVE.retry = Math.min(60, LIVE.retry * 2);
     };
   }
@@ -5208,13 +5209,21 @@
   }
 
   // przyciski na ekranach menu i końca zmiany
+  // menu: lewa kolumna (postać, start), prawa: NA HALI, tablica TOP 10 i kafle (pomoc / osiągnięcia / szafka)
+  const MENU_TILES = [{ id: 'help', x: 770, y: 632, w: 250, h: 218 }, { id: 'ach', x: 1045, y: 632, w: 250, h: 218 }, { id: 'szafka', x: 1320, y: 632, w: 250, h: 218 }];
+  const MCLOSE = { id: 'mclose', x: 620, y: 800, w: 360, h: 74 };
+  const locCell = (i, n) => ({ id: 'loc' + i, x: 560 + (i % 4) * 250, y: 238 + Math.floor(i / 4) * 262, w: 234, h: 244 });
+  let menuPage = null, menuPageT = 0, menuT0 = 0, menuLast = -9, boardT0 = 0;
   function buttons() {
+    if (state === 'menu' && menuPage === 'loc') return [
+      ...LOCKER[lockTab][1].map((h, i, l) => locCell(i, l.length)),
+      ...LOCKER.map((l, i) => ({ id: 'tab' + i, x: 560 + i * 200, y: 150, w: 188, h: 58 })), MCLOSE];
+    if (state === 'menu' && menuPage === 'ach') return [MCLOSE];
     if (state === 'menu') return [
-      { id: 'm', x: 90, y: 150, w: 300, h: 380 }, { id: 'k', x: 420, y: 150, w: 300, h: 380 },
-      { id: 'normal', x: 90, y: 560, w: 630, h: 100 }, { id: 'daily', x: 90, y: 680, w: 630, h: 170 },
-      ...LOCKER[lockTab][1].map((h, i, l) => { const st = Math.min(124, 800 / l.length); return { id: 'loc' + i, x: 800 + i * st, y: 742, w: st - 10, h: 112 }; }),
-      ...LOCKER.map((l, i) => ({ id: 'tab' + i, x: 962 + i * 118, y: 690, w: 112, h: 44 })), HELP_BTN, { id: 'imie', x: 90, y: 856, w: 330, h: 38 },
-      ...(NET.ok ? BOARD_TABS.map((t, i) => ({ id: 'bt' + i, x: 826 + i * 178, y: 88, w: 170, h: 34 })) : [])];
+      { id: 'm', x: 60, y: 160, w: 320, h: 330 }, { id: 'k', x: 400, y: 160, w: 320, h: 330 },
+      { id: 'normal', x: 60, y: 515, w: 660, h: 96 }, { id: 'daily', x: 60, y: 630, w: 660, h: 150 },
+      ...MENU_TILES, { id: 'imie', x: 60, y: 800, w: 330, h: 46 },
+      ...(NET.ok ? BOARD_TABS.map((t, i) => ({ id: 'bt' + i, x: 790 + i * 192, y: 252, w: 184, h: 36 })) : [])];
     if (state === 'over') return [
       { id: 'again', x: 150, y: 590, w: 420, h: 92 }, { id: 'share', x: 590, y: 590, w: 420, h: 92 }, { id: 'menu', x: 1030, y: 590, w: 420, h: 92 }];
     return [];
@@ -5227,8 +5236,10 @@
       const i = +id.slice(3);
       if (wearOk(lockTab, i)) { wear[lockTab] = i; if (lockTab === 0) hat = i; LS.set(LOCKER[lockTab][2], i); sfx.jump(); if (lockTab === 2) cupKey('ui/kawa'); } else sfx.miss();
     }
-    else if (id.startsWith('tab')) { lockTab = +id.slice(3); sfx.jump(); }
-    else if (id.startsWith('bt')) { NET.tab = BOARD_TABS[+id.slice(2)][0]; sfx.jump(); netRefresh(false); }
+    else if (id.startsWith('tab')) { lockTab = +id.slice(3); menuPageT = 0.25; sfx.jump(); }
+    else if (id === 'ach' || id === 'szafka') { menuPage = id === 'ach' ? 'ach' : 'loc'; menuPageT = 0; hideName(); sfx.jump(); }
+    else if (id === 'mclose') { menuPage = null; sfx.jump(); }
+    else if (id.startsWith('bt')) { NET.tab = BOARD_TABS[+id.slice(2)][0]; boardT0 = clock; sfx.jump(); netRefresh(false); }
     else if (id === 'help') openHelp();
     else if ((id === 'normal' || id === 'daily') && !LS.get('imie', '')) showName();
     else if (id === 'normal') startGame(false);
@@ -5236,7 +5247,7 @@
     else if (id === 'imie') showName();
     else if (id === 'again') { if (overT > 0.6) startGame(daily); }
     else if (id === 'share') share();
-    else if (id === 'menu') { hideName(); hideShare(); state = 'menu'; reset(); }
+    else if (id === 'menu') { hideName(); hideShare(); state = 'menu'; menuPage = null; reset(); }
   }
   function btn(b, label, fill, sub, size) {
     ctx.fillStyle = fill; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 6;
@@ -5246,7 +5257,6 @@
       sub.forEach((l, i) => ctx.fillText(l, b.x + b.w / 2, b.y + 92 + i * 34)); }
   }
   // ------------------------------------------------------------ ekran pomocy (skrócona instrukcja)
-  const HELP_BTN = { id: 'help', x: 1446, y: 28, w: 136, h: 56 };
   const PAUSE_HELP = { x: 620, y: 640, w: 360, h: 80 };
   const HELP = [
     ['STEROWANIE', [
@@ -5349,92 +5359,289 @@
     btn(B[2], helpPage < HELP.length - 1 ? 'DALEJ ▶' : 'KONIEC', '#4cc35a');
   }
 
-  function drawMenu(t) {
-    panel(20, 860, 0.86);
-    outlined('KTO DZIŚ PRACUJE?', 405, 95, 50, '#f2c230');
-    const B = buttons();
-    for (const b of B.slice(0, 2)) {
-      const sel = (b.id === 'k') === female;
-      ctx.fillStyle = sel ? 'rgba(242,194,48,0.28)' : 'rgba(255,255,255,0.06)'; ctx.strokeStyle = sel ? '#f2c230' : '#6d7177'; ctx.lineWidth = sel ? 7 : 4;
-      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(b.x, b.y, b.w, b.h, 16) : ctx.rect(b.x, b.y, b.w, b.h); ctx.fill(); ctx.stroke();
-      const key = b.id === 'k' ? 'postac/k_stoi' : 'postac/stoi', k = 0.58;
-      const px = b.x + b.w / 2 - 205 * k, py = b.y + 300 - 574 * k + (sel ? Math.abs(Math.sin(t * 4)) * -6 : 0);
-      draw(dressed(key), px, py, k); drawHat('stoi', px, py, k); drawChest('stoi', px, py, k);
-      outlined(b.id === 'k' ? 'OPERATORKA' : 'OPERATOR', b.x + b.w / 2, b.y + b.h - 40, 36, sel ? '#f2c230' : '#ffffff');
+  // ------------------------------------------------------------ menu: kafle, tablica TOP 10, NA HALI
+  function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+  // półprzezroczysta karta z cieniem i delikatnym gradientem
+  function card(x, y, w, h, r, top, bot, edge, lw) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+    const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, top); g.addColorStop(1, bot);
+    ctx.fillStyle = g; rrect(x, y, w, h, r); ctx.fill();
+    ctx.restore();
+    if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = lw || 3; rrect(x, y, w, h, r); ctx.stroke(); }
+  }
+  // błysk przesuwający się po karcie co kilka sekund
+  function shine(x, y, w, h, r, ph) {
+    const p = ph % 1; if (p > 0.35) return;
+    const sx = x - w * 0.5 + (p / 0.35) * w * 2;
+    ctx.save(); rrect(x, y, w, h, r); ctx.clip();
+    const g = ctx.createLinearGradient(sx - 60, 0, sx + 60, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.22)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.translate(sx, y + h / 2); ctx.rotate(0.35); ctx.fillRect(-60, -h, 120, h * 2);
+    ctx.restore();
+  }
+  const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+  function txt(str, x, y, font, col, align, maxW) {
+    ctx.font = font; ctx.fillStyle = col; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle';
+    maxW ? ctx.fillText(str, x, y, maxW) : ctx.fillText(str, x, y);
+  }
+
+  // ---- NA HALI: duża liczba + ludziki, które wbiegają, gdy ktoś wejdzie
+  let liveFig = [], liveShown = 0, livePop = -9;
+  function livePeople() {
+    const me = { key: LIVE.key, n: String(LS.get('imie', '') || 'TY').toUpperCase(), k: female, me: true };
+    if (!LIVE.ok) return [me];
+    return [me, ...[...LIVE.who.entries()].filter(([k]) => k !== LIVE.key).map(([k, n]) => ({ key: k, n: n || '???', k: LIVE.fem.get(k) === 1 }))];
+  }
+  function drawLive(t, dt) {
+    const x = 770, y = 22, w = 800, h = 150, on = LIVE.ok, n = on ? liveCount() : 1;
+    card(x, y, w, h, 22, 'rgba(20,52,74,0.92)', 'rgba(14,30,44,0.94)', '#7fd3ff', 3);
+    shine(x, y, w, h, 22, t / 6 + 0.5);
+    if (n !== liveShown) { if (n > liveShown && liveShown > 0) livePop = t; liveShown = n; }
+    // lewa część: liczba
+    const pp = clamp01((t - livePop) / 0.6), pop = 1 + (pp < 1 ? Math.sin(pp * Math.PI) * 0.35 : 0);
+    txt('NA HALI', x + 120, y + 30, '900 24px "Arial Black", Arial, sans-serif', '#7fd3ff', 'center');
+    ctx.save(); ctx.translate(x + 120, y + 84); ctx.scale(pop, pop);
+    outlined(String(n), 0, 0, 74, '#ffffff'); ctx.restore();
+    if (pp < 1) { ctx.strokeStyle = `rgba(127,211,255,${1 - pp})`; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x + 120, y + 84, 40 + pp * 70, 0, Math.PI * 2); ctx.stroke(); outlined('+1', x + 190, y + 60 - pp * 30, 30, '#4cc35a'); }
+    const pulse = 0.5 + 0.5 * Math.sin(t * 5);
+    ctx.fillStyle = on ? `rgba(76,195,90,${0.45 + pulse * 0.55})` : '#8a8f94';
+    ctx.beginPath(); ctx.arc(x + 62, y + 130, 8 + (on ? pulse * 2 : 0), 0, Math.PI * 2); ctx.fill();
+    txt(on ? (n > 1 ? 'GRA TERAZ' : 'TYLKO TY') : 'OFFLINE', x + 78, y + 131, 'bold 19px Arial, sans-serif', on ? '#bfffd0' : '#9aa0a6');
+    ctx.strokeStyle = 'rgba(127,211,255,0.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 240, y + 18); ctx.lineTo(x + 240, y + h - 18); ctx.stroke();
+    // prawa część: ludziki (wbiegają z prawej, wychodzą w prawo)
+    const ppl = livePeople(), MAXF = 7, slots = ppl.slice(0, MAXF), sx0 = x + 290, step = 72, floorY = y + 124;
+    for (const f of liveFig) f.gone = !slots.some(p => p.key === f.key);
+    slots.forEach((p, i) => {
+      let f = liveFig.find(f => f.key === p.key);
+      if (!f) { f = { key: p.key, x: x + w + 40, t: 0 }; liveFig.push(f); }
+      Object.assign(f, { n: p.n, k: p.k, me: p.me, tx: sx0 + i * step, gone: false });
+    });
+    for (const f of liveFig) {
+      if (f.gone) f.tx = x + w + 60;
+      const d = f.tx - f.x; f.walk = Math.abs(d) > 2; f.x += Math.sign(d) * Math.min(Math.abs(d), 320 * dt); f.t += dt;
     }
-    btn(B[2], 'ZWYKŁA ZMIANA', '#4cc35a');
-    const g = GOALS[((dayNo() % GOALS.length) + GOALS.length) % GOALS.length], done = LS.get('wyzwanie', '') === today();
-    btn(B[3], 'WYZWANIE DNIA', '#2a64b8', ['Ta sama trasa dla wszystkich (' + today() + ')', 'Cel: ' + g.txt + (done ? '  ✔' : '')]);
-    // tablica (wspólna online, jeśli dostępna)
+    liveFig = liveFig.filter(f => !(f.gone && f.x >= x + w + 50));
+    ctx.save(); rrect(x + 244, y + 4, w - 250, h - 8, 18); ctx.clip();
+    for (const f of liveFig) {
+      const pre = f.k ? 'postac/k_' : 'postac/', k = 0.165;
+      const key = f.walk ? pre + RUN[Math.floor(f.t * 12) % 4] : pre + 'stoi';
+      const a = IMG[key], bob = f.walk ? 0 : Math.abs(Math.sin(t * 2.2 + f.x * 0.05)) * -3;
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(f.x, floorY, 22, 5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.translate(f.x, floorY + bob); if (f.walk && f.tx < f.x) ctx.scale(-1, 1);
+      ctx.drawImage(sprite(f.me ? dressed(key) : key, k), -205 * k, -590 * k, a.w * k, a.h * k); ctx.restore();
+      if (f.me && !f.walk) { ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.moveTo(f.x - 8, floorY - 112); ctx.lineTo(f.x + 8, floorY - 112); ctx.lineTo(f.x, floorY - 102); ctx.fill(); }
+      txt(f.me ? 'TY' : String(f.n).slice(0, 8), f.x, floorY + 14, 'bold 13px Arial, sans-serif', f.me ? '#f2c230' : '#ffffff', 'center', step - 6);
+    }
+    ctx.restore();
+    if (ppl.length > MAXF) outlined('+' + (ppl.length - MAXF), x + w - 34, y + 76, 30, '#7fd3ff');
+    if (!on) txt('brak połączenia z halą', x + 560, y + 70, 'bold 18px Arial, sans-serif', '#9aa0a6', 'center');
+  }
+
+  // ---- tablica PRACOWNIK MIESIĄCA: 10 miejsc, wiersze wjeżdżają po kolei
+  const PODIUM = ['#f2c94c', '#cfd6de', '#d08a4e'];
+  function drawBoardTop10(t, B) {
+    const x = 770, y = 188, w = 800, h = 428, online = NET.ok, rows = online ? NET.rows[NET.tab] : board;
+    card(x, y, w, h, 22, 'rgba(36,32,28,0.93)', 'rgba(22,19,17,0.95)', '#f2c230', 3);
+    outlined('PRACOWNIK MIESIĄCA', x + w / 2, y + 36, 36, '#f2c230');
+    if (online) B.filter(b => b.id.startsWith('bt')).forEach(b => {
+      const on = BOARD_TABS[+b.id.slice(2)][0] === NET.tab;
+      ctx.fillStyle = on ? '#2a64b8' : 'rgba(255,255,255,0.08)'; rrect(b.x, b.y, b.w, b.h, 18); ctx.fill();
+      txt(BOARD_TABS[+b.id.slice(2)][1], b.x + b.w / 2, b.y + b.h / 2 + 1, 'bold 17px Arial, sans-serif', on ? '#ffffff' : '#9aa0a6', 'center');
+    });
+    else txt('tablica na tym urządzeniu', x + w / 2, y + 82, 'bold 18px Arial, sans-serif', '#9aa0a6', 'center');
+    const me = String(LS.get('imie', '') || '').toUpperCase();
+    if (!rows.length) { txt(online && NET.tab === 'dzien' ? 'Dziś nikt jeszcze nie grał wyzwania.' : online && NET.tab === 'tydz' ? 'W tym tygodniu jeszcze nikt nie grał.' : 'Tablica pusta. Zapisz się pierwszy!', x + w / 2, y + 200, 'bold 24px Arial, sans-serif', '#9aa0a6', 'center'); return; }
+    rows.slice(0, 10).forEach((e, i) => {
+      const ry = y + 128 + i * 30, p = easeOut(clamp01((t - boardT0 - i * 0.06) / 0.4));
+      if (p <= 0) return;
+      ctx.save(); ctx.globalAlpha = p; ctx.translate((1 - p) * 80, 0);
+      const mine = me && String(e.n).toUpperCase() === me;
+      if (mine) { ctx.fillStyle = 'rgba(42,100,184,0.45)'; rrect(x + 16, ry - 14, w - 32, 28, 8); ctx.fill(); }
+      else if (i % 2 === 0) { ctx.fillStyle = 'rgba(255,255,255,0.04)'; rrect(x + 16, ry - 14, w - 32, 28, 8); ctx.fill(); }
+      if (i < 3) {
+        ctx.fillStyle = PODIUM[i]; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x + 42, ry, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        if (i === 0) { const gl = 0.5 + 0.5 * Math.sin(t * 4); ctx.fillStyle = `rgba(255,255,255,${0.4 + gl * 0.5})`; ctx.beginPath(); ctx.arc(x + 38, ry - 4, 3.5, 0, Math.PI * 2); ctx.fill(); }
+        txt(String(i + 1), x + 42, ry + 1, 'bold 15px Arial, sans-serif', '#1b1714', 'center');
+      } else txt(String(i + 1), x + 42, ry + 1, 'bold 18px Arial, sans-serif', '#9aa0a6', 'center');
+      const nm = String(e.n).slice(0, 14);
+      ctx.font = 'bold 23px "Courier New", monospace'; const nw = ctx.measureText(nm).width;
+      txt(nm, x + 70, ry + 1, 'bold 23px "Courier New", monospace', i === 0 ? '#f2c230' : mine ? '#bfe3ff' : '#ffffff');
+      if (online && (e.n === NET.crown || (NET.tab === 'tydz' && i === 0))) drawCrown(x + 92 + nw, ry - 2, e.n === NET.crown);
+      txt(e.r || '', x + 420, ry + 2, 'bold 16px Arial, sans-serif', '#9aa0a6');
+      txt(String(e.s), x + w - 34, ry + 1, 'bold 24px "Courier New", monospace', '#3dff6a', 'right');
+      ctx.restore();
+    });
+  }
+
+  // ---- kafle: POMOC, OSIĄGNIĘCIA, SZAFKA
+  function drawTiles(t) {
+    const got = ACH.filter(a => achieved[a[0]]).length;
+    let own = 0, all = 0; LOCKER.forEach(([, list]) => { all += list.length; own += list.filter(h => h[3](bestEver)).length; });
+    const T = [
+      ['POMOC', 'jak grać', '#2a64b8', '#173d78'],
+      ['OSIĄGNIĘCIA', got + ' / ' + ACH.length, '#3c9a4b', '#1f5e2a'],
+      ['SZAFKA', own + ' / ' + all + ' rzeczy', '#c27a1e', '#7a4a10']];
+    MENU_TILES.forEach((b, i) => {
+      const [name, sub, c0, c1] = T[i], fl = Math.sin(t * 1.6 + i * 1.3) * 4, by = b.y + fl;
+      card(b.x, by, b.w, b.h, 24, c0, c1, 'rgba(255,255,255,0.35)', 3);
+      shine(b.x, by, b.w, b.h, 24, t / 5 + i * 0.27);
+      const cx = b.x + b.w / 2, cy = by + 82;
+      if (i === 0) {                       // znak zapytania w kółku, kołysze się
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.sin(t * 2.4) * 0.12);
+        ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, 0, 52, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        outlined('?', 0, 4, 66, '#2a64b8'); ctx.restore();
+      } else if (i === 1) {                // medal z obracającym się błyskiem + pasek postępu
+        const sq = Math.abs(Math.cos(t * 1.4));
+        ctx.save(); ctx.translate(cx, cy - 6); ctx.scale(0.35 + 0.65 * sq, 1);
+        ctx.fillStyle = '#d6312b'; ctx.beginPath(); ctx.moveTo(-26, -64); ctx.lineTo(-6, -30); ctx.lineTo(6, -30); ctx.lineTo(26, -64); ctx.closePath(); ctx.fill();
+        medalDisc(0, 4, 40); ctx.restore();
+        const pw = b.w - 70, px = b.x + 35, py = by + 128;
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'; rrect(px, py, pw, 12, 6); ctx.fill();
+        ctx.fillStyle = '#f2c230'; rrect(px, py, Math.max(12, pw * got / ACH.length), 12, 6); ctx.fill();
+      } else {                             // szafka z uchylonymi drzwiczkami, w środku czapka
+        const op = 0.5 + 0.5 * Math.sin(t * 1.8);
+        ctx.fillStyle = '#8d97a2'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4; rrect(cx - 40, cy - 58, 80, 116, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#3a3f46'; ctx.fillRect(cx - 32, cy - 50, 64, 100);
+        if (hat) { const hk = HATS[hat][0], a = IMG[hk]; ctx.drawImage(sprite(hk, 0.5), 0, 0, a.w * 0.5 * Q, 100 * Q, cx - 30, cy - 44, 60, 60 * 100 / (a.w * 0.5)); }
+        else { ctx.fillStyle = '#f7f6f0'; ctx.fillRect(cx - 20, cy - 30, 40, 50); }
+        const dw = 64 * (1 - op * 0.7);
+        ctx.fillStyle = '#a7b1bb'; ctx.beginPath(); ctx.moveTo(cx - 36, cy - 54); ctx.lineTo(cx - 36 + dw, cy - 54 - op * 8); ctx.lineTo(cx - 36 + dw, cy + 54 + op * 8); ctx.lineTo(cx - 36, cy + 54); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 3; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(cx - 30, cy - 40 + k * 8); ctx.lineTo(cx - 36 + dw - 6, cy - 40 + k * 8 - op * 3); ctx.stroke(); }
+      }
+      outlined(name, cx, by + 166, 30, '#ffffff', 'center');
+      txt(sub, cx, by + 198, 'bold 20px Arial, sans-serif', 'rgba(255,255,255,0.85)', 'center');
+    });
+  }
+
+  // ---- plansze otwierane z kafli
+  function pageFrame(title, sub) {
+    const a = easeOut(clamp01(menuPageT / 0.25));
+    ctx.fillStyle = `rgba(20,17,15,${0.975 * a})`; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = a;
+    outlined(title, W / 2, 70 - (1 - a) * 30, 50, '#f2c230');
+    if (sub) txt(sub, W / 2, 112, 'bold 22px Arial, sans-serif', '#c9c4ba', 'center');
+    return a;
+  }
+  function drawAchPage(t) {
+    const got = ACH.filter(a => achieved[a[0]]).length;
+    pageFrame('OSIĄGNIĘCIA ' + got + ' / ' + ACH.length, 'złote soczewki: ' + LS.get('zlote', 0));
+    const pw = 600, px = W / 2 - pw / 2;
+    ctx.fillStyle = 'rgba(255,255,255,0.1)'; rrect(px, 134, pw, 16, 8); ctx.fill();
+    ctx.fillStyle = '#4cc35a'; rrect(px, 134, Math.max(16, pw * got / ACH.length * easeOut(clamp01(menuPageT / 0.8))), 16, 8); ctx.fill();
+    ACH.forEach(([id, name, desc], i) => {
+      const c = i % 4, r = Math.floor(i / 4), bx = 70 + c * 370, by = 180 + r * 200, on = !!achieved[id];
+      const p = easeOut(clamp01((menuPageT - 0.1 - i * 0.04) / 0.35));
+      if (p <= 0) return;
+      ctx.save(); ctx.globalAlpha *= p; ctx.translate(bx + 175, by + 90); ctx.scale(0.8 + 0.2 * p, 0.8 + 0.2 * p); ctx.translate(-bx - 175, -by - 90);
+      card(bx, by, 350, 180, 20, on ? 'rgba(242,194,48,0.32)' : 'rgba(255,255,255,0.07)', on ? 'rgba(150,110,20,0.32)' : 'rgba(255,255,255,0.03)', on ? '#f2c230' : '#5b6470', 3);
+      if (on) shine(bx, by, 350, 180, 20, t / 4 + i * 0.13);
+      const sq = on ? 0.55 + 0.45 * Math.abs(Math.cos(t * 1.2 + i)) : 1;
+      ctx.save(); ctx.translate(bx + 56, by + 64); ctx.scale(sq, 1); medalDisc(0, 0, 30); ctx.restore();
+      if (!on) { ctx.fillStyle = 'rgba(30,30,30,0.78)'; ctx.beginPath(); ctx.arc(bx + 56, by + 64, 33, 0, Math.PI * 2); ctx.fill(); outlined('🔒', bx + 56, by + 66, 24, '#ffffff'); }
+      txt(name, bx + 102, by + 52, 'bold 24px Arial, sans-serif', on ? '#f2c230' : '#a0a5aa', 'left', 236);
+      ctx.font = '19px Arial, sans-serif';
+      wrap(desc, 236).slice(0, 3).forEach((l, k) => txt(l, bx + 102, by + 88 + k * 24, '19px Arial, sans-serif', on ? '#ffffff' : '#8a8f94'));
+      txt(on ? '✔ ZDOBYTE' : 'jeszcze nie', bx + 175, by + 158, 'bold 16px Arial, sans-serif', on ? '#4cc35a' : '#6d7177', 'center');
+      ctx.restore();
+    });
+    ctx.globalAlpha = 1;
+    btn(MCLOSE, 'ZAMKNIJ', '#c04a2a');
+  }
+  function drawLockItem(tab, i, b) {
+    const list = LOCKER[tab][1], it = list[i], ok = wearOk(tab, i);
+    ctx.globalAlpha *= ok ? 1 : 0.35;
+    if (tab === 0) {
+      if (i > 0) ctx.drawImage(sprite(it[0], 0.5), 0, 0, IMG[it[0]].w * 0.5 * Q, 100 * Q, b.x + 2, b.y + 4, b.w - 4, 100 * (b.w - 4) / 130);
+      else outlined('—', b.x + b.w / 2, b.y + 44, 34, '#9aa0a6');
+    } else if (tab === 1) drawSlipIcon(b.x + b.w / 2, b.y + 44, it[0] === '#fefefe' ? '#ffffff' : it[0]);
+    else if (tab === 2) { const key = cupKey('ui/kawa', i), a = IMG[key], k = 0.44; ctx.drawImage(sprite(key, k), b.x + b.w / 2 - a.w * k / 2, b.y + 4, a.w * k, a.h * k); }
+    else if (tab === 4) drawShirtIcon(b.x + b.w / 2, b.y + 44, it[0] || '#f7f6f0', !!it[0]);
+    else if (i > 0) drawSticker(it[0], b.x + b.w / 2, b.y + 42, it[0] === 'pasek' ? 30 : 32);
+    else outlined('—', b.x + b.w / 2, b.y + 44, 34, '#9aa0a6');
+  }
+  function drawLocPage(t, B) {
+    let own = 0, all = 0; LOCKER.forEach(([, list]) => { all += list.length; own += list.filter(h => h[3](bestEver)).length; });
+    pageFrame('SZAFKA', 'masz ' + own + ' z ' + all + ' rzeczy • stuknij, żeby założyć');
+    // podgląd postaci
+    card(70, 150, 440, 620, 24, 'rgba(255,255,255,0.08)', 'rgba(255,255,255,0.02)', '#6d7177', 3);
+    const key = female ? 'postac/k_stoi' : 'postac/stoi', k = 0.92, bob = Math.abs(Math.sin(t * 2.2)) * -8;
+    const px = 290 - 205 * k, py = 740 - 574 * k + bob;
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(290, 742, 110, 14, 0, 0, Math.PI * 2); ctx.fill();
+    draw(dressed(key), px, py, k); drawHat('stoi', px, py, k); drawChest('stoi', px, py, k);
+    B.filter(b => b.id.startsWith('tab')).forEach(b => {
+      const i = +b.id.slice(3), on = i === lockTab, list = LOCKER[i][1], owned = list.filter(h => h[3](bestEver)).length;
+      ctx.fillStyle = on ? '#f2c230' : 'rgba(255,255,255,0.08)'; ctx.strokeStyle = on ? '#1b1714' : '#6d7177'; ctx.lineWidth = 3;
+      rrect(b.x, b.y, b.w, b.h, 29); ctx.fill(); ctx.stroke();
+      txt(LOCKER[i][0] + ' ' + owned + '/' + list.length, b.x + b.w / 2, b.y + b.h / 2 + 1, 'bold 19px Arial, sans-serif', on ? '#1b1714' : '#ffffff', 'center', b.w - 10);
+    });
+    B.filter(b => b.id.startsWith('loc')).forEach(b => {
+      const i = +b.id.slice(3), it = LOCKER[lockTab][1][i], ok = wearOk(lockTab, i), sel = (lockTab === 0 ? hat : wear[lockTab]) === i;
+      const p = easeOut(clamp01((menuPageT - 0.08 - i * 0.05) / 0.3)); if (p <= 0) return;
+      ctx.save(); ctx.globalAlpha *= p; ctx.translate(0, (1 - p) * 30);
+      card(b.x, b.y, b.w, b.h, 20, sel ? 'rgba(242,194,48,0.35)' : 'rgba(255,255,255,0.08)', sel ? 'rgba(160,120,20,0.3)' : 'rgba(255,255,255,0.03)', sel ? '#f2c230' : '#6d7177', sel ? 5 : 3);
+      if (sel) shine(b.x, b.y, b.w, b.h, 20, t / 3);
+      const s = 1.55, wob = sel ? Math.sin(t * 3) * 0.06 : 0;
+      ctx.save(); ctx.translate(b.x + b.w / 2, b.y + 98); ctx.rotate(wob); ctx.scale(s, s); drawLockItem(lockTab, i, { x: -60, y: -56, w: 120, h: 112 }); ctx.restore();
+      txt(ok ? it[1] : it[2], b.x + b.w / 2, b.y + b.h - 26, 'bold 17px Arial, sans-serif', ok ? '#ffffff' : '#9aa0a6', 'center', b.w - 14);
+      if (!ok) outlined('🔒', b.x + b.w - 26, b.y + 26, 24, '#ffffff');
+      if (sel) outlined('✔', b.x + 26, b.y + 28, 26, '#4cc35a');
+      ctx.restore();
+    });
+    btn(MCLOSE, 'ZAMKNIJ', '#c04a2a');
+  }
+
+  function drawMenu(t) {
+    const dt = Math.min(0.1, Math.max(0, t - menuLast));
+    if (t - menuLast > 0.5) { menuT0 = t; boardT0 = t; }
+    menuLast = t;
+    const B = buttons();
+    if (menuPage) {
+      menuPageT += dt;
+      ctx.save(); if (menuPage === 'ach') drawAchPage(t); else drawLocPage(t, B); ctx.restore();
+      drawVersion(); return;
+    }
+    const tm = t - menuT0, ent = i => easeOut(clamp01((tm - i * 0.07) / 0.45));
+    panel(0, H, 0.55);
+    // lewa kolumna
+    ctx.save(); ctx.globalAlpha = ent(0);
+    outlined('KTO DZIŚ PRACUJE?', 390, 122, 46, '#f2c230');
+    ctx.restore();
+    for (const b of B.slice(0, 2)) {
+      const sel = (b.id === 'k') === female, e = ent(b.id === 'k' ? 2 : 1);
+      ctx.save(); ctx.globalAlpha = e; ctx.translate(0, (1 - e) * 40);
+      card(b.x, b.y, b.w, b.h, 22, sel ? 'rgba(242,194,48,0.38)' : 'rgba(255,255,255,0.10)', sel ? 'rgba(120,90,20,0.45)' : 'rgba(255,255,255,0.03)', sel ? '#f2c230' : '#6d7177', sel ? 6 : 3);
+      if (sel) shine(b.x, b.y, b.w, b.h, 22, t / 4);
+      const key = b.id === 'k' ? 'postac/k_stoi' : 'postac/stoi', k = 0.5;
+      const px = b.x + b.w / 2 - 205 * k, py = b.y + 272 - 574 * k + (sel ? Math.abs(Math.sin(t * 4)) * -6 : 0);
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(b.x + b.w / 2, b.y + 274, 60, 9, 0, 0, Math.PI * 2); ctx.fill();
+      draw(dressed(key), px, py, k); drawHat('stoi', px, py, k); drawChest('stoi', px, py, k);
+      outlined(b.id === 'k' ? 'OPERATORKA' : 'OPERATOR', b.x + b.w / 2, b.y + b.h - 30, 32, sel ? '#f2c230' : '#ffffff');
+      ctx.restore();
+    }
+    { const b = B[2], e = ent(3), pul = 1 + Math.sin(t * 3) * 0.015;
+      ctx.save(); ctx.globalAlpha = e; ctx.translate(b.x + b.w / 2, b.y + b.h / 2 + (1 - e) * 40); ctx.scale(pul, pul); ctx.translate(-b.x - b.w / 2, -b.y - b.h / 2);
+      card(b.x, b.y, b.w, b.h, 22, '#5fd06d', '#2f8f3d', '#1b1714', 5); shine(b.x, b.y, b.w, b.h, 22, t / 3.5);
+      outlined('▶  ZWYKŁA ZMIANA', b.x + b.w / 2, b.y + b.h / 2 + 2, 40, '#ffffff'); ctx.restore(); }
+    { const b = B[3], e = ent(4), g = GOALS[((dayNo() % GOALS.length) + GOALS.length) % GOALS.length], done = LS.get('wyzwanie', '') === today();
+      ctx.save(); ctx.globalAlpha = e; ctx.translate(0, (1 - e) * 40);
+      card(b.x, b.y, b.w, b.h, 22, '#3a78d0', '#1d4a8c', '#1b1714', 5); shine(b.x, b.y, b.w, b.h, 22, t / 4.5 + 0.4);
+      outlined('★ WYZWANIE DNIA', b.x + b.w / 2, b.y + 40, 36, '#ffffff');
+      txt('Ta sama trasa dla wszystkich (' + today() + ')', b.x + b.w / 2, b.y + 86, 'bold 23px Arial, sans-serif', '#dbe8ff', 'center', b.w - 30);
+      txt('Cel: ' + g.txt + (done ? '  ✔' : ''), b.x + b.w / 2, b.y + 120, 'bold 23px Arial, sans-serif', done ? '#bfffd0' : '#ffffff', 'center', b.w - 30);
+      ctx.restore(); }
     netRefresh(false);
     if (!LS.get('imie', '') && !nameOpen && !helpOpen) showName();
     { const nb = B.find(b => b.id === 'imie'), nm = LS.get('imie', '');
-      ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.strokeStyle = '#6d7177'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(nb.x, nb.y, nb.w, nb.h, 8) : ctx.rect(nb.x, nb.y, nb.w, nb.h); ctx.fill(); ctx.stroke();
-      outlined(nm ? '✎ ' + nm : '✎ PODAJ IMIĘ', nb.x + nb.w / 2, nb.y + nb.h / 2 + 1, 22, nm ? '#ffffff' : '#f2c230'); }
-    if (LIVE.ok) outlined('👷 NA HALI: ' + liveCount() + (liveCount() > 1 ? ' (ty + ' + (liveCount() - 1) + ')' : ' (tylko ty)'), 440, 875, 22, '#7fd3ff', 'left');
-    const bx = 800, by = 30, online = NET.ok, rows = online ? NET.rows[NET.tab] : board, ry = online ? 124 : 110;
-    outlined('PRACOWNIK MIESIĄCA', bx + 370, by + 40, 42, '#f2c230');
-    ctx.font = 'bold 18px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#9aa0a6';
-    if (online) B.filter(b => b.id.startsWith('bt')).forEach(b => {
-      const on = BOARD_TABS[+b.id.slice(2)][0] === NET.tab;
-      ctx.fillStyle = on ? '#2a64b8' : 'rgba(255,255,255,0.08)'; ctx.fillRect(b.x, b.y, b.w, b.h);
-      ctx.font = 'bold 17px Arial, sans-serif'; ctx.fillStyle = on ? '#ffffff' : '#9aa0a6'; ctx.fillText(BOARD_TABS[+b.id.slice(2)][1], b.x + b.w / 2, b.y + b.h / 2 + 1);
-    });
-    else ctx.fillText('tablica na tym urządzeniu', bx + 370, by + 74);
-    ctx.font = 'bold 26px "Courier New", monospace';
-    if (!rows.length) { ctx.fillStyle = '#9aa0a6'; ctx.textAlign = 'center'; ctx.fillText(online && NET.tab === 'dzien' ? 'Dziś nikt jeszcze nie grał wyzwania.' : online && NET.tab === 'tydz' ? 'W tym tygodniu jeszcze nikt nie grał.' : 'Tablica pusta. Zapisz się pierwszy!', bx + 370, by + 130); }
-    rows.slice(0, 5).forEach((e, i) => {
-      const y = by + ry + i * 34;
-      ctx.fillStyle = i === 0 ? '#f2c230' : '#ffffff'; ctx.textAlign = 'left';
-      ctx.fillText((i + 1) + '. ' + String(e.n).slice(0, 14), bx + 20, y);
-      if (online && (e.n === NET.crown || (NET.tab === 'tydz' && i === 0))) drawCrown(bx + 42 + ctx.measureText((i + 1) + '. ' + String(e.n).slice(0, 14)).width, y - 2, e.n === NET.crown);
-      ctx.fillStyle = '#9aa0a6'; ctx.font = 'bold 18px Arial, sans-serif'; ctx.fillText(e.r || '', bx + 380, y + 2);
-      ctx.font = 'bold 26px "Courier New", monospace'; ctx.fillStyle = '#3dff6a'; ctx.textAlign = 'right'; ctx.fillText(String(e.s), bx + 730, y);
-    });
-    // osiągnięcia: 3 kolumny
-    const got = ACH.filter(a => achieved[a[0]]).length;
-    outlined('OSIĄGNIĘCIA ' + got + '/' + ACH.length, bx + 370, 330, 34, '#4cc35a');
-    outlined('złote soczewki: ' + LS.get('zlote', 0), bx + 740, 332, 18, '#f2c230', 'right');
-    ACH.forEach(([id, name, desc], i) => {
-      const x = bx + (i % 3) * 248, y = 356 + Math.floor(i / 3) * 76, on = !!achieved[id];
-      ctx.fillStyle = on ? 'rgba(242,194,48,0.22)' : 'rgba(255,255,255,0.05)'; ctx.fillRect(x, y, 240, 70);
-      medalDisc(x + 24, y + 35, 15); if (!on) { ctx.fillStyle = 'rgba(40,40,40,0.75)'; ctx.beginPath(); ctx.arc(x + 24, y + 35, 17, 0, Math.PI * 2); ctx.fill(); }
-      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.font = 'bold 18px Arial, sans-serif'; ctx.fillStyle = on ? '#f2c230' : '#8a8f94'; ctx.fillText(name, x + 46, y + 18);
-      ctx.font = '14px Arial, sans-serif'; ctx.fillStyle = on ? '#ffffff' : '#7a7f84';
-      wrap(desc, 186).slice(0, 2).forEach((l, k) => ctx.fillText(l, x + 46, y + 40 + k * 17));
-    });
-    // szafka
-    outlined('SZAFKA', 884, 712, 30, '#f2c230');
-    B.filter(b => b.id.startsWith('tab')).forEach(b => {
-      const i = +b.id.slice(3), on = i === lockTab, list = LOCKER[i][1];
-      const owned = list.filter(h => h[3](bestEver)).length;
-      ctx.fillStyle = on ? '#f2c230' : 'rgba(27,23,20,0.7)'; ctx.strokeStyle = on ? '#1b1714' : '#6d7177'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(b.x, b.y, b.w, b.h, 9) : ctx.rect(b.x, b.y, b.w, b.h); ctx.fill(); ctx.stroke();
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 15px Arial, sans-serif'; ctx.fillStyle = on ? '#1b1714' : '#ffffff';
-      ctx.fillText(LOCKER[i][0] + ' ' + owned + '/' + list.length, b.x + b.w / 2, b.y + b.h / 2 + 1, b.w - 6);
-    });
-    B.filter(b => b.id.startsWith('loc')).forEach(b => {
-      const i = +b.id.slice(3), list = LOCKER[lockTab][1], it = list[i], ok = wearOk(lockTab, i), sel = (lockTab === 0 ? hat : wear[lockTab]) === i;
-      ctx.fillStyle = sel ? 'rgba(242,194,48,0.3)' : 'rgba(255,255,255,0.06)'; ctx.strokeStyle = sel ? '#f2c230' : '#6d7177'; ctx.lineWidth = sel ? 5 : 3;
-      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(b.x, b.y, b.w, b.h, 10) : ctx.rect(b.x, b.y, b.w, b.h); ctx.fill(); ctx.stroke();
-      ctx.globalAlpha = ok ? 1 : 0.25;
-      if (lockTab === 0) {
-        if (i > 0) ctx.drawImage(sprite(it[0], 0.5), 0, 0, IMG[it[0]].w * 0.5 * Q, 100 * Q, b.x + 2, b.y + 4, b.w - 4, 100 * (b.w - 4) / 130);
-        else outlined('—', b.x + b.w / 2, b.y + 44, 34, '#9aa0a6');
-      } else if (lockTab === 1) drawSlipIcon(b.x + b.w / 2, b.y + 44, it[0] === '#fefefe' ? '#ffffff' : it[0]);
-      else if (lockTab === 2) { const key = cupKey('ui/kawa', i), a = IMG[key], k = 0.44; ctx.drawImage(sprite(key, k), b.x + b.w / 2 - a.w * k / 2, b.y + 4, a.w * k, a.h * k); }
-      else if (lockTab === 4) drawShirtIcon(b.x + b.w / 2, b.y + 44, it[0] || '#f7f6f0', !!it[0]);
-      else if (i > 0) drawSticker(it[0], b.x + b.w / 2, b.y + 42, it[0] === 'pasek' ? 30 : 32);
-      else outlined('—', b.x + b.w / 2, b.y + 44, 34, '#9aa0a6');
-      ctx.globalAlpha = 1;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 13px Arial, sans-serif'; ctx.fillStyle = ok ? '#ffffff' : '#9aa0a6';
-      ctx.fillText(ok ? it[1] : it[2], b.x + b.w / 2, b.y + b.h - 13, b.w - 6);
-      if (!ok) outlined('🔒', b.x + b.w - 20, b.y + 20, 20, '#ffffff');
-    });
+      ctx.save(); ctx.globalAlpha = ent(5);
+      card(nb.x, nb.y, nb.w, nb.h, 23, 'rgba(255,255,255,0.14)', 'rgba(255,255,255,0.06)', '#6d7177', 3);
+      outlined(nm ? '✎ ' + nm : '✎ PODAJ IMIĘ', nb.x + nb.w / 2, nb.y + nb.h / 2 + 1, 22, nm ? '#ffffff' : '#f2c230');
+      ctx.restore(); }
+    // prawa kolumna
+    ctx.save(); ctx.globalAlpha = ent(1); drawLive(t, dt); ctx.restore();
+    ctx.save(); ctx.globalAlpha = ent(2); drawBoardTop10(t, B); ctx.restore();
+    ctx.save(); ctx.globalAlpha = ent(4); drawTiles(t); ctx.restore();
     ctx.textAlign = 'center';
-    btn(HELP_BTN, 'POMOC', '#2a64b8', null, 28);
     drawVersion();
   }
   // głośnik radiowęzła (tuba)
@@ -5835,7 +6042,7 @@
     if (state === 'over') drawOver(clock);
     drawToasts(dt);
     if (paused) drawPaused(clock);
-    if (helpOpen) drawHelp(clock); else if (!((pad || lk || quiz || cards) && state === 'play')) drawFsButton();
+    if (helpOpen) drawHelp(clock); else if (!((pad || lk || quiz || cards) && state === 'play') && !(state === 'menu' && menuPage)) drawFsButton();
     drawIosHelp();
     ctx.restore();
     requestAnimationFrame(frame);
@@ -5930,7 +6137,7 @@
     if (state === 'splash') { splashDown = true; return; }          // przejście na puszczeniu palca (pełny ekran wymaga gestu)
     if (pad && state === 'play' && !paused) { padDown(gx, gy, e.pointerType !== 'mouse', e.pointerId); return; }
     if (lk && state === 'play' && !paused) { lkDown(gx, gy, e.pointerType !== 'mouse', e.pointerId); return; }
-    if (inFs(gx, gy)) { audio(); if (e.pointerType === 'mouse') toggleFullscreen(); else fsDown = true; return; }
+    if (inFs(gx, gy) && !(state === 'menu' && menuPage)) { audio(); if (e.pointerType === 'mouse') toggleFullscreen(); else fsDown = true; return; }
     if (paused) {
       if (gx > PAUSE_HELP.x && gx < PAUSE_HELP.x + PAUSE_HELP.w && gy > PAUSE_HELP.y && gy < PAUSE_HELP.y + PAUSE_HELP.h) { openHelp(); return; }
       setPause(false); return;
@@ -5970,6 +6177,7 @@
       else if (e.code === 'Escape' || e.code === 'KeyH') helpOpen = false;
       return;
     }
+    if (state === 'menu' && menuPage) { if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); menuPage = null; } return; }
     if (e.code === 'KeyH' && state !== 'title' && state !== 'over') { if (state === 'play' || state === 'dying') setPause(true); openHelp(); return; }
     if (e.code === 'KeyM') { audio(); toggleMusic(); return; }
     if (e.code === 'KeyL') { toggleLektor(); return; }
@@ -6019,7 +6227,7 @@
     set nextObs(v) { nextObs = v; }, dbgSmoke() { smokeAt = 0; }, set dust(v) { dust = v; }, set lensT(v) {},
     get helpOpen() { return helpOpen; }, openHelp, set helpPage(v) { helpPage = v; },
     setPause, pressBtn, startGame, get stateObj() { return { state }; },
-    dbgPause(k) { startPause(k); }, addGraf(x, v) { photos.push({ x, rot: -2, graf: true, v: v || 0, y: 440, p: 0, snd: 0 }); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get vend() { return vend; }, get buda() { return buda; }, get szl() { return szl; }, get palacz() { return palacz; }, palaczNew() { palaczNew(); }, set nextItem(v) { nextItem = v; }, set szlIn(v) { szlIn = v; }, set budaIn(v) { budaIn = v; }, spawnVend(dx) { vend = vendNew(P.x + (dx || 600)); }, get lk() { return lk; }, set lkAt(v) { lkAt = v; }, get lkAt() { return lkAt; }, get lkBad() { return lkBad; }, set lkBadAt(v) { if (lkBad) lkBad.at = v; }, startLens() { startLens(); }, lkDown(x, y, tch) { lkDown(x, y, tch, 1); }, lkMove(x, y) { lkMove(x, y, 1); }, lkUp() { lkUp(1); }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, get padRuns() { return padRuns; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
+    dbgPause(k) { startPause(k); }, set menuPage(v) { menuPage = v; menuPageT = 0; }, get menuPage() { return menuPage; }, liveFake(n) { LIVE.ok = true; LIVE.who = new Map(); LIVE.fem = new Map(); for (let i = 0; i < n; i++) { LIVE.who.set('f' + i, ['ADAM', 'KASIA', 'ZBYCH', 'OLA', 'MIREK', 'EWA', 'JANEK', 'BOGDAN', 'ANIA'][i % 9]); LIVE.fem.set('f' + i, i % 2); } }, addGraf(x, v) { photos.push({ x, rot: -2, graf: true, v: v || 0, y: 440, p: 0, snd: 0 }); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get vend() { return vend; }, get buda() { return buda; }, get szl() { return szl; }, get palacz() { return palacz; }, palaczNew() { palaczNew(); }, set nextItem(v) { nextItem = v; }, set szlIn(v) { szlIn = v; }, set budaIn(v) { budaIn = v; }, spawnVend(dx) { vend = vendNew(P.x + (dx || 600)); }, get lk() { return lk; }, set lkAt(v) { lkAt = v; }, get lkAt() { return lkAt; }, get lkBad() { return lkBad; }, set lkBadAt(v) { if (lkBad) lkBad.at = v; }, startLens() { startLens(); }, lkDown(x, y, tch) { lkDown(x, y, tch, 1); }, lkMove(x, y) { lkMove(x, y, 1); }, lkUp() { lkUp(1); }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, get padRuns() { return padRuns; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
 
   resize();
   loadAssets().then(() => {
