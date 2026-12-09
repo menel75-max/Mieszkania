@@ -127,7 +127,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.24';
+  const VERSION = '026.12.25';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -175,8 +175,13 @@
     : ['PĄCZKOWY CZWARTEK!', 'Pączkowy czwartek! Łapcie pączki!', 'PO PĄCZKACH'];
   const MIETEK_HAT = CAL.xmas ? 'ui/glowa_mikolaj' : CAL.halloween ? 'ui/glowa_dynia' : CAL.easter ? 'ui/glowa_uszy' : '';
   const buzz = pat => { try { if (navigator.vibrate) navigator.vibrate(pat); } catch (e) { /* */ } };
-  const RANKS = [[0, 'PRAKTYKANT'], [30, 'OPERATOR'], [80, 'BRYGADZISTA'], [120, 'MISTRZ POLERKI'], [200, 'LEGENDA ZAKŁADU']];
+  // stanowiska wg wyniku; LEGENDA ZAKŁADU to tylko osoba na 1. miejscu tablicy miesięcznej
+  const RANKS = [[0, 'PRAKTYKANT'], [25, 'OPERATOR'], [75, 'STARSZY OPERATOR'], [150, 'BRYGADZISTA'], [300, 'MISTRZ POLERKI'], [500, 'KIEROWNIK ZMIANY']];
+  const LEGEND = 'LEGENDA ZAKŁADU';
   const rankOf = s => RANKS.filter(r => s >= r[0]).pop()[1];
+  // kto jest teraz Legendą: lider tablicy miesięcznej (bez sieci - lider tablicy na tym urządzeniu)
+  const legendName = () => NET.ok ? (NET.rows.mies[0] && NET.rows.mies[0].s > 0 ? NET.rows.mies[0].n : '') : (board[0] ? String(board[0].n).toUpperCase() : '');
+  const rowRank = e => String(e.n).toUpperCase() === legendName() && legendName() ? LEGEND : rankOf(e.s | 0);
   // krótkie komunikaty radiowęzła (czytane w przerwach, kiedy gra stoi)
   const RADIO_TEXTS = [
     'Zebranie na płaskiej! Biegiem!',
@@ -2062,7 +2067,7 @@
     const body = { imie: n.slice(0, 16), wynik: Math.max(0, Math.min(5000, score | 0)), maszyny: Math.max(0, Math.min(5000, started | 0)), postac: female ? 'k' : 'm', wyzwanie: daily ? today() : null };
     sbFetch('', { method: 'POST', body: JSON.stringify(body) })
       .then(() => netRefresh(true))
-      .then(() => { NET.pos = NET.rows.mies.findIndex(e => e.n === n && e.s === body.wynik); if (daily) NET.tab = 'dzien'; if (NET.pos === 0) liveRecord(n, body.wynik); liveTrack(); })
+      .then(() => { NET.pos = NET.rows.mies.findIndex(e => e.n === n && e.s === body.wynik); if (daily) NET.tab = 'dzien'; if (NET.pos === 0) { liveRecord(n, body.wynik); rank = LEGEND; makeShare(); } liveTrack(); })
       .catch(() => { toasts.push({ title: 'TABLICA WSPÓLNA', str: 'BRAK POŁĄCZENIA', sub: 'wynik zapisany tylko na tym urządzeniu', t: 0 }); })
       .then(() => { NET.sending = false; });
   }
@@ -3501,6 +3506,7 @@
     const e = { n, s: score, r: rank, d: today(), k: female ? 'k' : 'm' };
     board.push(e); board.sort((a, b) => b.s - a.s); board = board.slice(0, 10);
     boardPos = board.indexOf(e); LS.set('tablica', board);
+    if (boardPos === 0 && !NET.ok) { rank = LEGEND; makeShare(); }
     netSend(n);
   }
 
@@ -5319,12 +5325,13 @@
       ['Październik:', 'Halloween: dynie, nietoperze, pająk z BHP i cukierki.'],
       ['Okazje:', 'walentynki, Dzień Kobiet, majówka, wakacje, wrzesień (grzyby), 11 listopada (rogale), andrzejki (wosk +10).']] },
     { name: 'KARIERA', sub: 'tablica, szafka, wyzwania', col: ['#d6a21e', '#8a6410'], anim: 'kariera', items: [
-      ['Stanowiska:', 'Praktykant → Operator (30) → Brygadzista (80) → Mistrz Polerki (120) → Legenda Zakładu (200).'],
-      ['Wyzwanie dnia:', 'ta sama trasa i ten sam cel dla wszystkich grających danego dnia.'],
+      ['Stanowiska:', 'Praktykant → Operator (25) → Starszy Operator (75) → Brygadzista (150) → Mistrz Polerki (300) → Kierownik Zmiany (500).'],
+      ['Legenda Zakładu:', 'tylko jedna osoba - ta na 1. miejscu tablicy miesięcznej. Spadniesz z 1. miejsca, tracisz tytuł.'],
+      ['Wyzwanie dnia:', 'ta sama trasa i cel dla wszystkich danego dnia.'],
       ['Pracownik Miesiąca:', 'wspólna tablica TOP 10: miesiąc, tydzień, rekordy, wyzwanie. Korona = Pracownik Tygodnia.'],
       ['Na hali:', 'widać, kto gra teraz. Gdy ktoś wejdzie albo wskoczy na 1. miejsce - wszyscy dostają komunikat.'],
-      ['Osiągnięcia i szafka:', '12 osiągnięć; czapki, klapki, kubki, naklejki i bluzy za wyniki.'],
-      ['Zdjęcie i medal:', 'zdjęcie ZASŁUŻONY po 50 włączonych, medal po 100 minionych maszynach.'],
+      ['Osiągnięcia i szafka:', '12 osiągnięć i rzeczy do szafki za wyniki.'],
+      ['Zdjęcie i medal:', 'ZASŁUŻONY po 50 maszynach, medal po 100.'],
       ['Pochwal się:', 'obrazek z wynikiem i protokołem powypadkowym dla znajomych.']] },
   ];
   let helpOpen = false, helpCat = -1, helpPage = 0, helpT = 0, helpLast = -9;
@@ -5619,7 +5626,7 @@
       ctx.font = 'bold 23px "Courier New", monospace'; const nw = ctx.measureText(nm).width;
       txt(nm, x + 70, ry + 1, 'bold 23px "Courier New", monospace', i === 0 ? '#f2c230' : mine ? '#bfe3ff' : '#ffffff');
       if (online && (e.n === NET.crown || (NET.tab === 'tydz' && i === 0))) drawCrown(x + 92 + nw, ry - 2, e.n === NET.crown);
-      txt(e.r || '', x + 420, ry + 2, 'bold 16px Arial, sans-serif', '#9aa0a6');
+      { const rr = rowRank(e); txt(rr, x + 420, ry + 2, 'bold 16px Arial, sans-serif', rr === LEGEND ? '#f2c230' : '#9aa0a6'); }
       txt(String(e.s), x + w - 34, ry + 1, 'bold 24px "Courier New", monospace', '#3dff6a', 'right');
       ctx.restore();
     });
