@@ -127,7 +127,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.23';
+  const VERSION = '026.12.24';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -5225,7 +5225,7 @@
       ...MENU_TILES, { id: 'imie', x: 60, y: 800, w: 330, h: 46 },
       ...(NET.ok ? BOARD_TABS.map((t, i) => ({ id: 'bt' + i, x: 790 + i * 192, y: 252, w: 184, h: 36 })) : [])];
     if (state === 'over') return [
-      { id: 'again', x: 150, y: 590, w: 420, h: 92 }, { id: 'share', x: 590, y: 590, w: 420, h: 92 }, { id: 'menu', x: 1030, y: 590, w: 420, h: 92 }];
+      { id: 'again', x: 50, y: 730, w: 500, h: 120 }, { id: 'share', x: 580, y: 730, w: 470, h: 120 }, { id: 'menu', x: 1080, y: 730, w: 470, h: 120 }];
     return [];
   }
   const hitBtn = (gx, gy) => buttons().find(b => gx > b.x && gx < b.x + b.w && gy > b.y && gy < b.y + b.h);
@@ -6094,45 +6094,109 @@
   }
 
   let typedN = 0;
+  // koniec zmiany: tytuł, protokół na kartce, karta wyniku (liczy w górę), kafle stanowiska / rekordu / tablicy, duże przyciski
   function drawOver(t) {
-    panel(100, 610);
-    outlined('KONIEC ZMIANY!', W / 2, 160, 84, '#e1302b');
-    // protokół na kartce, pisany na maszynie
-    ctx.save(); ctx.translate(70, 225); ctx.rotate(-0.012);
-    ctx.fillStyle = '#f4efe1'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4; ctx.fillRect(0, 0, 720, 345); ctx.strokeRect(0, 0, 720, 345);
-    ctx.strokeStyle = 'rgba(80,120,200,0.25)'; ctx.lineWidth = 1.5;
-    for (let ly = 70; ly < 340; ly += 30) { ctx.beginPath(); ctx.moveTo(14, ly); ctx.lineTo(706, ly); ctx.stroke(); }
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#1b1714';
-    ctx.font = 'bold 24px "Courier New", monospace'; ctx.fillText('PROTOKÓŁ POWYPADKOWY nr ' + protoNo + '/' + today().slice(0, 4), 360, 32);
-    ctx.textAlign = 'left'; ctx.font = 'bold 20px "Courier New", monospace';
-    const lines = []; protocol.forEach(p => wrap(p, 680).forEach(l => lines.push(l)));
-    const total = lines.reduce((a, l) => a + l.length, 0), want = Math.min(total, Math.floor(overT * 55));
-    if (want > typedN) { if (Math.floor(want / 3) > Math.floor(typedN / 3)) sfx.typing(); typedN = want; }
-    let left = want;
-    lines.slice(0, 10).forEach((l, i) => { if (left <= 0) return; ctx.fillText(l.slice(0, left), 20, 62 + i * 30); left -= l.length; });
-    if (want >= total) { ctx.save(); ctx.translate(600, 300); ctx.rotate(-0.25); ctx.strokeStyle = '#c8322c'; ctx.lineWidth = 4;
-      ctx.strokeRect(-80, -26, 160, 52); ctx.font = '900 22px Arial, sans-serif'; ctx.fillStyle = '#c8322c'; ctx.textAlign = 'center'; ctx.fillText('ZATWIERDZAM', 0, 2); ctx.restore(); }
-    ctx.restore();
-    // wynik po prawej
-    const cx = 1190;
-    outlined('WYNIK: ' + score, cx, 260, 56, '#ffffff');
-    outlined('włączone maszyny: ' + started, cx, 315, 28, '#d8d4cc');
-    outlined('STANOWISKO:', cx, 372, 30, '#ffffff');
-    outlined(rank, cx, 418, 44, '#ff8a1e');
-    if (newBest) { const pulse = 1 + Math.sin(t * 8) * 0.05; outlined(RECORD_TEXT, cx, 480, 34 * pulse, '#f2c230'); }
-    else outlined('Rekord: ' + best, cx, 478, 30, '#ffffff');
-    let y = 528;
-    if (daily) { outlined('WYZWANIE DNIA: ' + (goalDone ? 'ZALICZONE ✔' : 'NIEZALICZONE'), cx, y, 24, goalDone ? '#4cc35a' : '#9aa0a6'); y += 36; }
-    if (mikoVerdict) { outlined(mikoVerdict === 'g' ? 'MIKOŁAJ: GRZECZNY! CZAPKA W SZAFCE' : 'MIKOŁAJ: NIEGRZECZNY - RÓZGA', cx, y, 24, mikoVerdict === 'g' ? '#4cc35a' : '#ff6b5e'); y += 36; }
-    if (NET.sending) outlined('Wysyłanie wyniku na tablicę...', cx, y, 22, '#7fd3ff');
-    else if (NET.pos >= 0) outlined('#' + (NET.pos + 1) + ' w tym miesiącu na tablicy wspólnej!', cx, y, 22, '#f2c230');
-    else if (boardPos >= 0) outlined('#' + (boardPos + 1) + ' na tablicy PRACOWNIK MIESIĄCA!', cx, y, 22, '#f2c230');
-    else if (score > 0) outlined('Wynik zapisany na tablicy: ' + String(LS.get('imie', '') || 'ANONIM'), cx, y, 22, '#d8d4cc');
-    const B = buttons();
-    btn(B[0], 'NADGODZINY', overT > 0.6 ? '#4cc35a' : '#5d6b5f');
-    btn(B[1], 'POCHWAL SIĘ', shareFile ? '#2a64b8' : '#4a5566');
-    btn(B[2], 'MENU', '#8a4a2a');
+    const T = overT, ent = (d, len) => easeOut(clamp01((T - d) / (len || 0.45)));
+    ctx.fillStyle = 'rgba(14,12,10,0.78)'; ctx.fillRect(0, 0, W, H);
+    // tytuł wpada z góry i chwilę się trzęsie
+    { const p = ent(0, 0.35), sh = T < 0.7 && T > 0.35 ? Math.sin(T * 60) * (0.7 - T) * 14 : 0;
+      ctx.save(); ctx.globalAlpha = p; ctx.translate(W / 2 + sh, 72 - (1 - p) * 120); ctx.scale(1 + (1 - p) * 0.6, 1 + (1 - p) * 0.6);
+      outlined('KONIEC ZMIANY!', 0, 0, 80, '#e1302b'); ctx.restore(); }
+    // lewa karta: protokół powypadkowy (wjeżdża z lewej, pisany na maszynie)
+    { const p = ent(0.15);
+      ctx.save(); ctx.globalAlpha = p; ctx.translate(-(1 - p) * 300, 0);
+      card(50, 140, 740, 510, 24, 'rgba(58,64,72,0.92)', 'rgba(32,36,42,0.94)', 'rgba(255,255,255,0.25)', 3);
+      txt('📋  PROTOKÓŁ ZMIANY', 80, 172, 'bold 22px Arial, sans-serif', '#c9c4ba');
+      ctx.translate(80, 200); ctx.rotate(-0.01);
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 5;
+      ctx.fillStyle = '#f4efe1'; ctx.fillRect(0, 0, 680, 420); ctx.restore();
+      ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 3; ctx.strokeRect(0, 0, 680, 420);
+      ctx.strokeStyle = 'rgba(80,120,200,0.25)'; ctx.lineWidth = 1.5;
+      for (let ly = 76; ly < 410; ly += 32) { ctx.beginPath(); ctx.moveTo(14, ly); ctx.lineTo(666, ly); ctx.stroke(); }
+      ctx.strokeStyle = 'rgba(200,60,60,0.35)'; ctx.beginPath(); ctx.moveTo(44, 50); ctx.lineTo(44, 410); ctx.stroke();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#1b1714';
+      ctx.font = 'bold 23px "Courier New", monospace'; ctx.fillText('PROTOKÓŁ POWYPADKOWY nr ' + protoNo + '/' + today().slice(0, 4), 340, 30, 650);
+      ctx.textAlign = 'left'; ctx.font = 'bold 20px "Courier New", monospace';
+      const lines = []; protocol.forEach(p => wrap(p, 600).forEach(l => lines.push(l)));
+      const total = lines.reduce((a, l) => a + l.length, 0), want = Math.min(total, Math.floor(Math.max(0, T - 0.4) * 55));
+      if (want > typedN) { if (Math.floor(want / 3) > Math.floor(typedN / 3)) sfx.typing(); typedN = want; }
+      let left = want, cy = 66;
+      lines.slice(0, 11).forEach((l, i) => { if (left <= 0) return; cy = 66 + i * 32; ctx.fillText(l.slice(0, left), 56, cy); left -= l.length; });
+      if (want >= total) {                         // pieczątka spada z lekkim odbiciem
+        const sp = clamp01((T - 0.4 - total / 55) / 0.25), sc = sp < 1 ? 2.2 - sp * 1.2 : 1;
+        ctx.save(); ctx.globalAlpha *= sp; ctx.translate(560, 370); ctx.rotate(-0.25); ctx.scale(sc, sc); ctx.strokeStyle = '#c8322c'; ctx.lineWidth = 4;
+        ctx.strokeRect(-80, -26, 160, 52); ctx.font = '900 22px Arial, sans-serif'; ctx.fillStyle = '#c8322c'; ctx.textAlign = 'center'; ctx.fillText('ZATWIERDZAM', 0, 2); ctx.restore();
+      }
+      ctx.restore(); }
+    // dodatkowe wieści pod protokołem (wyzwanie, Mikołaj)
+    { const chips = [];
+      if (daily) chips.push([goalDone ? '★ WYZWANIE DNIA ZALICZONE ✔' : '★ WYZWANIE DNIA NIEZALICZONE', goalDone ? '#2f8f3d' : '#4a5566']);
+      if (mikoVerdict) chips.push([mikoVerdict === 'g' ? '🎅 GRZECZNY! CZAPKA W SZAFCE' : '🎅 NIEGRZECZNY - RÓZGA', mikoVerdict === 'g' ? '#2f8f3d' : '#9a2a22']);
+      let x = 50;
+      chips.forEach(([s, c], i) => { const p = ent(1 + i * 0.15); ctx.save(); ctx.globalAlpha = p; ctx.font = 'bold 19px Arial, sans-serif'; const w = ctx.measureText(s).width + 40;
+        ctx.fillStyle = c; rrect(x, 664, w, 40, 20); ctx.fill(); txt(s, x + w / 2, 685, 'bold 19px Arial, sans-serif', '#ffffff', 'center'); ctx.restore(); x += w + 14; }); }
+    // prawa góra: karta wyniku, liczba nabija się od zera
+    { const p = ent(0.3), x = 830, y = 140, w = 720, h = 250;
+      ctx.save(); ctx.globalAlpha = p; ctx.translate((1 - p) * 300, 0);
+      card(x, y, w, h, 24, '#3a78d0', '#1d4a8c', 'rgba(255,255,255,0.35)', 3); shine(x, y, w, h, 24, t / 5);
+      const cnt = Math.round(score * easeOut(clamp01((T - 0.5) / 1.2)));
+      txt('WYNIK', x + 40, y + 44, '900 26px "Arial Black", Arial, sans-serif', '#bfe3ff');
+      const done = T > 1.7, pop = done && T < 2.0 ? 1 + Math.sin((T - 1.7) / 0.3 * Math.PI) * 0.15 : 1;
+      ctx.save(); ctx.translate(x + 40, y + 128); ctx.scale(pop, pop); outlined(String(cnt), 0, 0, 108, '#ffffff', 'left'); ctx.restore();
+      txt('włączone maszyny: ' + started, x + 42, y + 212, 'bold 24px Arial, sans-serif', '#dbe8ff');
+      // śpiący operator z Zzz
+      const key = female ? 'postac/k_spi' : 'postac/spi', a = IMG[key], k = 0.44, sx = x + w - a.w * k - 24, sy = y + h - a.h * k - 18 + Math.sin(t * 2) * 2;
+      if (a) { ctx.drawImage(sprite(dressed(key), k), sx, sy, a.w * k, a.h * k);
+        for (let i = 0; i < 3; i++) { const q = (t * 0.5 + i / 3) % 1; ctx.save(); ctx.globalAlpha *= 1 - q; outlined('Z', sx + a.w * k - 30 + q * 40, sy - 6 - q * 70, 20 + q * 18, '#ffffff'); ctx.restore(); } }
+      ctx.restore(); }
+    // trzy kafle: stanowisko, rekord, tablica
+    { const tiles = [{ x: 830, c: ['#c27a1e', '#7a4a10'] }, { x: 1075, c: newBest ? ['#d6a21e', '#8a6410'] : ['#5b6470', '#323840'] }, { x: 1320, c: ['#7a5bc0', '#4a3480'] }];
+      tiles.forEach((tl, i) => {
+        const p = ent(0.6 + i * 0.12), y = 410, w = 230, h = 240, x = tl.x, cx = x + w / 2;
+        ctx.save(); ctx.globalAlpha = p; ctx.translate(cx, y + h / 2 + (1 - p) * 60); ctx.scale(0.8 + 0.2 * p, 0.8 + 0.2 * p); ctx.translate(-cx, -y - h / 2);
+        const fl = Math.sin(t * 1.6 + i * 1.2) * 3;
+        card(x, y + fl, w, h, 22, tl.c[0], tl.c[1], 'rgba(255,255,255,0.35)', 3); shine(x, y + fl, w, h, 22, t / 4.5 + i * 0.3);
+        const yy = y + fl;
+        if (i === 0) {
+          const sq = Math.abs(Math.cos(t * 1.4)); ctx.save(); ctx.translate(cx, yy + 70); ctx.scale(0.3 + 0.7 * sq, 1);
+          ctx.fillStyle = '#d6312b'; ctx.beginPath(); ctx.moveTo(-20, -50); ctx.lineTo(-4, -24); ctx.lineTo(4, -24); ctx.lineTo(20, -50); ctx.closePath(); ctx.fill(); medalDisc(0, 4, 32); ctx.restore();
+          txt('STANOWISKO', cx, yy + 140, 'bold 18px Arial, sans-serif', 'rgba(255,255,255,0.85)', 'center');
+          const rw = rank.split(' ');
+          rw.length > 1 && rank.length > 11 ? rw.forEach((r, j) => outlined(r, cx, yy + 176 + j * 34 - (rw.length - 1) * 8, 28, '#ffffff', 'center')) : outlined(rank, cx, yy + 186, 30, '#ffffff', 'center');
+        } else if (i === 1) {
+          if (newBest) {
+            const pulse = 1 + Math.sin(t * 8) * 0.06;
+            for (let k = 0; k < 6; k++) { const q = (t * 0.6 + k / 6) % 1, a2 = k * 1.05 + t; ctx.save(); ctx.globalAlpha *= 1 - q; outlined('★', cx + Math.cos(a2) * (30 + q * 60), yy + 70 + Math.sin(a2) * (20 + q * 40), 18 + q * 10, '#fff3b0'); ctx.restore(); }
+            img2('ui/glowa_korona', cx, yy + 68, 92 * pulse);
+            outlined('NOWY REKORD!', cx, yy + 150, 28 * pulse, '#ffffff', 'center');
+            txt(RECORD_TEXT, cx, yy + 196, 'bold 17px Arial, sans-serif', '#fff3b0', 'center', w - 16);
+          } else {
+            img2('ui/licznik_maszyn', cx, yy + 70, 96);
+            txt('TWÓJ REKORD', cx, yy + 140, 'bold 18px Arial, sans-serif', 'rgba(255,255,255,0.85)', 'center');
+            outlined(String(best), cx, yy + 184, 42, '#ffffff', 'center');
+          }
+        } else {
+          const sending = NET.sending, pos = NET.pos >= 0 ? NET.pos : boardPos;
+          if (sending) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(cx, yy + 72, 30, t * 6, t * 6 + 4.2); ctx.stroke(); }
+          else { const b = 1 + Math.sin(t * 3) * 0.06; ctx.save(); ctx.translate(cx, yy + 72); ctx.scale(b, b); outlined(pos >= 0 ? '#' + (pos + 1) : '—', 0, 0, pos >= 0 ? 64 : 48, pos === 0 ? '#f2c230' : '#ffffff'); ctx.restore(); }
+          txt('TABLICA', cx, yy + 140, 'bold 18px Arial, sans-serif', 'rgba(255,255,255,0.85)', 'center');
+          const l = sending ? 'wysyłanie...' : NET.pos >= 0 ? 'w tym miesiącu' : boardPos >= 0 ? 'Pracownik Miesiąca' : score > 0 ? 'poza TOP 10' : 'brak wyniku';
+          txt(l, cx, yy + 178, 'bold 21px Arial, sans-serif', '#ffffff', 'center', w - 16);
+          txt(String(LS.get('imie', '') || 'ANONIM'), cx, yy + 208, 'bold 17px Arial, sans-serif', 'rgba(255,255,255,0.75)', 'center', w - 16);
+        }
+        ctx.restore();
+      }); }
+    // przyciski: duże karty
+    const B = buttons(), L = [['▶ NADGODZINY', overT > 0.6 ? ['#5fd06d', '#2f8f3d'] : ['#5d6b5f', '#3d473f']], ['📣 POCHWAL SIĘ', shareFile ? ['#3a78d0', '#1d4a8c'] : ['#4a5566', '#323a46']], ['MENU', ['#b0663a', '#6e3a1c']]];
+    B.forEach((b, i) => {
+      const p = ent(0.9 + i * 0.1), pul = i === 0 && overT > 0.6 ? 1 + Math.sin(t * 3) * 0.02 : 1;
+      ctx.save(); ctx.globalAlpha = p; ctx.translate(b.x + b.w / 2, b.y + b.h / 2 + (1 - p) * 50); ctx.scale(pul, pul); ctx.translate(-b.x - b.w / 2, -b.y - b.h / 2);
+      card(b.x, b.y, b.w, b.h, 22, L[i][1][0], L[i][1][1], '#1b1714', 5); shine(b.x, b.y, b.w, b.h, 22, t / 4 + i * 0.33);
+      outlined(L[i][0], b.x + b.w / 2, b.y + b.h / 2 + 2, 36, '#ffffff');
+      ctx.restore();
+    });
   }
+  function img2(key, x, y, box) { const a = IMG[key]; if (!a) return; const k = box / Math.max(a.w, a.h); ctx.drawImage(sprite(key, k), x - a.w * k / 2, y - a.h * k / 2, a.w * k, a.h * k); }
 
   let last = 0, clock = 0;
   function frame(now) {
@@ -6158,7 +6222,7 @@
     }
     if (nyT > 0 && state === 'play') drawNewYear(clock);
     drawNVG(clock, false);
-    if (state !== 'start' && state !== 'menu') drawHUD();
+    if (state !== 'start' && state !== 'menu' && state !== 'over') drawHUD();
     drawNVG(clock, true);
     drawNews(dt);
     if (recordFlash > 0 && state === 'play') {
@@ -6204,7 +6268,7 @@
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
   const fsOk = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
   let fsHint = 0;
-  function fsRect() { return state === 'title' ? { x: 24, y: 22, w: 390, h: 60 } : { x: 346, y: 22, w: 390, h: 60 }; }
+  function fsRect() { return state === 'title' || state === 'over' ? { x: 24, y: 22, w: 390, h: 60 } : { x: 346, y: 22, w: 390, h: 60 }; }
   function inFs(gx, gy) { const r = fsRect(); return gx > r.x - 8 && gx < r.x + r.w + 8 && gy > r.y - 8 && gy < r.y + r.h + 8; }
   function toggleFullscreen() {
     const d = document, el = d.documentElement;
@@ -6293,7 +6357,7 @@
       if (gx > PAUSE_HELP.x && gx < PAUSE_HELP.x + PAUSE_HELP.w && gy > PAUSE_HELP.y && gy < PAUSE_HELP.y + PAUSE_HELP.h) { openHelp(); return; }
       setPause(false); return;
     }
-    if (state !== 'title' && state !== 'start' && state !== 'menu' && gx > SPK.x - 10 && gx < SPK.x + SPK.w + 10 && gy > SPK.y - 10 && gy < SPK.y + SPK.h + 10) { audio(); toggleMusic(); return; }
+    if (state !== 'title' && state !== 'start' && state !== 'menu' && state !== 'over' && gx > SPK.x - 10 && gx < SPK.x + SPK.w + 10 && gy > SPK.y - 10 && gy < SPK.y + SPK.h + 10) { audio(); toggleMusic(); return; }
     if (state === 'play' && gx > PAU.x - 6 && gx < PAU.x + PAU.w + 5 && gy > PAU.y - 8 && gy < PAU.y + PAU.h + 8) { setPause(true); return; }
     if (state === 'play' && gx > LEK.x - 5 && gx < LEK.x + LEK.w + 8 && gy > LEK.y - 8 && gy < LEK.y + LEK.h + 8) { toggleLektor(); return; }
     if (state === 'menu' || state === 'over') {
