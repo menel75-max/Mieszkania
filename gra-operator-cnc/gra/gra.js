@@ -127,7 +127,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.29';
+  const VERSION = '026.12.30';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -2031,13 +2031,15 @@
   const NET = { ok: false, rows: { mies: [], tydz: [], all: [], dzien: [] }, tab: 'mies', at: -1e9, busy: false, pos: -1, sending: false, crown: '' };
   function sbFetch(q, opt) {
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const tm = setTimeout(() => { if (ctl) ctl.abort(); }, 8000);
+    const post = !!(opt && opt.method === 'POST');
+    const tm = setTimeout(() => { if (ctl) ctl.abort(); }, post ? 15000 : 8000);
     // no-store: przeglądarka (np. Opera z oszczędzaniem danych) nie może podać starej, zapamiętanej tablicy
     const o = Object.assign({ cache: 'no-store', headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' } }, opt || {});
     if (ctl) o.signal = ctl.signal;
+    if (post) o.keepalive = true;   // wysyłka dokończy się nawet po zamknięciu/odświeżeniu karty
     return fetch(SB_URL + q, o).then(r => {
       clearTimeout(tm); if (!r.ok) throw new Error('HTTP ' + r.status);
-      return (opt && opt.method === 'POST') ? null : r.json();
+      return post ? null : r.json();
     }, e => { clearTimeout(tm); throw e; });
   }
   // najlepszy wynik każdego gracza (po imieniu), pierwsza dziesiątka
@@ -2072,20 +2074,28 @@
       .catch(() => {})
       .then(() => { NET.busy = false; });
   }
+  // wysłanie wyniku: do 3 prób (słaby zasięg na hali), potem kolejka na następne uruchomienie
+  function sbPost(body, tries) {
+    return sbFetch('', { method: 'POST', body: JSON.stringify(body) })
+      .catch(e => tries > 1 ? new Promise(r => setTimeout(r, 1500)).then(() => sbPost(body, tries - 1)) : Promise.reject(e));
+  }
+  function queuePending(body) { const q = LS.get('zalegle', []); q.push(body); LS.set('zalegle', q.slice(-5)); }
   function netSend(n) {
     NET.pos = -1; NET.sending = true; NET.fail = false; const prevLegend = legendName();
     const body = { imie: n.slice(0, 16), wynik: Math.max(0, Math.min(5000, score | 0)), maszyny: Math.max(0, Math.min(5000, started | 0)), postac: female ? 'k' : 'm', wyzwanie: daily ? today() : null };
-    sbFetch('', { method: 'POST', body: JSON.stringify(body) })
-      .then(() => netRefresh(true))
-      .then(() => { NET.pos = NET.rows.mies.findIndex(e => e.n === n && e.s === body.wynik); if (daily) NET.tab = 'dzien'; if (NET.pos === 0) { liveRecord(n, body.wynik); rank = LEGEND; makeShare(); toasts.push({ title: 'LEGENDA ZAKŁADU', str: prevLegend === n ? 'DALEJ JESTEŚ LEGENDĄ!' : 'JESTEŚ NOWĄ LEGENDĄ!', sub: 'cała hala dostała komunikat', t: 0, legend: true }); sfx.record(); } liveTrack(); })
-      .catch(() => { NET.fail = true; const q = LS.get('zalegle', []); q.push(body); LS.set('zalegle', q.slice(-5)); toasts.push({ title: 'TABLICA WSPÓLNA', str: 'BRAK POŁĄCZENIA', sub: 'wyślę wynik przy następnym uruchomieniu gry', t: 0 }); })
+    queuePending(body);   // najpierw zapis na telefonie - gdyby karta zniknęła w trakcie wysyłki
+    sbPost(body, 3)
+      .then(() => {
+        const q = LS.get('zalegle', []), i = q.findIndex(b => JSON.stringify(b) === JSON.stringify(body)); if (i >= 0) { q.splice(i, 1); LS.set('zalegle', q); }
+        return netRefresh(true).then(() => { NET.pos = NET.rows.mies.findIndex(e => e.n === n && e.s === body.wynik); if (daily) NET.tab = 'dzien'; if (NET.pos === 0) { liveRecord(n, body.wynik); rank = LEGEND; makeShare(); toasts.push({ title: 'LEGENDA ZAKŁADU', str: prevLegend === n ? 'DALEJ JESTEŚ LEGENDĄ!' : 'JESTEŚ NOWĄ LEGENDĄ!', sub: 'cała hala dostała komunikat', t: 0, legend: true }); sfx.record(); } liveTrack(); }).catch(() => {});
+      }, () => { NET.fail = true; toasts.push({ title: 'TABLICA WSPÓLNA', str: 'BRAK POŁĄCZENIA', sub: 'wyślę wynik przy następnym uruchomieniu gry', t: 0 }); })
       .then(() => { NET.sending = false; });
   }
   // wyniki, których nie udało się wysłać (brak zasięgu) - ponowna próba po starcie gry
   function sendPending() {
     const q = LS.get('zalegle', []); if (!q.length) return;
     LS.set('zalegle', []);
-    q.reduce((pr, body) => pr.then(() => sbFetch('', { method: 'POST', body: JSON.stringify(body) }).catch(() => { const r = LS.get('zalegle', []); r.push(body); LS.set('zalegle', r.slice(-5)); })), Promise.resolve())
+    q.reduce((pr, body) => pr.then(() => sbPost(body, 2).catch(() => queuePending(body))), Promise.resolve())
       .then(() => netRefresh(true));
   }
   netRefresh(true).then(() => { if (NET.ok) sendPending(); });
