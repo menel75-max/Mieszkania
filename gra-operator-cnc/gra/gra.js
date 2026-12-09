@@ -127,7 +127,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.12';
+  const VERSION = '026.12.13';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -1176,7 +1176,10 @@
     if (vend) {
       vend.x -= dx;
       if (!vend.seen && vend.x < W - 120) { vend.seen = true; say('AUTOMAT Z KAWĄ!', W / 2, 260, '#f2c230'); }
-      if (!vend.done && vend.ph === 'idle' && !P.air && P.x >= vend.x - 190) { vendStart(); updateFx(dt, dx); return; }
+      if (!vend.done && vend.ph === 'idle' && P.x >= vend.x - 190 && countT <= 0) {   // dobiegł: staje przy automacie (bez przeskakiwania)
+        P.y = FEET_Y; P.vy = 0; P.air = false; P.dj = false; P.slide = 0; P.slideQ = false; P.buf = 0;
+        vendStart(); updateFx(dt, dx); return;
+      }
       if (vend.x + vend.w < -260) vend = null;
     }
     for (const sp of specials) {
@@ -5068,7 +5071,7 @@
       ['Koperta z premią:', '+10.'],
       ['Soczewka z maszyny:', 'złap ją w skoku = +2. Jeśli spadnie, stłucze się. Rzadko trafia się ZŁOTA: +20.'],
       ['Gogle noktowizyjne (co 20–50 maszyn):', 'złap w skoku - przez 8 s cała hala w zielonym widoku NVG, bez żadnych przeszkód - tylko włączasz maszyny.'],
-      ['Zepsuty automat z kawą (od 30 maszyn):', 'operator sam przy nim staje. Stukaj szybko: po 5 stuknięciach leci kawa (+1, turbo jak zwykła kawa). Stukaj dalej do 14 = 3 kawy naraz (+3). Za wolno - automat zjada monetę.'],
+      ['Zepsuty automat z kawą (od 30 maszyn):', 'nie przeskoczysz - operator sam przy nim staje. Stukaj szybko: po 5 stuknięciach leci kawa (+1, turbo jak zwykła kawa). Stukaj dalej do 14 = 3 kawy naraz (+3). Za wolno - automat zjada monetę.'],
       ['Kontrola soczewki (przy budzie):', 'budę z krzesłem zwykle przeskakujesz, ale co 3.–4. raz operator siada do kontroli: lampa, pędzelek, lupa 8×, w 12 s wskaż rysy, odpryski i matowe plamy. Wada +2, pomyłka −1. Przeoczona wada = reklamacja od kierownika (−3).']]],
     ['CO CIĘ SPOTKA NA ZMIANIE (2/2)', [
       ['Kałuża chłodziwa:', 'przez 4 s ślizgasz się i biegniesz szybciej.'],
