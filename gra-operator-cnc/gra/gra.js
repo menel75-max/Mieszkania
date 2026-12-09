@@ -127,7 +127,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.25';
+  const VERSION = '026.12.26';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -2063,11 +2063,11 @@
       .then(() => { NET.busy = false; });
   }
   function netSend(n) {
-    NET.pos = -1; NET.sending = true;
+    NET.pos = -1; NET.sending = true; const prevLegend = legendName();
     const body = { imie: n.slice(0, 16), wynik: Math.max(0, Math.min(5000, score | 0)), maszyny: Math.max(0, Math.min(5000, started | 0)), postac: female ? 'k' : 'm', wyzwanie: daily ? today() : null };
     sbFetch('', { method: 'POST', body: JSON.stringify(body) })
       .then(() => netRefresh(true))
-      .then(() => { NET.pos = NET.rows.mies.findIndex(e => e.n === n && e.s === body.wynik); if (daily) NET.tab = 'dzien'; if (NET.pos === 0) { liveRecord(n, body.wynik); rank = LEGEND; makeShare(); } liveTrack(); })
+      .then(() => { NET.pos = NET.rows.mies.findIndex(e => e.n === n && e.s === body.wynik); if (daily) NET.tab = 'dzien'; if (NET.pos === 0) { liveRecord(n, body.wynik); rank = LEGEND; makeShare(); toasts.push({ title: 'LEGENDA ZAKŁADU', str: prevLegend === n ? 'DALEJ JESTEŚ LEGENDĄ!' : 'JESTEŚ NOWĄ LEGENDĄ!', sub: 'cała hala dostała komunikat', t: 0, legend: true }); sfx.record(); } liveTrack(); })
       .catch(() => { toasts.push({ title: 'TABLICA WSPÓLNA', str: 'BRAK POŁĄCZENIA', sub: 'wynik zapisany tylko na tym urządzeniu', t: 0 }); })
       .then(() => { NET.sending = false; });
   }
@@ -2104,8 +2104,10 @@
     }
     if (d.event === 'broadcast' && d.payload && d.payload.event === 'rekord') {
       const r = d.payload.payload || {}, n = String(r.imie || '').toUpperCase().slice(0, 12); if (!n) return;
-      toasts.push({ title: 'REKORD', str: n + ' NA 1. MIEJSCU!', sub: 'wynik ' + (r.wynik | 0) + (r.all ? ' - rekord wszech czasów!' : ' - tablica miesiąca'), t: 0 }); sfx.record();
-      speak('Uwaga! ' + capName(n) + (r.k ? ' właśnie wskoczyła' : ' właśnie wskoczył') + ' na pierwsze miejsce!', 'boss', false, true);
+      const again = legendName() === n;          // ta sama osoba poprawia swój wynik na 1. miejscu
+      toasts.push({ title: again ? 'LEGENDA ZAKŁADU' : 'NOWA LEGENDA ZAKŁADU!', str: again ? n + ' POPRAWIA WYNIK!' : n + (r.k ? ' ZOSTAŁA LEGENDĄ!' : ' ZOSTAŁ LEGENDĄ!'), sub: 'wynik ' + (r.wynik | 0) + ' - 1. miejsce w miesiącu' + (r.all ? ', rekord wszech czasów!' : ''), t: 0, legend: true }); sfx.record();
+      if (state === 'play' && !again) news = { str: 'NOWA LEGENDA: ' + n, icon: 'ui/glowa_korona', big: true, t: 0, dur: 3.2 };
+      speak('Uwaga, komunikat na hali! ' + capName(n) + (again ? ' poprawia wynik i dalej jest Legendą Zakładu!' : (r.k ? ' została' : ' został') + ' nową Legendą Zakładu!'), 'boss', false, true);
       NET.at = -1e9; netRefresh(true);
     }
   }
@@ -3283,7 +3285,7 @@
   // ------------------------------------------------------------ zepsuty automat z kawą (od 30 maszyn, co 18-26 maszyn)
   // operator staje przy automacie; kawa nie leci, dopóki nie postukasz (5 stuknięć). Kto stuka dalej jak szalony (14+), dostaje 3 kawy naraz.
   const VEND_K = 1.14;                      // automat wysokości maszyn polerskich (~470 px; kształt w jednostkach 210x410)
-  const VEND_W = 210, VEND_H = 410, VEND_WAIT = 4, VEND_POUR = 1.7, VEND_GO = 5, VEND_MAX = 14;
+  const VEND_W = 210, VEND_H = 410, VEND_WAIT = 4, VEND_POUR = 1.2, VEND_GO = 5, VEND_MAX = 14;
   function vendNew(x) { return { x, w: VEND_W * VEND_K, h: VEND_H * VEND_K, ph: 'idle', t: 0, taps: 0, shk: 0, res: -1, seen: false, done: false, cups: [] }; }
   function vendStart() {
     const v = vend; v.ph = 'wait'; v.t = 0; v.taps = 0;
@@ -5293,7 +5295,7 @@
     { name: 'STANOWISKA', sub: 'RSP, automat, kontrola', col: ['#7a5bc0', '#4a3480'], anim: 'rsp', items: [
       ['RSP 20 (co 10–16 maszyn):', 'operator staje sam. Stuknij 3× w ekran (każde wrzeciono +1), 3 szybkie w 1 s = +2.'],
       ['Pad polerski:', 'zużyty wymieniasz od razu po dobiegnięciu. 9–10 pkt = 4 uruchomienia, 6–8 = 3, 4–5 = 2, mniej = 1.'],
-      ['Automat z kawą (od 30):', 'staje sam. 5 stuknięć = kawa (+1), dalej do 14 = 3 kawy (+3). Za wolno - zjada monetę.'],
+      ['Automat z kawą (od 30):', 'staje sam. 5 stuknięć = kawa (+1). W ciągu 1,2 s nalewania dostukaj do 14 = 3 kawy (+3). Za wolno - zjada monetę.'],
       ['Kontrola soczewki:', 'co 3.–4. budę siadasz do lampy. W 12 s wskaż rysy i plamy: wada +2, pomyłka −1, przeoczona −3.'],
       ['Buda z krzesłem:', 'gdy nie ma kontroli - po prostu przeskocz krzesło.']] },
     { name: 'LUDZIE NA HALI', sub: 'kto ci przeszkadza', col: ['#c04a2a', '#7a2a14'], anim: 'ludzie', items: [
@@ -5852,6 +5854,21 @@
   function drawToasts(dt) {
     const tt = toasts[0]; if (!tt) return;
     tt.t += dt;
+    if (tt.legend) {                                 // komunikat o Legendzie Zakładu: złota, większa plansza z koroną
+      const D = 4.5, p = tt.t < 0.35 ? easeOut(tt.t / 0.35) : 1, y = 175 - (1 - p) * 120, bt = performance.now() / 1000;
+      ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, (D - tt.t) / 0.4));
+      const g = ctx.createLinearGradient(0, y - 75, 0, y + 75); g.addColorStop(0, '#f6d14a'); g.addColorStop(1, '#b07d10');
+      ctx.fillStyle = g; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(W / 2 - 420, y - 75, 840, 150, 22) : ctx.rect(W / 2 - 420, y - 75, 840, 150); ctx.fill(); ctx.stroke();
+      for (let i = 0; i < 8; i++) { const q = (bt * 0.6 + i / 8) % 1, a = i * 0.785; ctx.save(); ctx.globalAlpha *= 1 - q; outlined('★', W / 2 - 330 + Math.cos(a) * (20 + q * 50), y + Math.sin(a) * (14 + q * 40), 16 + q * 10, '#fff8d0'); ctx.restore(); }
+      const ca = IMG['ui/glowa_korona']; if (ca) { const k = 96 / Math.max(ca.w, ca.h), bob = Math.sin(bt * 4) * 5; ctx.drawImage(sprite('ui/glowa_korona', k), W / 2 - 330 - ca.w * k / 2, y - ca.h * k / 2 + bob, ca.w * k, ca.h * k); }
+      outlined(tt.title, W / 2 + 60, y - 42, 30, '#ffffff');
+      outlined(tt.str, W / 2 + 60, y + 4, 40, '#ffffff');
+      ctx.font = 'bold 22px Arial, sans-serif'; ctx.fillStyle = '#3a2806'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tt.sub, W / 2 + 60, y + 48, 700);
+      ctx.restore();
+      if (tt.t > D) toasts.shift();
+      return;
+    }
     const y = 150 + (tt.t < 0.3 ? -80 * (1 - easeOut(tt.t / 0.3)) : 0);
     ctx.globalAlpha = Math.min(1, (3.2 - tt.t) / 0.3);
     ctx.fillStyle = 'rgba(27,23,20,0.9)'; ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 4;
@@ -6451,7 +6468,7 @@
     set nextObs(v) { nextObs = v; }, dbgSmoke() { smokeAt = 0; }, set dust(v) { dust = v; }, set lensT(v) {},
     get helpOpen() { return helpOpen; }, openHelp, set helpPage(v) { helpPage = v; }, set helpCat(v) { helpCat = v; helpPage = 0; }, get helpCat() { return helpCat; },
     setPause, pressBtn, startGame, get stateObj() { return { state }; },
-    dbgPause(k) { startPause(k); }, set menuPage(v) { menuPage = v; menuPageT = 0; }, get menuPage() { return menuPage; }, liveFake(n) { LIVE.ok = true; LIVE.who = new Map(); LIVE.fem = new Map(); for (let i = 0; i < n; i++) { LIVE.who.set('f' + i, ['ADAM', 'KASIA', 'ZBYCH', 'OLA', 'MIREK', 'EWA', 'JANEK', 'BOGDAN', 'ANIA'][i % 9]); LIVE.fem.set('f' + i, i % 2); } }, addGraf(x, v) { photos.push({ x, rot: -2, graf: true, v: v || 0, y: 440, p: 0, snd: 0 }); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get vend() { return vend; }, get buda() { return buda; }, get szl() { return szl; }, get palacz() { return palacz; }, palaczNew() { palaczNew(); }, set nextItem(v) { nextItem = v; }, set szlIn(v) { szlIn = v; }, set budaIn(v) { budaIn = v; }, spawnVend(dx) { vend = vendNew(P.x + (dx || 600)); }, get lk() { return lk; }, set lkAt(v) { lkAt = v; }, get lkAt() { return lkAt; }, get lkBad() { return lkBad; }, set lkBadAt(v) { if (lkBad) lkBad.at = v; }, startLens() { startLens(); }, lkDown(x, y, tch) { lkDown(x, y, tch, 1); }, lkMove(x, y) { lkMove(x, y, 1); }, lkUp() { lkUp(1); }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, get padRuns() { return padRuns; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
+    dbgPause(k) { startPause(k); }, pushToast(o) { toasts.push(o); }, set menuPage(v) { menuPage = v; menuPageT = 0; }, get menuPage() { return menuPage; }, liveFake(n) { LIVE.ok = true; LIVE.who = new Map(); LIVE.fem = new Map(); for (let i = 0; i < n; i++) { LIVE.who.set('f' + i, ['ADAM', 'KASIA', 'ZBYCH', 'OLA', 'MIREK', 'EWA', 'JANEK', 'BOGDAN', 'ANIA'][i % 9]); LIVE.fem.set('f' + i, i % 2); } }, addGraf(x, v) { photos.push({ x, rot: -2, graf: true, v: v || 0, y: 440, p: 0, snd: 0 }); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get vend() { return vend; }, get buda() { return buda; }, get szl() { return szl; }, get palacz() { return palacz; }, palaczNew() { palaczNew(); }, set nextItem(v) { nextItem = v; }, set szlIn(v) { szlIn = v; }, set budaIn(v) { budaIn = v; }, spawnVend(dx) { vend = vendNew(P.x + (dx || 600)); }, get lk() { return lk; }, set lkAt(v) { lkAt = v; }, get lkAt() { return lkAt; }, get lkBad() { return lkBad; }, set lkBadAt(v) { if (lkBad) lkBad.at = v; }, startLens() { startLens(); }, lkDown(x, y, tch) { lkDown(x, y, tch, 1); }, lkMove(x, y) { lkMove(x, y, 1); }, lkUp() { lkUp(1); }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, get padRuns() { return padRuns; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
 
   resize();
   loadAssets().then(() => {
