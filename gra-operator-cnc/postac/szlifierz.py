@@ -45,8 +45,8 @@ def grey_stubble():
     return "".join(out)
 
 
-def head(center, rot, mood):
-    """mood: 'focus' (patrzy w dół na nóż) albo 'shout' (krzyczy do gracza)."""
+def head(center, rot, mood, stubble=True):
+    """mood: 'focus' (patrzy w dół na nóż), 'shout' (krzyczy), 'smoke' (pali, oczy przymknięte), 'ask' (pyta: jaramy?)."""
     x, y = center
     s = f'<g transform="translate({x:.1f},{y:.1f}) rotate({rot:.1f})">'
     # siwy wianuszek z tyłu głowy (łysy na czubku)
@@ -56,7 +56,8 @@ def head(center, rot, mood):
     s += (f'<path d="M -56,-56 C -48,-112 46,-116 60,-56 C 68,-26 70,8 64,34 '
           f'C 56,66 20,80 -10,74 C -42,68 -62,42 -64,2 C -64,-24 -62,-40 -56,-56 Z" '
           f'fill="{SKIN}" stroke="{INK}" stroke-width="{W}" stroke-linejoin="round"/>')
-    s += grey_stubble()
+    if stubble:
+        s += grey_stubble()
     # połysk łysiny i piegi
     s += (f'<path d="M -22,-96 C -8,-104 12,-104 24,-98" fill="none" stroke="#fff" stroke-width="6" '
           f'stroke-linecap="round" opacity=".7"/>'
@@ -71,7 +72,20 @@ def head(center, rot, mood):
     s += (f'<path d="M -8,{fh} q 30,-8 60,0 M -2,{fh-12} q 24,-7 48,0 M 4,{fh-24} q 18,-5 34,0" fill="none" '
           f'stroke="{SKIN_D}" stroke-width="2.8" stroke-linecap="round"/>')
     # oczy
-    if mood == "focus":
+    if mood == "smoke":      # przymknięte z błogości
+        s += (f'<ellipse cx="16" cy="-16" rx="11" ry="10" fill="#fff" stroke="{INK}" stroke-width="{W-1}"/>'
+              f'<ellipse cx="44" cy="-14" rx="9" ry="9" fill="#fff" stroke="{INK}" stroke-width="{W-1}"/>'
+              f'<circle cx="19" cy="-11" r="4" fill="{INK}"/><circle cx="46" cy="-9" r="4" fill="{INK}"/>'
+              f'<path d="M 4,-13 C 6,-30 26,-30 28,-13 Z M 34,-11 C 36,-26 52,-26 54,-11 Z" fill="{SKIN}" '
+              f'stroke="{INK}" stroke-width="{W-2}" stroke-linejoin="round"/>'
+              f'<path d="M 2,-40 Q 16,-46 30,-38 M 34,-38 Q 48,-44 60,-36" fill="none" stroke="{GREY_D}" stroke-width="6" stroke-linecap="round"/>')
+    elif mood == "ask":      # jedna brew w górze, patrzy na operatora
+        s += (f'<ellipse cx="16" cy="-18" rx="12" ry="13" fill="#fff" stroke="{INK}" stroke-width="{W-1}"/>'
+              f'<ellipse cx="44" cy="-16" rx="10" ry="12" fill="#fff" stroke="{INK}" stroke-width="{W-1}"/>'
+              f'<circle cx="22" cy="-16" r="4.5" fill="{INK}"/><circle cx="49" cy="-14" r="4.5" fill="{INK}"/>'
+              f'<path d="M 34,-28 C 36,-34 52,-34 54,-26 L 54,-22 L 34,-24 Z" fill="{SKIN}" stroke="{INK}" stroke-width="{W-2}" stroke-linejoin="round"/>'
+              f'<path d="M 0,-46 Q 14,-60 30,-46 M 34,-36 L 60,-34" fill="none" stroke="{GREY_D}" stroke-width="6" stroke-linecap="round"/>')
+    elif mood == "focus":
         s += (f'<ellipse cx="16" cy="-16" rx="11" ry="10" fill="#fff" stroke="{INK}" stroke-width="{W-1}"/>'
               f'<ellipse cx="44" cy="-14" rx="9" ry="9" fill="#fff" stroke="{INK}" stroke-width="{W-1}"/>'
               f'<circle cx="21" cy="-11" r="4" fill="{INK}"/><circle cx="48" cy="-9" r="4" fill="{INK}"/>'
@@ -91,7 +105,23 @@ def head(center, rot, mood):
           f'<path d="M 4,0 Q 16,9 28,0 M 36,2 Q 46,9 54,2" fill="none" stroke="{SKIN_D}" stroke-width="3" stroke-linecap="round"/>'
           f'<path d="M 46,28 Q 36,42 42,58 M 2,36 q -4,12 2,22" fill="none" stroke="{SKIN_D}" stroke-width="2.8" stroke-linecap="round"/>')
     # usta
-    if mood == "focus":
+    if mood == "smoke":
+        s += (f'<path d="M 18,48 C 28,44 40,46 50,46" fill="none" stroke="{INK}" stroke-width="4.5" stroke-linecap="round"/>'
+              # pet w kąciku ust
+              f'<g transform="translate(44,46) rotate(10)">'
+              f'<rect x="0" y="-3.5" width="26" height="7" fill="#fff" stroke="{INK}" stroke-width="2.5"/>'
+              f'<rect x="0" y="-3.5" width="8" height="7" fill="#d98b3a" stroke="{INK}" stroke-width="2.5"/>'
+              f'<rect x="24" y="-3.5" width="4" height="7" fill="#e05a2a" stroke="{INK}" stroke-width="2.5"/></g>')
+    elif mood == "ask":
+        s += (f'<path d="M 22,40 C 30,34 46,36 50,44 C 50,56 42,62 34,62 C 26,62 20,52 22,40 Z" fill="#5a1717" '
+              f'stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
+              f'<path d="M 28,58 q 6,-5 14,0" fill="#d45a5a"/>'
+              # pet przyklejony do wargi
+              f'<g transform="translate(46,48) rotate(32)">'
+              f'<rect x="0" y="-3.5" width="24" height="7" fill="#fff" stroke="{INK}" stroke-width="2.5"/>'
+              f'<rect x="0" y="-3.5" width="8" height="7" fill="#d98b3a" stroke="{INK}" stroke-width="2.5"/>'
+              f'<rect x="22" y="-3.5" width="4" height="7" fill="#e05a2a" stroke="{INK}" stroke-width="2.5"/></g>')
+    elif mood == "focus":
         s += (f'<path d="M 16,48 C 26,44 40,44 52,50" fill="none" stroke="{INK}" stroke-width="4.5" stroke-linecap="round"/>'
               # język w kąciku ust z wysiłku
               f'<path d="M 50,49 c 8,0 12,6 6,10 c -4,2 -8,-2 -8,-6" fill="#d45a5a" stroke="{INK}" stroke-width="2.5"/>')
@@ -223,11 +253,41 @@ def grinder():
     return svg("".join(o), "Szlifierka stołowa przykręcona do stołu", 640, 600)
 
 
+def pose_lean(mood):
+    """Palacz oparty plecami o maszynę (maszyna z lewej, za plecami; gra go odbija, żeby patrzył w lewo).
+    Jedna noga zgięta, stopa oparta o maszynę; ręka przy ustach (smoke) albo wyciągnięta w geście 'chodź' (ask)."""
+    hip, rot = (192, 396), -7
+    hr = -4 if mood == "smoke" else 4
+    SB, SF = g.tf(hip, rot, (-18, -116)), g.tf(hip, rot, (34, -112))
+    b = g.shadow(205, 80)
+    # tylna ręka: dłoń na biodrze, łokieć do tyłu
+    b += g.arm(SB, (SB[0] - 34, SB[1] + 52), (hip[0] - 18, hip[1] - 18), "fist")
+    # noga zgięta, stopa płasko na maszynie za plecami
+    b += g.leg((176, 410), (226, 470), (150, 488), 96)
+    b += g.torso(hip, rot)
+    b += g.leg((214, 410), (212, 482), (210, 548), 0)
+    b += g.neck_collar(hip, rot)
+    hc = g.head_on_neck(hip, rot, hr)
+    b += head(hc, hr, mood, stubble=False)
+    if mood == "smoke":
+        # dłoń przy ustach (papieros w kąciku ust), dym
+        a = math.radians(hr)
+        mx, my = hc[0] + 40*math.cos(a) - 48*math.sin(a), hc[1] + 40*math.sin(a) + 48*math.cos(a)
+        b += g.arm(SF, (SF[0] + 56, SF[1] + 62), (mx + 30, my + 26), "limp")
+    else:
+        # ręka wyciągnięta do przodu z paczką gestem "częstuj się"
+        hand = (SF[0] + 120, SF[1] + 30)
+        b += g.arm(SF, (SF[0] + 60, SF[1] + 46), hand, "open")
+    return svg(b, "Palacz oparty o maszynę - " + ("pali" if mood == "smoke" else "jaramy?"))
+
+
 if __name__ == "__main__":
     files = {
         "szlifierz1.svg": pose_grind(0),
         "szlifierz2.svg": pose_grind(1),
         "szlifierz_krzyczy.svg": pose_shout(),
+        "palacz.svg": pose_lean("smoke"),
+        "palacz_pyta.svg": pose_lean("ask"),
     }
     for name, s in files.items():
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:

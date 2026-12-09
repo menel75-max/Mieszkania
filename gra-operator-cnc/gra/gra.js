@@ -127,7 +127,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.19';
+  const VERSION = '026.12.20';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -743,6 +743,13 @@
   // łysy szlifierz ostrzący nóż (ozdobnik): odwraca się do przebiegającego operatora i rzuca tekstem
   const SZL_LINES = ['Motyla noga!', 'Kurde blaszka!', 'Kurza stopa!', 'Kurna chata!', 'Do jasnej Anielki!', 'Ja cię chromolę!'];
   const SZL_W = 640;
+  // palacz oparty o maszynę: pojawia się razem z paczką fajek, przestaje palić i pyta zachrypniętym głosem "Jaramy?"
+  let palacz = null;
+  function palaczNew() {
+    const m = machines.find(m => { const bx = m.x + m.def.body[0] * m.w; return bx > W + 120 && bx < W + 1900 && m.boss < 0; });
+    if (m && !palacz) palacz = { m, t: 0, ask: false, askT: 0 };
+  }
+  const palaczFx = o => o.m.x + o.m.def.body[0] * o.m.w - 62 * S;   // stopy: plecy i podeszwa przy lewej ścianie maszyny
   const rspNear = () => rsps.some(r => !r.done && r.x < W + 1700) || (!!vend && !vend.done && vend.x < W + 1700) || (!!buda && buda.x + buda.w > P.x - 150 && buda.x < W + 1700);
   // przejście przez halę (w poprzek drogi operatora): sprzątaczka z mopem, kierownik z wycieczką, kolega ze skrzynką soczewek.
   // Trzeba przytrzymać palec (operator stoi), aż przejdą. Wbiegniesz w nich - kara, przepuścisz - +2.
@@ -771,7 +778,7 @@
     env = null; envAt = lrint(60, 110); envDone = false; mietek = null; nextMietekAt = lrint(25, 45); duet = null; nextDuetAt = lrint(40, 70);
     news = null; lastNewsT = -99; donutPending = false; G = { cigs: 0, sleeps: 0, caught: 0, donuts: 0, env: 0, maxStreak: 0, lost: 0, missed: 0 };
     clockMin = 360; rank = ''; shareFile = null; boardPos = -1; NET.pos = -1; passedNames = new Set(); quiz = null; quizDue = false; countT = 0; cards = null; ups = {}; hurtA = 0; hitStop = 0;
-    oplAt = lrint(12, 22); oplDone = false; nyDone = false; nyT = 0; rsps = []; rspIn = lrint(10, 16); rspCur = null; vend = null; vendIn = lrint(4, 8); buda = null; budaIn = lrint(6, 10); szl = null; szlIn = lrint(4, 7); cross = null; bumpT = 0; crossIn = lrint(8, 12); crossLast = ''; holdStop = false; padWear = PAD_WEAR0; padRuns = 3; lk = null; lkAt = lrint(2, 3); lkBad = null; pad = null; padTop = false; padSeen = false; padCray = -1;
+    oplAt = lrint(12, 22); oplDone = false; nyDone = false; nyT = 0; rsps = []; rspIn = lrint(10, 16); rspCur = null; vend = null; vendIn = lrint(4, 8); buda = null; budaIn = lrint(6, 10); palacz = null; szl = null; szlIn = lrint(4, 7); cross = null; bumpT = 0; crossIn = lrint(8, 12); crossLast = ''; holdStop = false; padWear = PAD_WEAR0; padRuns = 3; lk = null; lkAt = lrint(2, 3); lkBad = null; pad = null; padTop = false; padSeen = false; padCray = -1;
     audit = null; auditAt = lrint(55, 85); power = null; powerAt = lrint(28, 45); puddles = []; nextPuddleAt = lrint(18, 30); slipT = 0; lens = null;
     shiftNo = 0; shiftMul = 1; shiftStart = { started: 0, missed: 0, streak: 0, score: 0 }; lastHit = ''; lastHitAt = ''; protocol = [];
     rush = null; rushAt = lrint(32, 50); prez = null; prezAt = lrint(70, 85); prezDone = false; dust = null; smokeAt = lrint(24, 40);
@@ -807,7 +814,7 @@
     if (--vendIn <= 0) {
       if (state === 'play' && started >= COFFEE_AT && !vend && !cross && !prez && !audit && !rush && !power && nvgT <= 0 && !specials.length && !due && !rspNear()) {
         vend = vendNew(x + 150); vendIn = lrint(18, 26);
-        return x + 150 + VEND_W + lrnd(450, 750);
+        return x + 150 + VEND_W * VEND_K + lrnd(450, 750);
       }
       vendIn = 2;
     }
@@ -1135,7 +1142,8 @@
     const washTarget = machines.some(m => { const b0 = m.x + m.def.body[0] * m.w; return b0 > W + 560 && b0 < W + 1100; });
     if (due && roadClear && !rspNear() && !crossNear() && (due === 'spi' || washTarget)) {
       const key = due === 'spi' ? 'ui/materac' : 'ui/karczer', a = IMG[key], k = due === 'spi' ? S * MAT_K : S * KARCHER_K;
-      specials.push({ kind: due, key, x: W + 60, w: a.w * k, h: a.h * k, k });
+      const kx = due === 'spi' ? MAT_SHORT : 1;
+      specials.push({ kind: due, key, x: W + 60, w: a.w * k * kx, h: a.h * k, k, kx });
       if (due === 'spi') { night = true; nextSleepAt = (Math.floor(passed / NIGHT_AT) + 1) * NIGHT_AT; say('ŚWIATŁA GASNĄ...', W / 2, 260, '#bcd0ff'); }
       else { nextWashAt = passed + lrint(20, 30); say('KARCZER!', W / 2, 260, '#f2c230'); }
       if (nextWashAt <= nextSleepAt && nextWashAt > nextSleepAt - 8) nextWashAt = nextSleepAt + lrint(8, 14);   // nie tuż przed materacem
@@ -1225,7 +1233,7 @@
       if (nextItem <= 0 && !items.length && !P.treat) {
         const kawa = started >= COFFEE_AT && chain < COFFEE_CHAIN && lr() < 0.65;
         const key = kawa ? cupKey() : 'ui/paczka_papierosow', a = IMG[key];
-        if (!kawa) sfx.pigeon();
+        if (!kawa) { sfx.pigeon(); palaczNew(); }
         items.push({ kind: kawa ? 'kawa' : 'pali', key, x: W + 60, w: a.w * ITEM_S, h: a.h * ITEM_S, ph: Math.random() * 6 });
         nextItem = lrnd(5, 9);
         if (!seenItem[kawa ? 1 : 0]) { seenItem[kawa ? 1 : 0] = true; say(kawa ? 'KAWA!' : 'FAJKI!', W - 260, 300, '#f2c230'); }
@@ -1852,7 +1860,7 @@
   if (hasTts) { pickVoice(); speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', pickVoice); }
   // who: '' radiowęzeł, 'boss' kierownik (nisko, wrzaskliwie), 'gz' Grażyna (wysoko), 'mietek' (szybko, z werwą)
   // queue = nie przerywa poprzedniej kwestii
-  const VOICES = { '': [1.05, 0.8], boss: [1.2, 0.45], gz: [1.1, 1.6], mietek: [1.3, 0.7], audyt: [0.9, 0.6], op: [1.15, 0.9], opk: [1.15, 1.35], prezes: [0.85, 0.3], wariat: [1.5, 1.4], szl: [1.1, 0.5] };
+  const VOICES = { '': [1.05, 0.8], boss: [1.2, 0.45], gz: [1.1, 1.6], mietek: [1.3, 0.7], audyt: [0.9, 0.6], op: [1.15, 0.9], opk: [1.15, 1.35], prezes: [0.85, 0.3], wariat: [1.5, 1.4], szl: [1.1, 0.5], palacz: [0.8, 0.1] };
   const OPV = () => female ? 'opk' : 'op';
   // low = mało ważne (okrzyk przy maszynie): nie przerywa, gdy ktoś już mówi
   // lektor: kwestia, która zaczęła się pierwsza, wybrzmiewa do końca - kolejne w tym czasie są pomijane
@@ -3227,8 +3235,9 @@
   }
   // ------------------------------------------------------------ zepsuty automat z kawą (od 30 maszyn, co 18-26 maszyn)
   // operator staje przy automacie; kawa nie leci, dopóki nie postukasz (5 stuknięć). Kto stuka dalej jak szalony (14+), dostaje 3 kawy naraz.
+  const VEND_K = 1.25;                      // automat rysowany większy (kształt w jednostkach 210x410)
   const VEND_W = 210, VEND_H = 410, VEND_WAIT = 4, VEND_POUR = 1.7, VEND_GO = 5, VEND_MAX = 14;
-  function vendNew(x) { return { x, w: VEND_W, h: VEND_H, ph: 'idle', t: 0, taps: 0, shk: 0, res: -1, seen: false, done: false, cups: [] }; }
+  function vendNew(x) { return { x, w: VEND_W * VEND_K, h: VEND_H * VEND_K, ph: 'idle', t: 0, taps: 0, shk: 0, res: -1, seen: false, done: false, cups: [] }; }
   function vendStart() {
     const v = vend; v.ph = 'wait'; v.t = 0; v.taps = 0;
     startPause('automat');
@@ -3283,10 +3292,12 @@
     ctx.restore();
   }
   function drawVend(v, t) {
-    const sx = v.shk > 0 ? Math.sin(v.shk * 120) * 7 : 0, x = v.x + sx, y = MACH_BASE_Y - v.h, w = v.w, h = v.h;
+    const sx = v.shk > 0 ? Math.sin(v.shk * 120) * 7 : 0, x = v.x + sx, y = MACH_BASE_Y - VEND_H;
+    let w = VEND_W, h = VEND_H;
     const active = pauseT > 0 && pauseKind === 'automat' && (v.ph === 'wait' || v.ph === 'pour' || v.ph === 'end');
     ctx.save();
-    ctx.fillStyle = 'rgba(27,23,20,0.25)'; ctx.beginPath(); ctx.ellipse(v.x + w / 2, MACH_BASE_Y + 4, w * 0.6, 14, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(27,23,20,0.25)'; ctx.beginPath(); ctx.ellipse(v.x + v.w / 2, MACH_BASE_Y + 4, v.w * 0.6, 14, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.translate(v.x, MACH_BASE_Y); ctx.scale(VEND_K, VEND_K); ctx.translate(-v.x, -MACH_BASE_Y);   // większy automat, stoi na podłodze
     ctx.translate(x + w / 2, MACH_BASE_Y); ctx.rotate(sx * 0.003); ctx.translate(-(x + w / 2), -MACH_BASE_Y);
     // obudowa
     ctx.fillStyle = '#9b2420'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 6;
@@ -3333,6 +3344,7 @@
       }
     }
     ctx.restore();
+    w = v.w; h = v.h;
     for (const c of v.cups) if (v.ph === 'end') drawCup(c.x, c.y, 0.9, 1);
     if (!active || v.ph === 'end') return;
     // miernik stuknięć z progami
@@ -3527,7 +3539,7 @@
 
   // śpiący leży na materacu (obrazek 660x250: głowa po lewej, plecy ok. y=232)
   function sleepPos() {
-    const m = specials.find(sp => sp.kind === 'spi') || { x: P.x - 120, w: 726 * S * MAT_K }, mk = S * MAT_K;
+    const m = specials.find(sp => sp.kind === 'spi') || { x: P.x - 120, w: 726 * S * MAT_K * MAT_SHORT }, mk = S * MAT_K;
     // operator leży na środku (większego) materaca, na jego powierzchni
     return { x: m.x - 28 + (m.w - 726 * S) / 2, y: FEET_Y + 6 - 150 * mk + 40 * mk - 226 * S + 50, mx: m.x };
   }
@@ -3746,7 +3758,7 @@
     if (r.stop >= 3) { r.tap = el - r.t1; pauseT = Math.min(pauseT, 0.45); }   // chwila, żeby zobaczyć trzecie wrzeciono, i w drogę
   }
   // dysza lancy w pozie "myje" (obrazek 420x610, stopy w 205,574)
-  const KARCHER_K = 1.35, MAT_K = 1.3;       // Karczer i materac rysowane większe niż postacie                    // Karczer rysowany większy niż postacie
+  const KARCHER_K = 1.35, MAT_K = 1.3, MAT_SHORT = 0.85;   // materac: o 15% krótszy niż wysoki       // Karczer i materac rysowane większe niż postacie                    // Karczer rysowany większy niż postacie
   const nozzle = () => ({ x: P.x + (400 - 205) * S, y: P.y - (574 - 278) * S });
 
   function updatePause(dt) {
@@ -3867,6 +3879,32 @@
     for (const p of o.sp) { p.t += dt; p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
     o.sp = o.sp.filter(p => p.t < p.life && p.y < 0);
   }
+  function drawPalacz(o, t) {
+    const fx = palaczFx(o), fy = MACH_BASE_Y + 4;
+    if (fx > W + 300 || fx < -300) return;
+    const asking = o.ask && o.askT < 2.6;
+    ctx.fillStyle = 'rgba(0,0,0,0.14)'; ctx.beginPath(); ctx.ellipse(fx, fy - 2, 70, 11, 0, 0, Math.PI * 2); ctx.fill();
+    drawFigure(asking ? 'postac/palacz_pyta' : 'postac/palacz', fx, fy, true, asking ? 0 : Math.sin(t * 1.5) * 1.5);
+    if (!asking) {                                   // dym z papierosa
+      const cx = fx - 92 * S, cy = fy - 380 * S;
+      for (let i = 0; i < 4; i++) {
+        const ph = (t * 0.45 + i / 4) % 1;
+        ctx.fillStyle = `rgba(220,222,225,${0.55 * (1 - ph)})`;
+        ctx.beginPath(); ctx.arc(cx - 10 + Math.sin(ph * 6 + i) * 12, cy - ph * 120, 6 + ph * 16, 0, Math.PI * 2); ctx.fill();
+      }
+    } else {                                         // dymek "JARAMY?"
+      const a = Math.min(1, o.askT * 8, (2.6 - o.askT) * 4), hx = fx - 40 * S, hy = fy - 470 * S;
+      ctx.save(); ctx.globalAlpha = a;
+      ctx.font = '900 34px "Arial Black", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const txt = 'JARAMY?', tw = ctx.measureText(txt).width + 50, bx = hx - tw / 2 - 40, by = hy - 140;
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 5; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, tw, 68, 20) : ctx.rect(bx, by, tw, 68); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bx + tw * 0.6, by + 66); ctx.lineTo(hx + 10, hy - 20); ctx.lineTo(bx + tw * 0.8, by + 66); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillRect(bx + tw * 0.6 + 3, by + 62, tw * 0.2 - 6, 8);
+      ctx.fillStyle = '#1b1714'; ctx.fillText(txt, bx + tw / 2, by + 36);
+      ctx.restore();
+    }
+  }
   function drawSzl(o, t) {
     const fx = o.x + 205 * S, fy = MACH_BASE_Y + 4, turned = o.turn > 0;
     ctx.fillStyle = 'rgba(0,0,0,0.14)'; ctx.beginPath(); ctx.ellipse(fx + 230 * S, fy - 2, 300 * S, 14, 0, 0, Math.PI * 2); ctx.fill();
@@ -3919,6 +3957,12 @@
       particles.push({ x: w.x, y: w.y, vx: rnd(-160, 160), vy: rnd(-260, -60), r: 3, c: '#bfe3f2', life: 0.35, t: 0 }); }
     water = water.filter(w => !w.sp);
     if (szl) updateSzl(dt);
+    if (palacz) {
+      const o = palacz, fx = palaczFx(o); o.t += dt;
+      if (!o.ask && fx < 1050) { o.ask = true; o.askT = 0; speak('Jaramy?', 'palacz', false, true); }
+      if (o.ask) o.askT += dt;
+      if (fx < -260 || !machines.includes(o.m)) palacz = null;
+    }
     for (const t of texts) { t.t += dt; t.y -= (t.lock ? 25 : 60) * dt; t.x -= dx * (t.lock ? 1 : 0.3); }
     texts = texts.filter(t => t.t < (t.lock ? 2.2 : 1.2));
   }
@@ -3935,7 +3979,7 @@
     const txt = MISS_TEXTS[Math.floor(Math.random() * MISS_TEXTS.length)];
     speak(txt, 'boss');
     // najdalsza widoczna maszyna przed operatorem - kierownika widać wtedy najdłużej
-    const ahead = machines.filter(n => n !== missed && n.boss < 0 && !n.duet && n.x + n.def.body[0] * n.w > P.x + 300
+    const ahead = machines.filter(n => n !== missed && n.boss < 0 && !n.duet && !(palacz && palacz.m === n) && n.x + n.def.body[0] * n.w > P.x + 300
       && n.x + n.def.body[0] * n.w < W - 160).pop();
     if (ahead) {
       ahead.boss = 0; ahead.bossSide = -1;
@@ -4325,6 +4369,7 @@
       }
     }
     if (szl && szl.x < W + 60 && szl.x + szl.w > -60) drawSzl(szl, t);
+    if (palacz) drawPalacz(palacz, t);
     drawCrossFloor(t);
     // rozlane chłodziwo na podłodze
     for (const pd of puddles) {
@@ -4372,10 +4417,10 @@
       if (!sp.done) {
         const g = glow(sp.key, sp.k || S);
         ctx.globalAlpha = 0.6 + 0.3 * Math.sin(t * 5);
-        ctx.drawImage(g, sp.x - GLOW_PAD, y - GLOW_PAD, g.width / Q, g.height / Q);
+        ctx.drawImage(g, sp.x - GLOW_PAD, y - GLOW_PAD, g.width / Q * (sp.kx || 1), g.height / Q);
         ctx.globalAlpha = 1;
       }
-      draw(sp.key, sp.x, y, sp.k || S);
+      { const a = IMG[sp.key], k = sp.k || S; ctx.drawImage(sprite(sp.key, k), sp.x, y, a.w * k * (sp.kx || 1), a.h * k); }
       if (sp.kind === 'myje' && pauseT > 0 && pauseKind === 'myje') {
         // wąż od myjki do pistoletu
         const ox = sp.x + 246 * (sp.k || S), oy = y + 232 * (sp.k || S), hx = P.x + (8 - 205) * S, hy = P.y + (600 - 574) * S - 4;
@@ -5919,7 +5964,7 @@
     set nextObs(v) { nextObs = v; }, dbgSmoke() { smokeAt = 0; }, set dust(v) { dust = v; }, set lensT(v) {},
     get helpOpen() { return helpOpen; }, openHelp, set helpPage(v) { helpPage = v; },
     setPause, pressBtn, startGame, get stateObj() { return { state }; },
-    dbgPause(k) { startPause(k); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get vend() { return vend; }, get buda() { return buda; }, get szl() { return szl; }, set szlIn(v) { szlIn = v; }, set budaIn(v) { budaIn = v; }, spawnVend(dx) { vend = vendNew(P.x + (dx || 600)); }, get lk() { return lk; }, set lkAt(v) { lkAt = v; }, get lkAt() { return lkAt; }, get lkBad() { return lkBad; }, set lkBadAt(v) { if (lkBad) lkBad.at = v; }, startLens() { startLens(); }, lkDown(x, y, tch) { lkDown(x, y, tch, 1); }, lkMove(x, y) { lkMove(x, y, 1); }, lkUp() { lkUp(1); }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, get padRuns() { return padRuns; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
+    dbgPause(k) { startPause(k); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get vend() { return vend; }, get buda() { return buda; }, get szl() { return szl; }, get palacz() { return palacz; }, palaczNew() { palaczNew(); }, set nextItem(v) { nextItem = v; }, set szlIn(v) { szlIn = v; }, set budaIn(v) { budaIn = v; }, spawnVend(dx) { vend = vendNew(P.x + (dx || 600)); }, get lk() { return lk; }, set lkAt(v) { lkAt = v; }, get lkAt() { return lkAt; }, get lkBad() { return lkBad; }, set lkBadAt(v) { if (lkBad) lkBad.at = v; }, startLens() { startLens(); }, lkDown(x, y, tch) { lkDown(x, y, tch, 1); }, lkMove(x, y) { lkMove(x, y, 1); }, lkUp() { lkUp(1); }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, get padRuns() { return padRuns; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
 
   resize();
   loadAssets().then(() => {
