@@ -127,7 +127,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.08d';
+  const VERSION = '026.12.09';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -5349,7 +5349,7 @@
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   }
   // zapowiedź aktualizacji: tylko na stronie GitHub (link „Automaty Gang” dostaje nowości wcześniej)
-  const ZAP = { t: Date.parse('2026-12-10T06:00:00+01:00'), txt: 'AKTUALIZACJA 10 GRUDNIA O 6:00 RANO', sub: 'Nowe postacie na hali - przytrzymaj palec, żeby przepuścić!' };
+  const ZAP = { t: Date.parse('2027-01-01T00:00:00+01:00'), txt: 'NOWA WERSJA ' + VERSION + ' JUŻ DOSTĘPNA!', sub: 'Kontrola soczewki w budzie • zepsuty automat z kawą • przejścia przez halę (przytrzymaj palec)' };
   const zapOn = () => (location.hostname.endsWith('github.io') || /[?&]zapowiedz=1/.test(location.search)) && Date.now() < ZAP.t;
   function drawZap(t, y) {
     const w = 1180, x = (W - w) / 2, h = 96, p = 1 + Math.sin(t * 4) * 0.015;
@@ -5362,7 +5362,7 @@
       for (let k = -4; k < 10; k++) { ctx.fillStyle = k % 2 ? '#1b1714' : '#f2c230'; ctx.beginPath(); ctx.moveTo(sx + k * 16, y); ctx.lineTo(sx + k * 16 + 16, y); ctx.lineTo(sx + k * 16 - 24, y + h); ctx.lineTo(sx + k * 16 - 40, y + h); ctx.closePath(); ctx.fill(); }
       ctx.restore();
     }
-    outlined('🔔 ' + ZAP.txt, W / 2, y + 34, 36, Math.floor(t * 2) % 2 ? '#f2c230' : '#ffffff');
+    outlined('🆕 ' + ZAP.txt, W / 2, y + 34, 36, Math.floor(t * 2) % 2 ? '#f2c230' : '#ffffff');
     outlined(ZAP.sub, W / 2, y + 74, 22, '#d8d4cc');
     ctx.restore();
   }
