@@ -127,7 +127,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.14';
+  const VERSION = '026.12.15';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -922,7 +922,7 @@
       if (pauseKind === 'myje' && DUR.myje - pauseT > 0.5) pauseT = Math.min(pauseT, 0.001);   // dość mycia
       return;
     }
-    if (state === 'splash') { state = 'title'; return; }
+    if (state === 'splash') { leaveSplash(); return; }
     if (state === 'title') { state = 'start'; return; }
     if (state === 'start') { state = 'menu'; return; }
     if (state === 'menu') { startGame(false); return; }
@@ -5498,19 +5498,12 @@
   function drawTitle(t) {
     draw('tlo/ekran_tytulowy', 0, 0, 1);
     drawTitleFx(t);
-    { const r = TSND, on = titleSnd;               // włącz dźwięk: melodia gangu, woda z węża, wózek
-      ctx.save(); ctx.globalAlpha = on ? 0.6 : 0.55 + 0.3 * (0.5 + 0.5 * Math.sin(t * 4));
-      ctx.fillStyle = on ? '#2f6b3a' : '#1b1714'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(r.x, r.y, r.w, r.h, 12) : ctx.rect(r.x, r.y, r.w, r.h); ctx.fill(); ctx.stroke();
-      ctx.globalAlpha = 0.95; drawSpeakerIcon(r.x + 12, r.y + 8, on);
-      ctx.font = 'bold 22px Arial, sans-serif'; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.fillText(on ? 'WYCISZ' : 'WŁĄCZ DŹWIĘK', r.x + 74, r.y + r.h / 2 + 1); ctx.restore(); }
     const p = 1 + Math.sin(t * 5) * 0.06;
     // od razu można włączyć dźwięk i pełny ekran: pulsujące żółte ramki wokół przycisków
     { const a = 0.45 + 0.45 * Math.sin(t * 5);
       ctx.save(); ctx.strokeStyle = 'rgba(242,194,48,' + a + ')'; ctx.lineWidth = 5;
       const fr = fsRect();
-      for (const r of (titleSnd ? [] : [TSND]).concat(fsEl() || iosApp ? [] : [fr])) {
+      for (const r of (fsEl() || iosApp || isIPhone ? [] : [fr])) {
         ctx.beginPath(); ctx.roundRect ? ctx.roundRect(r.x - 7, r.y - 7, r.w + 14, r.h + 14, 16) : ctx.rect(r.x - 7, r.y - 7, r.w + 14, r.h + 14); ctx.stroke();
       }
       ctx.restore(); }
@@ -5698,7 +5691,20 @@
     }
   }
 
-  let fsDown = false;
+  let fsDown = false, splashDown = false;
+  // kliknięcie zdjęcia startowego = zgoda na dźwięk i pełny ekran: plansza tytułowa od razu gra i jest na pełnym ekranie
+  function leaveSplash() {
+    if (state !== 'splash') return;
+    audio(); titleSnd = true; if (!musicOn) toggleMusic();
+    state = 'title';
+    if (!fsEl() && fsOk && !isIPhone) {
+      try {
+        const el = document.documentElement, r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' });
+        const lock = () => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* */ } };
+        if (r && r.then) r.then(lock).catch(() => {}); else lock();
+      } catch (e) { /* przeglądarka nie pozwala - gra zostaje w oknie */ }
+    }
+  }
   let btnDown = null;
   const gameXY = e => { const dpr = cv.width / innerWidth; return [(e.clientX * dpr - OX) / Q, (e.clientY * dpr - OY) / Q]; };
   const isDomUi = e => e.target && e.target.closest && e.target.closest('.dom-ui');
@@ -5706,6 +5712,7 @@
     // pełny ekran można włączyć tylko w geście użytkownika: dotyk kończy się na pointerup
     if (fsDown && e.pointerType !== 'mouse') toggleFullscreen();
     fsDown = false;
+    if (splashDown) { splashDown = false; leaveSplash(); }
     if (pad) padUp(e.pointerId);
     if (lk) lkUp(e.pointerId);
     if (holdStop && e.pointerId === holdId) holdStop = false;
@@ -5722,12 +5729,9 @@
     const [gx, gy] = gameXY(e);
     if (helpOpen) { audio(); helpPress(gx, gy); return; }
     if (iosHelp) { iosHelp = false; return; }
-    if (state === 'splash') { audio(); state = 'title'; return; }
+    if (state === 'splash') { splashDown = true; return; }          // przejście na puszczeniu palca (pełny ekran wymaga gestu)
     if (pad && state === 'play' && !paused) { padDown(gx, gy, e.pointerType !== 'mouse', e.pointerId); return; }
     if (lk && state === 'play' && !paused) { lkDown(gx, gy, e.pointerType !== 'mouse', e.pointerId); return; }
-    if (state === 'title' && gx > TSND.x - 10 && gx < TSND.x + TSND.w + 10 && gy > TSND.y - 10 && gy < TSND.y + TSND.h + 10) {
-      audio(); titleSnd = !titleSnd; if (titleSnd && !musicOn) toggleMusic(); return;
-    }
     if (inFs(gx, gy)) { audio(); if (e.pointerType === 'mouse') toggleFullscreen(); else fsDown = true; return; }
     if (paused) {
       if (gx > PAUSE_HELP.x && gx < PAUSE_HELP.x + PAUSE_HELP.w && gy > PAUSE_HELP.y && gy < PAUSE_HELP.y + PAUSE_HELP.h) { openHelp(); return; }
