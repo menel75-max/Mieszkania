@@ -127,7 +127,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.28';
+  const VERSION = '026.12.29';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -2032,7 +2032,8 @@
   function sbFetch(q, opt) {
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const tm = setTimeout(() => { if (ctl) ctl.abort(); }, 8000);
-    const o = Object.assign({ headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' } }, opt || {});
+    // no-store: przeglądarka (np. Opera z oszczędzaniem danych) nie może podać starej, zapamiętanej tablicy
+    const o = Object.assign({ cache: 'no-store', headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' } }, opt || {});
     if (ctl) o.signal = ctl.signal;
     return fetch(SB_URL + q, o).then(r => {
       clearTimeout(tm); if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -2049,29 +2050,45 @@
     }
     return out;
   }
+  // pierwsza dziesiątka RÓŻNYCH graczy: gdy najlepsze wiersze należą do kilku osób, dociąga kolejne strony
+  function topFetch(filter) {
+    const sel = '?select=imie,wynik,postac&order=wynik.desc,created_at.asc' + filter;
+    const go = (off, lim, acc) => sbFetch(sel + '&limit=' + lim + '&offset=' + off).then(rows => {
+      acc = acc.concat(rows || []);
+      if (topOf(acc).length >= 10 || !rows || rows.length < lim || off + lim >= 6000) return topOf(acc);
+      return go(off + lim, 1000, acc);
+    });
+    return go(0, 200, []);
+  }
   function netRefresh(force) {
     if (typeof fetch === 'undefined' || NET.busy || (!force && performance.now() - NET.at < 20000)) return Promise.resolve();
     NET.busy = true; NET.at = performance.now();
     const d = new Date(), m0 = new Date(d.getFullYear(), d.getMonth(), 1).toISOString();
     const w0d = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7), w0 = w0d.toISOString();     // poniedziałek
     const wp = new Date(w0d.getFullYear(), w0d.getMonth(), w0d.getDate() - 7).toISOString(), enc = encodeURIComponent;
-    const sel = '?select=imie,wynik,postac&order=wynik.desc&limit=200';
-    return Promise.all([sbFetch(sel + '&created_at=gte.' + enc(m0)), sbFetch(sel + '&created_at=gte.' + enc(w0)), sbFetch(sel), sbFetch(sel + '&wyzwanie=eq.' + today()),
+    return Promise.all([topFetch('&created_at=gte.' + enc(m0)), topFetch('&created_at=gte.' + enc(w0)), topFetch(''), topFetch('&wyzwanie=eq.' + today()),
       sbFetch('?select=imie,wynik&order=wynik.desc&limit=1&created_at=gte.' + enc(wp) + '&created_at=lt.' + enc(w0))])
-      .then(([a, w, b, c, pw]) => { NET.rows = { mies: topOf(a), tydz: topOf(w), all: topOf(b), dzien: topOf(c) }; NET.crown = pw && pw[0] ? String(pw[0].imie).toUpperCase() : ''; NET.ok = true; })
+      .then(([a, w, b, c, pw]) => { NET.rows = { mies: a, tydz: w, all: b, dzien: c }; NET.crown = pw && pw[0] ? String(pw[0].imie).toUpperCase() : ''; NET.ok = true; })
       .catch(() => {})
       .then(() => { NET.busy = false; });
   }
   function netSend(n) {
-    NET.pos = -1; NET.sending = true; const prevLegend = legendName();
+    NET.pos = -1; NET.sending = true; NET.fail = false; const prevLegend = legendName();
     const body = { imie: n.slice(0, 16), wynik: Math.max(0, Math.min(5000, score | 0)), maszyny: Math.max(0, Math.min(5000, started | 0)), postac: female ? 'k' : 'm', wyzwanie: daily ? today() : null };
     sbFetch('', { method: 'POST', body: JSON.stringify(body) })
       .then(() => netRefresh(true))
       .then(() => { NET.pos = NET.rows.mies.findIndex(e => e.n === n && e.s === body.wynik); if (daily) NET.tab = 'dzien'; if (NET.pos === 0) { liveRecord(n, body.wynik); rank = LEGEND; makeShare(); toasts.push({ title: 'LEGENDA ZAKŁADU', str: prevLegend === n ? 'DALEJ JESTEŚ LEGENDĄ!' : 'JESTEŚ NOWĄ LEGENDĄ!', sub: 'cała hala dostała komunikat', t: 0, legend: true }); sfx.record(); } liveTrack(); })
-      .catch(() => { toasts.push({ title: 'TABLICA WSPÓLNA', str: 'BRAK POŁĄCZENIA', sub: 'wynik zapisany tylko na tym urządzeniu', t: 0 }); })
+      .catch(() => { NET.fail = true; const q = LS.get('zalegle', []); q.push(body); LS.set('zalegle', q.slice(-5)); toasts.push({ title: 'TABLICA WSPÓLNA', str: 'BRAK POŁĄCZENIA', sub: 'wyślę wynik przy następnym uruchomieniu gry', t: 0 }); })
       .then(() => { NET.sending = false; });
   }
-  netRefresh(true);
+  // wyniki, których nie udało się wysłać (brak zasięgu) - ponowna próba po starcie gry
+  function sendPending() {
+    const q = LS.get('zalegle', []); if (!q.length) return;
+    LS.set('zalegle', []);
+    q.reduce((pr, body) => pr.then(() => sbFetch('', { method: 'POST', body: JSON.stringify(body) }).catch(() => { const r = LS.get('zalegle', []); r.push(body); LS.set('zalegle', r.slice(-5)); })), Promise.resolve())
+      .then(() => netRefresh(true));
+  }
+  netRefresh(true).then(() => { if (NET.ok) sendPending(); });
 
   // ------------------------------------------------------------ kto jest na hali (Supabase Realtime: obecność + komunikaty)
   const LIVE_TOPIC = 'realtime:' + ((/[?&]kanal=(\w+)/.exec(location.search) || [])[1] || 'hala');   // ?kanal=... tylko do testów
@@ -6200,11 +6217,11 @@
             outlined(String(best), cx, yy + 184, 42, '#ffffff', 'center');
           }
         } else {
-          const sending = NET.sending, pos = NET.pos >= 0 ? NET.pos : boardPos;
+          const sending = NET.sending, pos = NET.pos >= 0 ? NET.pos : !NET.ok || NET.fail ? boardPos : -1;
           if (sending) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(cx, yy + 72, 30, t * 6, t * 6 + 4.2); ctx.stroke(); }
           else { const b = 1 + Math.sin(t * 3) * 0.06; ctx.save(); ctx.translate(cx, yy + 72); ctx.scale(b, b); outlined(pos >= 0 ? '#' + (pos + 1) : '—', 0, 0, pos >= 0 ? 64 : 48, pos === 0 ? '#f2c230' : '#ffffff'); ctx.restore(); }
           txt('TABLICA', cx, yy + 140, 'bold 18px Arial, sans-serif', 'rgba(255,255,255,0.85)', 'center');
-          const l = sending ? 'wysyłanie...' : NET.pos >= 0 ? 'w tym miesiącu' : boardPos >= 0 ? 'Pracownik Miesiąca' : score > 0 ? 'poza TOP 10' : 'brak wyniku';
+          const l = sending ? 'wysyłanie...' : NET.fail ? 'nie wysłano - brak sieci' : NET.pos >= 0 ? 'w tym miesiącu' : !NET.ok && boardPos >= 0 ? 'na tym urządzeniu' : score > 0 ? 'poza TOP 10' : 'brak wyniku';
           txt(l, cx, yy + 178, 'bold 21px Arial, sans-serif', '#ffffff', 'center', w - 16);
           txt(String(LS.get('imie', '') || 'ANONIM'), cx, yy + 208, 'bold 17px Arial, sans-serif', 'rgba(255,255,255,0.75)', 'center', w - 16);
         }
