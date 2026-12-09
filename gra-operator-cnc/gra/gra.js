@@ -127,7 +127,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.13';
+  const VERSION = '026.12.14';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -708,7 +708,7 @@
   };
 
   // ------------------------------------------------------------ stan gry
-  let state = 'title';          // title (obrazek) | start (instrukcja) | menu (wybór) | play | dying | over
+  let state = 'splash';         // splash (zdjęcie z hali) | title (obrazek) | start (instrukcja) | menu (wybór) | play | dying | over
   let P, machines, obstacles, particles, texts, items, photos, smoke, flying;
   let halfLens = 0, started = 0, boost = 0, coffees = 0, coffeeMul = 1, chain = 0, slowT = 0, gz = null, lastGz = 0, zakazT = 0, flashA = 0,
     fotoDone = false, medalDone = false, hasMedal = false, foto = null, wallFoto = false, nextItem = 0, nextPhoto = 0, pauseT = 0, pauseKind = '', pauseFx = 0;
@@ -922,6 +922,7 @@
       if (pauseKind === 'myje' && DUR.myje - pauseT > 0.5) pauseT = Math.min(pauseT, 0.001);   // dość mycia
       return;
     }
+    if (state === 'splash') { state = 'title'; return; }
     if (state === 'title') { state = 'start'; return; }
     if (state === 'start') { state = 'menu'; return; }
     if (state === 'menu') { startGame(false); return; }
@@ -5450,6 +5451,48 @@
     outlined(ZAP.sub, W / 2, y + 74, 22, '#d8d4cc');
     ctx.restore();
   }
+  // pierwsza plansza: zdjęcie z hali, u góry migający napis (biel i ciepła żółć jak napis i pasy maszyn na zdjęciu)
+  function drawSplash(t) {
+    if (IMG['tlo/start_zdjecie']) draw('tlo/start_zdjecie', 0, 0, 1); else { ctx.fillStyle = '#1b1714'; ctx.fillRect(0, 0, W, H); }
+    const gr = ctx.createLinearGradient(0, 0, 0, 150);
+    gr.addColorStop(0, 'rgba(18,22,24,0.78)'); gr.addColorStop(1, 'rgba(18,22,24,0)');
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, W, 150);
+    const on = Math.floor(t * 1.6) % 2 === 0;
+    ctx.save(); ctx.globalAlpha = on ? 1 : 0.35;
+    outlined('KLIKNIJ, ABY PRZEJŚĆ DALEJ', W / 2, 62, 50, on ? '#f6f4ef' : '#f2c230');
+    ctx.restore();
+  }
+  // iPhone nie ma pełnego ekranu dla stron: instrukcja "Do ekranu początkowego"
+  const isIOS = /iPhone|iPod/.test(navigator.userAgent) || (/iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+  const isIPhone = /iPhone|iPod/.test(navigator.userAgent), iosApp = !!navigator.standalone;
+  const onPages = /github\.io$/.test(location.hostname);
+  let iosHelp = false;
+  function drawIosHelp() {
+    if (!iosHelp) return;
+    ctx.save();
+    ctx.fillStyle = 'rgba(10,12,14,0.88)'; ctx.fillRect(0, 0, W, H);
+    const x = 230, y = 70, w = W - 460, h = 760;
+    ctx.fillStyle = '#26221e'; ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 24) : ctx.rect(x, y, w, h); ctx.fill(); ctx.stroke();
+    outlined('PEŁNY EKRAN NA IPHONIE', W / 2, y + 66, 52, '#f2c230');
+    outlined('Safari na iPhonie nie pozwala stronom włączyć pełnego ekranu.', W / 2, y + 126, 28, '#d8d4cc');
+    outlined('Da się za to dodać grę do ekranu początkowego - wtedy działa jak aplikacja:', W / 2, y + 166, 28, '#d8d4cc');
+    const steps = [
+      onPages ? 'Otwórz grę w Safari (ten adres: automatygang.github.io).' : 'Otwórz w Safari adres: automatygang.github.io',
+      'Stuknij „Udostępnij” - kwadrat ze strzałką w górę (na dole ekranu).',
+      'Przewiń w dół i wybierz „Do ekranu początkowego”, potem „Dodaj”.',
+      'Uruchom grę z nowej ikony na ekranie głównym - bez pasków Safari.',
+      'Obróć telefon poziomo i graj.',
+    ];
+    steps.forEach((s, i) => {
+      const yy = y + 250 + i * 82;
+      ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.arc(x + 90, yy, 28, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#1b1714'; ctx.font = '900 34px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), x + 90, yy + 2);
+      outlined(s, x + 140, yy, 32, '#ffffff', 'left');
+    });
+    if (Math.floor(clock * 2) % 2) outlined('dotknij, żeby zamknąć', W / 2, y + h - 44, 28, '#9aa0a6');
+    ctx.restore();
+  }
   const TSND = { x: 1316, y: 22, w: 260, h: 60 };
   let titleSnd = false;
   function drawTitle(t) {
@@ -5463,6 +5506,14 @@
       ctx.font = 'bold 22px Arial, sans-serif'; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       ctx.fillText(on ? 'WYCISZ' : 'WŁĄCZ DŹWIĘK', r.x + 74, r.y + r.h / 2 + 1); ctx.restore(); }
     const p = 1 + Math.sin(t * 5) * 0.06;
+    // od razu można włączyć dźwięk i pełny ekran: pulsujące żółte ramki wokół przycisków
+    { const a = 0.45 + 0.45 * Math.sin(t * 5);
+      ctx.save(); ctx.strokeStyle = 'rgba(242,194,48,' + a + ')'; ctx.lineWidth = 5;
+      const fr = fsRect();
+      for (const r of (titleSnd ? [] : [TSND]).concat(fsEl() || iosApp ? [] : [fr])) {
+        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(r.x - 7, r.y - 7, r.w + 14, r.h + 14, 16) : ctx.rect(r.x - 7, r.y - 7, r.w + 14, r.h + 14); ctx.stroke();
+      }
+      ctx.restore(); }
     if (zapOn()) drawZap(t, 680);
     ctx.fillStyle = 'rgba(27,23,20,0.55)'; ctx.fillRect(0, 790, W, 110);
     outlined('KLIKNIJ TUTAJ', W / 2, 845, 64 * p, '#f2c230');
@@ -5546,7 +5597,8 @@
     const sx = (Math.random() - 0.5) * k, sy = (Math.random() - 0.5) * k * 0.7;
     ctx.setTransform(Q, 0, 0, Q, OX + sx * Q, OY + sy * Q);
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
-    if (state === 'title') { drawTitle(clock); drawFsButton(); ctx.restore(); requestAnimationFrame(frame); return; }
+    if (state === 'splash') { drawSplash(clock); ctx.restore(); requestAnimationFrame(frame); return; }
+    if (state === 'title') { drawTitle(clock); drawFsButton(); drawIosHelp(); ctx.restore(); requestAnimationFrame(frame); return; }
     drawWorld(clock);
     if (state === 'play' || state === 'dying') drawKlimaFront(clock);
     if (dust && state === 'play') drawDust();
@@ -5593,6 +5645,7 @@
     drawToasts(dt);
     if (paused) drawPaused(clock);
     if (helpOpen) drawHelp(clock); else if (!((pad || lk || quiz || cards) && state === 'play')) drawFsButton();
+    drawIosHelp();
     ctx.restore();
     requestAnimationFrame(frame);
   }
@@ -5608,12 +5661,14 @@
     const d = document, el = d.documentElement;
     try {
       if (fsEl()) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+      else if (isIPhone && !iosApp) { if (state === 'play' && !paused) setPause(true); iosHelp = true; }   // iPhone: tylko "Do ekranu początkowego"
       else if (fsOk) {
         const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' });
         // na telefonie od razu obróć poziomo (jeśli przeglądarka pozwala)
         const lock = () => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* */ } };
         if (r && r.then) r.then(lock).catch(() => { fsHint = 4; }); else lock();
-      } else fsHint = 4;
+      } else if (isIOS) { if (!iosApp) { if (state === 'play' && !paused) setPause(true); iosHelp = true; } }
+      else fsHint = 4;
     } catch (e) { fsHint = 4; }
   }
   function drawFsButton() {
@@ -5632,7 +5687,7 @@
     }
     ctx.stroke();
     ctx.font = 'bold 22px Arial, sans-serif'; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText(on ? 'WYJDŹ Z PEŁNEGO EKRANU' : 'TRYB PEŁNOEKRANOWY', r.x + 60, r.y + r.h / 2 + 1);
+    ctx.fillText(on ? 'WYJDŹ Z PEŁNEGO EKRANU' : (isIPhone || !fsOk) && isIOS ? (iosApp ? 'JUŻ JAK APLIKACJA' : 'PEŁNY EKRAN (iPhone)') : 'TRYB PEŁNOEKRANOWY', r.x + 60, r.y + r.h / 2 + 1);
     ctx.restore();
     if (fsHint > 0) {
       fsHint -= 1 / 60;
@@ -5666,6 +5721,8 @@
     if (shareBox && shareBox.style.display !== 'none') { hideShare(); return; }
     const [gx, gy] = gameXY(e);
     if (helpOpen) { audio(); helpPress(gx, gy); return; }
+    if (iosHelp) { iosHelp = false; return; }
+    if (state === 'splash') { audio(); state = 'title'; return; }
     if (pad && state === 'play' && !paused) { padDown(gx, gy, e.pointerType !== 'mouse', e.pointerId); return; }
     if (lk && state === 'play' && !paused) { lkDown(gx, gy, e.pointerType !== 'mouse', e.pointerId); return; }
     if (state === 'title' && gx > TSND.x - 10 && gx < TSND.x + TSND.w + 10 && gy > TSND.y - 10 && gy < TSND.y + TSND.h + 10) {
@@ -5734,7 +5791,7 @@
   window.addEventListener('blur', () => setPause(true));
 
   // do testów automatycznych
-  window.__gra = { get state() { return state; }, get score() { return score; }, get lives() { return lives; },
+  window.__gra = { get state() { return state; }, set state(v) { state = v; }, get iosHelp() { return iosHelp; }, get score() { return score; }, get lives() { return lives; },
     get player() { return P; }, get obstacles() { return obstacles; }, get machines() { return machines; }, jump,
     get items() { return items; }, get started() { return started; }, set started(v) { started = v; },
     get pause() { return pauseT; }, get speed() { return speed; }, get boost() { return boost; }, get photos() { return photos; },
