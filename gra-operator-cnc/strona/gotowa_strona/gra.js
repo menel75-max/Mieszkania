@@ -30,7 +30,7 @@
   const NIGHT_AT = 50, SLEEP = 5;           // nocna zmiana: drzemka na materacu (s)
   const WASH = 3;                           // mycie maszyny Karczerem (najwyżej s)
   const SMOKE = 2;                          // palenie (s)
-  const DUR = { pali: SMOKE, kawa: PAUSE, myje: WASH, spi: SLEEP, foto: 5, medal: 5, fajrant: 5, oplatek: 5.2, rsp: 1.0, automat: 99 };
+  const DUR = { pali: SMOKE, kawa: PAUSE, myje: WASH, spi: SLEEP, foto: 5, medal: 5, fajrant: 5, oplatek: 5.2, rsp: 99, automat: 99 };
   const COFFEE_MUL = 1.06, COFFEE_CHAIN = 5;  // kawa: +6% tempa, najwyżej 5 pod rząd
   const SPEED_CAP = 1350;                   // twardy limit tempa (żeby dało się grać)
   const SLOW_MUL = 0.85, SLOW_TIME = 5;     // po papierosie: 5 s wolniej o 15%
@@ -127,7 +127,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.10';
+  const VERSION = '026.12.11';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -732,9 +732,10 @@
   let sandwiches = [], sandQ = 0, sandNext = 0, breakfastAt = 0, ate = false, hungry = false, hungrySandAt = 0;
   let nightHall = 0, rainNext = 0, calShown = false, overHint = false, fajrantAte = true;
   let hitStop = 0, hurtA = 0, oplAt = 0, oplDone = false, nyDone = false, nyT = 0;
-  // RSP 20: polerka z trzema wrzecionami - co 10-16 maszyn; operator sam staje na 1 s przy każdym wrzecionie
+  // RSP 20: polerka z trzema wrzecionami - co 10-16 maszyn; nie da się jej przeskoczyć: operator staje przed nią
+  // i czeka, aż gracz trzy razy stuknie (każde stuknięcie = jedno wrzeciono); szybko = premia
   const RSP_SPX = [250, 470, 690];          // osie wrzecion w obrazku maszyny (maszyny/generuj.py: RSP_X)
-  const RSP_WIN = [0.48, 0.8];              // kiedy stuknięcie jest idealne (s od zatrzymania)
+  const RSP_FAST = 1.0;                     // od pierwszego do trzeciego stuknięcia w tym czasie [s] = BŁYSKAWICZNIE +2
   let rsps = [], rspIn = 0, rspCur = null, vend = null, vendIn = 0, buda = null, budaIn = 0, szl = null, szlIn = 0;
   // łysy szlifierz ostrzący nóż (ozdobnik): odwraca się do przebiegającego operatora i rzuca tekstem
   const SZL_LINES = ['Motyla noga!', 'Kurde blaszka!', 'Kurza stopa!', 'Kurna chata!', 'Do jasnej Anielki!', 'Ja cię chromolę!'];
@@ -767,7 +768,7 @@
     env = null; envAt = lrint(60, 110); envDone = false; mietek = null; nextMietekAt = lrint(25, 45); duet = null; nextDuetAt = lrint(40, 70);
     news = null; lastNewsT = -99; donutPending = false; G = { cigs: 0, sleeps: 0, caught: 0, donuts: 0, env: 0, maxStreak: 0, lost: 0, missed: 0 };
     clockMin = 360; rank = ''; shareFile = null; boardPos = -1; NET.pos = -1; passedNames = new Set(); quiz = null; quizDue = false; countT = 0; cards = null; ups = {}; hurtA = 0; hitStop = 0;
-    oplAt = lrint(12, 22); oplDone = false; nyDone = false; nyT = 0; rsps = []; rspIn = lrint(10, 16); rspCur = null; vend = null; vendIn = lrint(4, 8); buda = null; budaIn = lrint(6, 10); szl = null; szlIn = lrint(4, 7); cross = null; crossIn = lrint(8, 12); crossLast = ''; holdStop = false; padWear = PAD_WEAR0; lk = null; lkAt = lrint(2, 3); lkBad = null; pad = null; padFast = false; padTop = false; padSeen = false; padCray = -1;
+    oplAt = lrint(12, 22); oplDone = false; nyDone = false; nyT = 0; rsps = []; rspIn = lrint(10, 16); rspCur = null; vend = null; vendIn = lrint(4, 8); buda = null; budaIn = lrint(6, 10); szl = null; szlIn = lrint(4, 7); cross = null; crossIn = lrint(8, 12); crossLast = ''; holdStop = false; padWear = PAD_WEAR0; padRuns = 3; lk = null; lkAt = lrint(2, 3); lkBad = null; pad = null; padTop = false; padSeen = false; padCray = -1;
     audit = null; auditAt = lrint(55, 85); power = null; powerAt = lrint(28, 45); puddles = []; nextPuddleAt = lrint(18, 30); slipT = 0; lens = null;
     shiftNo = 0; shiftMul = 1; shiftStart = { started: 0, missed: 0, streak: 0, score: 0 }; lastHit = ''; lastHitAt = ''; protocol = [];
     rush = null; rushAt = lrint(32, 50); prez = null; prezAt = lrint(70, 85); prezDone = false; dust = null; smokeAt = lrint(24, 40);
@@ -1141,9 +1142,12 @@
       r.x -= dx;
       if (!r.seen && r.x < W - 150) {
         r.seen = true; padSeen = true; say('RSP 20: TRZY WRZECIONA!', W / 2, 260, '#7fb3ff');
-        if (!LS.get('rspHint', 0)) { LS.set('rspHint', 1); say('STUKNIJ, GDY KÓŁKO BĘDZIE ZIELONE', W / 2, 310, '#4cc35a'); }
+        if (!LS.get('rspHint2', 0)) { LS.set('rspHint2', 1); say('STUKNIJ 3× - KAŻDE WRZECIONO', W / 2, 310, '#4cc35a'); }
       }
-      if (!r.done && !P.air && P.x >= r.x + RSP_SPX[r.stop] * MK - 30) { rspCur = r; startPause('rsp'); updateFx(dt, dx); return; }
+      if (!r.done && P.x >= r.x + RSP_SPX[0] * MK - 90 && countT <= 0) {   // dobiegł: staje przed maszyną (bez przeskakiwania)
+        P.y = FEET_Y; P.vy = 0; P.air = false; P.dj = false; P.slide = 0; P.slideQ = false; P.buf = 0;
+        rspCur = r; startPause('rsp'); updateFx(dt, dx); return;
+      }
     }
     rsps = rsps.filter(r => r.x + r.w > -80);
     if (buda) {
@@ -2164,12 +2168,14 @@
   }
   // ------------------------------------------------------------ wymiana padu polerskiego (minigra po zużyciu padu w RSP 20)
   // plansza z instrukcją → zdzieranie starego padu → klej → nowy pad na środek → ślady kredką → ocena (do +10)
-  const PAD_WEAR0 = 0.45, PAD_WEAR = 1 / 9;          // na start pad w połowie zużyty; 3 wrzeciona = 1/3 padu
+  const PAD_WEAR0 = 0.45;                            // na start pad w połowie zużyty (starczy na 2 uruchomienia RSP 20)
+  // ile uruchomień RSP 20 wytrzyma nowy pad - zależy od punktów za przyklejenie (max 10)
+  const padRunsFor = pts => pts >= 9 ? 4 : pts >= 6 ? 3 : pts >= 4 ? 2 : 1;
   const TL = { x: 930, y: 510, R: 238, r: 200 };     // narzędzie: środek, mosiężny rant, czasza
   const PADR = 182, PAD_HOME = { x: 300, y: 420 }, TUBE_HOME = { x: 300, y: 790 }, CRAY_Y = 560;
   const CRAY = [{ c: '#d6362b', d: '#8e1d16', n: 'CZERWONA', x: 1390 }, { c: '#2f9e44', d: '#1b5e28', n: 'ZIELONA', x: 1500 }];
   const PAD_DRY = 2.5, CHALK_LEN = 650, MM = 0.2;   // odparowanie kleju [s], długość śladów kredki, mm na piksel
-  let padWear = PAD_WEAR0, pad = null, padFast = false, padTop = false, padSeen = false, padCray = -1;
+  let padWear = PAD_WEAR0, padRuns = 3, pad = null, padTop = false, padSeen = false, padCray = -1;
   const padIntroBtn = { x: 600, y: 772, w: 400, h: 92 };
   // sprite padu: płatki rozcięte promieniście (jak gwiazdka), nowy = ciemna pianka, stary = szary, zużyty, w kreskach
   function makePadImg(R, old, cray) {
@@ -2377,9 +2383,10 @@
   function padFinish() {
     const r = pad.res;
     score += r.pts; counterFlash = 0.3;
-    padTop = r.mm < 1; padFast = r.mm >= 5; padWear = 0; padCray = pad.cray;
+    padTop = r.mm < 1; padRuns = padRunsFor(r.pts); padWear = 0; padCray = pad.cray;
     say('+' + r.pts + ' ZA NOWY PAD!', P.x + 60, P.y - 330, '#4cc35a');
-    if (padTop) say('IDEALNY PAD: RSP 20 +1', P.x + 60, P.y - 390, '#f2c230');
+    say('PAD NA ' + padRuns + ' ' + (padRuns === 1 ? 'URUCHOMIENIE' : 'URUCHOMIENIA') + ' RSP 20', P.x + 60, P.y - 390, padRuns >= 4 ? '#f2c230' : padRuns >= 3 ? '#4cc35a' : '#ff8a1e');
+    if (padTop) say('IDEALNY PAD: RSP 20 +1', P.x + 60, P.y - 450, '#f2c230');
     pad = null; countT = COUNT;
   }
   function updatePad(dt) {
@@ -2569,7 +2576,7 @@
       wrap(txt, w - 40).slice(0, 5).forEach((l, j) => ctx.fillText(l, x + w / 2, y + 412 + j * 34));
       ctx.restore();
     });
-    outlined('Gra czeka. Za staranność i tempo do +10. Krzywy pad szybciej się zużyje, idealny daje +1 na każdej RSP 20.', W / 2, 752, 26, '#d8d4cc');
+    outlined('Gra czeka. Za staranność i tempo do +10. Im więcej punktów, tym dłużej pad wytrzyma (do 4 uruchomień RSP 20).', W / 2, 752, 26, '#d8d4cc');
     const b = padIntroBtn, on = p.t > 1.2, pulse = on ? 1 + Math.sin(p.t * 5) * 0.03 : 1;
     ctx.save(); ctx.translate(b.x + b.w / 2, b.y + b.h / 2 + 22); ctx.scale(pulse, pulse);
     ctx.globalAlpha = a * (on ? 1 : 0.4);
@@ -2631,7 +2638,7 @@
     });
     if (p.pt > 1.3) {
       outlined('RAZEM +' + r.pts, W / 2, 650, 60, '#f2c230');
-      outlined(r.mm < 1 ? 'Idealny pad: każda RSP 20 daje +1.' : r.mm >= 5 ? 'Krzywy pad szybciej się zużyje.' : 'Pad równo siedzi.', W / 2, 720, 28, '#d8d4cc');
+      { const n = padRunsFor(r.pts); outlined('Pad wystarczy na ' + n + ' ' + (n === 1 ? 'uruchomienie' : 'uruchomienia') + ' RSP 20' + (n < 4 ? ' (najdłużej 4 - za 9+ pkt).' : ' - maksimum!') + (r.mm < 1 ? ' Idealnie na środku: każda RSP 20 +1.' : ''), W / 2, 720, 28, n >= 4 ? '#f2c230' : '#d8d4cc'); }
       if (Math.floor(p.pt * 2) % 2) outlined('dotknij, żeby wrócić do roboty', W / 2, 800, 26, '#9aa0a6');
     }
     ctx.restore();
@@ -3518,7 +3525,7 @@
     if (kind === 'myje') { stopWater = waterSound(); say('MYCIE MASZYNY!', P.x + 120, P.y - 340, '#5aa9d6'); }
     if (kind === 'foto') foto = { wx: 0 };
     if (kind === 'spi') { snoreT = 0.4; }
-    if (kind === 'rsp' && rspCur) { rspCur.spin[rspCur.stop] = clock; rspCur.tap = -1; sfx.machine(); }
+    if (kind === 'rsp' && rspCur) { rspCur.tap = -1; }
   }
   function updateCross(dt, dx) {
     const c = cross;
@@ -3625,14 +3632,16 @@
     if (holdStop && !P.air) outlined(blocked ? 'CZEKASZ... TRZYMAJ PALEC' : 'WOLNE! PUŚĆ PALEC', W / 2, 250, 46, blocked ? '#f2c230' : '#4cc35a');
     else if (blocked) { ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 10); outlined('STÓJ! PRZYTRZYMAJ PALEC', W / 2, 250, 56, '#e1302b'); ctx.globalAlpha = 1; }
   }
+  // stuknięcie przy RSP 20: włącza kolejne wrzeciono; po trzecim operator rusza dalej
   function rspTap() {
-    const r = rspCur; if (!r || r.tap >= 0) return;
+    const r = rspCur; if (!r || r.stop >= 3) return;
     const el = DUR.rsp - pauseT, x = r.x + RSP_SPX[r.stop] * MK;
-    r.tap = el;
-    if (el >= RSP_WIN[0] && el <= RSP_WIN[1]) {
-      r.perf++; score++; sfx.coin(); say('IDEALNIE! +1', x, MACH_BASE_Y - r.h - 30, '#4cc35a', true);
-      burst(x, MACH_BASE_Y - r.h * 0.55, 14, ['#ffffff', '#cfe3ee', '#4cc35a'], 300, 120);
-    } else say(el < RSP_WIN[0] ? 'ZA WCZEŚNIE' : 'ZA PÓŹNO', x, MACH_BASE_Y - r.h - 30, '#9aa0a6', true);
+    if (r.stop === 0) r.t1 = el;
+    r.spin[r.stop] = clock; r.stop++;
+    score++; started++; counterFlash = 0.3; sfx.machine();
+    say('+1', x, MACH_BASE_Y - r.h + 120 * MK, '#4cc35a', true);
+    burst(x, MACH_BASE_Y - r.h * 0.55, 10, ['#ffffff', '#cfe3ee', '#4cc35a'], 260, 100);
+    if (r.stop >= 3) { r.tap = el - r.t1; pauseT = Math.min(pauseT, 0.45); }   // chwila, żeby zobaczyć trzecie wrzeciono, i w drogę
   }
   // dysza lancy w pozie "myje" (obrazek 420x610, stopy w 205,574)
   const nozzle = () => ({ x: P.x + (400 - 205) * S, y: P.y - (574 - 278) * S });
@@ -3718,17 +3727,13 @@
       }
       if (pauseKind === 'medal') { say('DO ROBOTY!', P.x + 80, P.y - 330, '#4cc35a'); }
       if (pauseKind === 'rsp' && rspCur) {
-        const r = rspCur, x = r.x + RSP_SPX[r.stop] * MK;
-        score++; started++; counterFlash = 0.3;
-        say('+1', x, MACH_BASE_Y - r.h - 80, '#4cc35a', true);
-        r.stop++; padWear += PAD_WEAR * (padFast ? 1.5 : 1);
-        if (r.stop >= 3) {
-          r.done = true; passed++; rspCur = null;
-          if (r.perf === 3) { score += 2; sfx.record(); say('KOMPLET IDEALNY! +2', W / 2, 260, '#f2c230'); }
-          else say('RSP 20 CHODZI!', W / 2, 260, '#4cc35a');
-          if (padTop) { score++; say('IDEALNY PAD +1', W / 2, 320, '#f2c230'); }
-          if (padWear >= 0.999) startPadGame();           // pad zużyty: od razu wymiana
-        }
+        const r = rspCur;
+        padWear += 1 / padRuns;                            // jedno uruchomienie RSP 20 zużywa 1/padRuns padu
+        r.done = true; passed++; rspCur = null;
+        if (r.tap >= 0 && r.tap <= RSP_FAST) { score += 2; sfx.record(); say('BŁYSKAWICZNIE! +2', W / 2, 260, '#f2c230'); }
+        else say('RSP 20 CHODZI!', W / 2, 260, '#4cc35a');
+        if (padTop) { score++; say('IDEALNY PAD +1', W / 2, 320, '#f2c230'); }
+        if (padWear >= 0.999) startPadGame();             // pad zużyty: od razu wymiana
       }
       if (pauseKind === 'automat' && vend) vendEnd();
       if (queued.length) { startPause(queued.shift()); return; }
@@ -4591,20 +4596,14 @@
     ctx.fillText(r.done ? 'PRACA 3/3' : 'WRZECIONO ' + Math.min(3, r.stop + 1), 822, 42);
     for (let i = 0; i < 3; i++) { ctx.fillStyle = r.spin[i] >= 0 ? '#4cc35a' : '#26384a'; ctx.fillRect(822 + i * 48, 100, 40, 20); }
     ctx.restore();
-    // kółko do stuknięcia nad wrzecionem
+    // czeka na stuknięcia: pulsujące kółko nad następnym wrzecionem i napis nad maszyną
     if (pauseT > 0 && pauseKind === 'rsp' && rspCur === r && r.stop < 3) {
-      const el = DUR.rsp - pauseT, cx = r.x + RSP_SPX[r.stop] * MK, cy = top + 236 * MK, mid = (RSP_WIN[0] + RSP_WIN[1]) / 2;
-      const inWin = el >= RSP_WIN[0] && el <= RSP_WIN[1], res = r.tap < 0 ? 0 : (r.tap >= RSP_WIN[0] && r.tap <= RSP_WIN[1]) ? 1 : -1;
+      const cx = r.x + RSP_SPX[r.stop] * MK, cy = top + 236 * MK, pu = 0.5 + 0.5 * Math.sin(t * 12);
       ctx.lineWidth = 7; ctx.strokeStyle = '#1b1714';
-      ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.stroke();
-      ctx.lineWidth = 5; ctx.strokeStyle = res > 0 ? '#4cc35a' : res < 0 ? '#9aa0a6' : inWin ? '#4cc35a' : '#f2c230';
-      ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.stroke();
-      if (r.tap < 0) {
-        const rr = Math.max(4, 34 + (mid - el) * 180);
-        ctx.lineWidth = 6; ctx.strokeStyle = inWin ? '#4cc35a' : '#ffffff';
-        ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke();
-        if (inWin) outlined('STUKNIJ!', cx, cy - 70, 30, '#4cc35a');
-      }
+      ctx.beginPath(); ctx.arc(cx, cy, 34 + pu * 8, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 5; ctx.strokeStyle = '#4cc35a';
+      ctx.beginPath(); ctx.arc(cx, cy, 34 + pu * 8, 0, Math.PI * 2); ctx.stroke();
+      outlined('STUKNIJ ' + (3 - r.stop) + '×', r.x + r.w / 2, top - 40, 46, '#4cc35a');
     }
   }
   // ------------------------------------------------------------ święta
@@ -5072,7 +5071,7 @@
       ['Pilne zlecenie:', '8 maszyn w 20 s. Uda się +10, nie uda −3.'],
       ['Audyt ISO (10 s):', 'maszyny liczą się podwójnie, ominięta −3. Bez wpadki certyfikat +5.'],
       ['Wizytacja prezesa (od 70 maszyn, 16 s):', 'potem losowo, tylko gdy nic innego się nie dzieje. Pomyłki kosztują podwójnie, bez pomyłek +10.'],
-      ['RSP 20 (co 10–16 maszyn):', 'polerka z trzema wrzecionami. Operator sam staje na 1 s przy każdym wrzecionie (+1). Stuknij, gdy kółko jest zielone: +1, za 3 idealne +2. Zużyty pad (pasek PAD): wymiana padu, do +10.'],
+      ['RSP 20 (co 10–16 maszyn):', 'nie przeskoczysz - operator staje i czeka. Stuknij 3× w ekran (każde = wrzeciono, +1), 3 szybkie w 1 s +2. Pad: 9–10 pkt = 4 uruchomienia, 6–8 = 3, 4–5 = 2, mniej = 1.'],
       ['Przejście przez halę (od 12 maszyn):', 'sprzątaczka z mopem, kierownik z wycieczką albo kolega ze skrzynką soczewek. PRZYTRZYMAJ PALEC (albo spację) - operator stoi. Puść, gdy przejdą: +2. Wbiegniesz: mokra podłoga albo stłuczone soczewki = −1 soczewka, wycieczka = −5.'],
       ['Mietek z drugiej zmiany:', 'czasem pomoże włączyć maszynę, a czasem ją podbierze.'],
       ['Zdjęcie ZASŁUŻONY / medal:', 'po 50 włączonych / po 100 minionych maszynach.'],
@@ -5752,7 +5751,7 @@
     set nextObs(v) { nextObs = v; }, dbgSmoke() { smokeAt = 0; }, set dust(v) { dust = v; }, set lensT(v) {},
     get helpOpen() { return helpOpen; }, openHelp, set helpPage(v) { helpPage = v; },
     setPause, pressBtn, startGame, get stateObj() { return { state }; },
-    dbgPause(k) { startPause(k); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get vend() { return vend; }, get buda() { return buda; }, get szl() { return szl; }, set szlIn(v) { szlIn = v; }, set budaIn(v) { budaIn = v; }, spawnVend(dx) { vend = vendNew(P.x + (dx || 600)); }, get lk() { return lk; }, set lkAt(v) { lkAt = v; }, get lkAt() { return lkAt; }, get lkBad() { return lkBad; }, set lkBadAt(v) { if (lkBad) lkBad.at = v; }, startLens() { startLens(); }, lkDown(x, y, tch) { lkDown(x, y, tch, 1); }, lkMove(x, y) { lkMove(x, y, 1); }, lkUp() { lkUp(1); }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
+    dbgPause(k) { startPause(k); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get vend() { return vend; }, get buda() { return buda; }, get szl() { return szl; }, set szlIn(v) { szlIn = v; }, set budaIn(v) { budaIn = v; }, spawnVend(dx) { vend = vendNew(P.x + (dx || 600)); }, get lk() { return lk; }, set lkAt(v) { lkAt = v; }, get lkAt() { return lkAt; }, get lkBad() { return lkBad; }, set lkBadAt(v) { if (lkBad) lkBad.at = v; }, startLens() { startLens(); }, lkDown(x, y, tch) { lkDown(x, y, tch, 1); }, lkMove(x, y) { lkMove(x, y, 1); }, lkUp() { lkUp(1); }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, get padRuns() { return padRuns; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
 
   resize();
   loadAssets().then(() => {
