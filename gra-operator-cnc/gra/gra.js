@@ -127,7 +127,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.16';
+  const VERSION = '026.12.17';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -267,10 +267,12 @@
     { id: 'grill',            hb: [0.06, 0.94, 0.24], ground: 0.98, season: 'majowka' },      // tylko na majówkę
     { id: 'basen',            hb: [0.04, 0.96, 0.32], ground: 0.97, season: 'wakacje' },      // tylko w wakacje
     { id: 'sopel',            hb: [0.03, 0.97, 0, 0.94], over: true, frost: true, stems: [[0.5, 'pipe']] },      // tylko w mrozie
-    { id: 'krzeslo',          hb: [0.10, 0.94, 0.40], ground: 0.975, weight: 0, bright: true },   // tylko przed budą do kontroli soczewek
+    { id: 'krzeslo',          hb: [0.10, 0.94, 0.40], ground: 0.975, weight: 0 },   // tylko przed budą do kontroli soczewek
     { id: 'wozek_soczewki',   hb: [0.06, 0.94, 0.12], ground: 0.97, weight: 0, move: 190 },   // sam jedzie na operatora
   ];
   const CART = OBSTACLES.find(o => o.move);
+  // przeszkody na podłodze rysujemy większe (lepiej widać); wiszące i taśma bez zmian (ślizg pod spodem)
+  const OBS_K = 1.2, obsK = d => d.over || d.tape ? S : S * OBS_K;
   // klimatyzacja: mróz albo upał (ktoś dorwał pilota)
   let klima = null;
   const KLIMA_TIME = 10, HEAT_MUL = 0.85, GOO_MUL = 0.7, COOL_TIME = 5, DOZE_TIME = 1.6, DOZE_MUL = 0.12;
@@ -860,7 +862,7 @@
     // bęben wisi na ścianie: za maszyną byłby niewidoczny - wtedy czekamy, aż maszyna minie (kilka prób), potem inna przeszkoda
     if (wallWanted > 0 && overWanted <= 0) def = OBSTACLES.find(o => o.wall);
     if (def.wall) {
-      const ww = IMG['przeszkody/' + def.id].w * S;
+      const ww = IMG['przeszkody/' + def.id].w * obsK(def);
       const blk = machines.find(m => x + def.wall * ww > m.x + m.def.body[0] * m.w - 20 && x < m.x + m.def.body[1] * m.w + 20);
       if (blk) {
         wallWanted = wallWanted > 0 ? wallWanted - 1 : 2;
@@ -872,7 +874,7 @@
     const land = v * AIR, react = v * REACTION;
     // wózek z soczewkami: od 15 maszyn, czasem zamiast zwykłej przeszkody
     if (!def.wall && !CAL.april && passed >= 15 && (cartWanted || lr() < 0.14)) {
-      const cw = IMG['przeszkody/' + CART.id].w * S, cx0 = x + CART.hb[0] * cw;
+      const cw = IMG['przeszkody/' + CART.id].w * obsK(CART), cx0 = x + CART.hb[0] * cw;
       const catchUp = CART.move * (cx0 - P.x) / (speed + CART.move);       // o ile dogoni przeszkodę przed sobą
       const prev = obstacles[obstacles.length - 1];
       const gapPrev = prev ? cx0 - (prev.x + prev.def.hb[1] * prev.w) : 1e9, need = speed * (AIR + REACTION) + 140 + catchUp;
@@ -881,7 +883,7 @@
     }
     let w, h;
     if (def.tape) { w = 64; h = def.over ? FEET_Y - OVER_GAP : 105; }      // taśma: wąski pas w poprzek przejścia
-    else { const a = IMG['przeszkody/' + def.id]; w = a.w * S; h = a.h * S; }
+    else { const a = IMG['przeszkody/' + def.id]; w = a.w * obsK(def); h = a.h * obsK(def); }
     // jadący wózek liczymy tam, gdzie będzie, gdy dojedzie do operatora (maszyny stoją w miejscu)
     const mv = def.move || (CAL.april ? APRIL_V : 0);
     const shift = mv ? mv * (x + def.hb[0] * w - P.x) / (speed + mv) : 0, wide = Math.abs(mv) * AIR;
@@ -1162,7 +1164,7 @@
           startLens(); updateFx(dt, dx); return;
         }
       } else if (!buda.chair && buda.x < W + 300) {
-        const def = OBSTACLES.find(o => o.id === 'krzeslo'), a = IMG['przeszkody/krzeslo'], w = a.w * S, h = a.h * S;
+        const def = OBSTACLES.find(o => o.id === 'krzeslo'), a = IMG['przeszkody/krzeslo'], w = a.w * obsK(def), h = a.h * obsK(def);
         obstacles.push({ def, x: buda.x + buda.w * 0.12 - w / 2, w, h, y: FEET_Y - h * def.ground, bob: 0, v: 0 });   // wysunięte spod blatu, przed budę
         buda.chair = true;
       }
@@ -3548,8 +3550,8 @@
     if (c.hitT >= 0) {
       c.hitT += dt;
       for (const f of c.fly) { f.vy += (f.kind === 'kartka' ? 500 : 1700) * dt; if (f.kind === 'kartka') f.vx *= 0.97; f.x += f.vx * dt; f.y += f.vy * dt; f.r += f.vr * dt;
-        if (f.y > H - 30 && f.kind !== 'kropla') { f.y = H - 30; f.vy *= -0.3; f.vx *= 0.6; f.vr *= 0.5; } }
-      c.fly = c.fly.filter(f => !(f.kind === 'kropla' && f.y > H));
+        if (f.y > H - 30 && f.kind !== 'kropla' && f.kind !== 'okruch') { f.y = H - 30; f.vy *= -0.3; f.vx *= 0.6; f.vr *= 0.5; } }
+      c.fly = c.fly.filter(f => !((f.kind === 'kropla' || f.kind === 'okruch') && f.y > H));
       if (c.hitT < 0.7) return;                     // zderzenie: przez chwilę wszyscy stoją jak wryci
     }
     c.t += dt;
@@ -3579,6 +3581,10 @@
     } else if (c.kind === 'wycieczka') {
       for (let i = 0; i < 9; i++) c.fly.push({ kind: 'kartka', x: rnd(-30, 30), y: hy - 220, vx: rnd(-320, 420), vy: rnd(-620, -250), r: rnd(0, 6), vr: rnd(-8, 8) });
       c.fly.push({ kind: 'kask', x: 0, y: hy - 300, vx: 260, vy: -820, r: 0, vr: 12 });
+    } else {                                       // kolega ze skrzynką: skrzynka w górę, soczewki fruwają
+      c.fly.push({ kind: 'skrzynka', x: 20, y: hy - 200, vx: 300, vy: -780, r: 0, vr: 7 });
+      for (let i = 0; i < 10; i++) c.fly.push({ kind: 'soczewka', x: rnd(-20, 40), y: hy - 220, vx: rnd(-380, 480), vy: rnd(-900, -350), r: rnd(0, 6), vr: rnd(-14, 14) });
+      for (let i = 0; i < 14; i++) c.fly.push({ kind: 'okruch', x: rnd(-10, 30), y: hy - 180, vx: rnd(-420, 420), vy: rnd(-700, -150), r: rnd(0, 6), vr: rnd(-20, 20) });
     }
     sfx.hit(); shake(0.35, 12); bumpT = 1.0;
     if (c.kind === 'wycieczka') {                  // wycieczka: bez soczewki, ale wstyd i kara
@@ -3677,7 +3683,7 @@
       ctx.fillStyle = '#fff36b'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 6; ctx.beginPath();
       for (let i = 0; i < 24; i++) { const an = i * Math.PI / 12, rr = i % 2 ? 70 : 120 + (i % 4) * 8; ctx.lineTo(Math.cos(an) * rr * 1.3, Math.sin(an) * rr); }
       ctx.closePath(); ctx.fill(); ctx.stroke();
-      outlined(c.kind === 'mop' ? 'CHLUP!' : 'ŁUP!', 0, 4, 64, '#e1302b');
+      outlined(c.kind === 'mop' ? 'CHLUP!' : c.kind === 'skrzynka' ? 'BRZDĘK!' : 'ŁUP!', 0, 4, c.kind === 'skrzynka' ? 54 : 64, '#e1302b');
       ctx.restore();
     }
     if (c.kind === 'mop' && ht > 0.25) {             // kałuża rozlewa się po podłodze
@@ -3699,6 +3705,15 @@
       } else if (f.kind === 'kartka') {
         ctx.fillStyle = '#ffffff'; ctx.lineWidth = 3; ctx.fillRect(-18, -24, 36, 48); ctx.strokeRect(-18, -24, 36, 48);
         ctx.strokeStyle = '#9aa0a6'; ctx.lineWidth = 2; for (let l = -14; l < 18; l += 8) { ctx.beginPath(); ctx.moveTo(-11, l); ctx.lineTo(11, l); ctx.stroke(); }
+      } else if (f.kind === 'skrzynka') {
+        ctx.fillStyle = '#3f6fb5'; ctx.fillRect(-46, -30, 92, 60); ctx.strokeRect(-46, -30, 92, 60);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(-30, -12, 60, 22); ctx.strokeRect(-30, -12, 60, 22);
+        ctx.fillStyle = '#1b1714'; ctx.font = 'bold 13px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('SZKŁO!', 0, -1);
+      } else if (f.kind === 'soczewka') {
+        ctx.fillStyle = 'rgba(207,227,238,0.9)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(0, 0, 20, 20 * Math.abs(Math.cos(f.r)) + 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-6, -4, 4, 0, Math.PI * 2); ctx.fill();
+      } else if (f.kind === 'okruch') {
+        ctx.fillStyle = '#e8f4fa'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-6, -5); ctx.lineTo(7, -2); ctx.lineTo(0, 7); ctx.closePath(); ctx.fill(); ctx.stroke();
       } else if (f.kind === 'kask') {
         ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, 34, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.fillRect(-46, -4, 92, 10); ctx.strokeRect(-46, -4, 92, 10);
@@ -4035,19 +4050,19 @@
     ctx.save();
     if (o.v < 0) { ctx.translate(o.x * 2 + o.w, 0); ctx.scale(-1, 1); }      // prima aprilis: jadą tyłem
     // delikatna, pulsująca poświata - przeszkody od razu rzucają się w oczy
-    const key = 'przeszkody/' + o.def.id, g = glow(key, S);
-    if (o.def.bright) {                                  // ciemne krzesło na tle budy: mocna żółta poświata i plama światła na podłodze
+    const key = 'przeszkody/' + o.def.id, k = obsK(o.def), g = glow(key, k);
+    if (!o.def.over) {                                  // ciemne krzesło na tle budy: mocna żółta poświata i plama światła na podłodze
       const pu = 0.5 + 0.5 * Math.sin(t * 5 + o.bob);
       ctx.fillStyle = 'rgba(255,214,64,' + (0.28 + 0.2 * pu) + ')';
       ctx.beginPath(); ctx.ellipse(o.x + o.w / 2, FEET_Y - 4, o.w * 0.75, 26, 0, 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 0.85 + 0.15 * pu;
       for (let i = 0; i < 3; i++) ctx.drawImage(g, o.x - GLOW_PAD, o.y + bob - GLOW_PAD, g.width / Q, g.height / Q);
-    } else {
-      ctx.globalAlpha = 0.55 + 0.25 * Math.sin(t * 5 + o.bob);
-      ctx.drawImage(g, o.x - GLOW_PAD, o.y + bob - GLOW_PAD, g.width / Q, g.height / Q);
+    } else {                                         // wiszące: mocna poświata (bez plamy na podłodze)
+      ctx.globalAlpha = 0.85 + 0.15 * Math.sin(t * 5 + o.bob);
+      for (let i = 0; i < 3; i++) ctx.drawImage(g, o.x - GLOW_PAD, o.y + bob - GLOW_PAD, g.width / Q, g.height / Q);
     }
     ctx.globalAlpha = 1;
-    draw(key, o.x, o.y + bob, S);
+    draw(key, o.x, o.y + bob, k);
     ctx.restore();
   }
   // łańcuch suwnicy, kable albo rura od sufitu do wiszącej przeszkody
@@ -5892,7 +5907,7 @@
     get sandwiches() { return sandwiches; }, set rushAt(v) { rushAt = v; }, set prezAt(v) { prezAt = v; }, set smokeAt(v) { smokeAt = v; },
     set breakfastAt(v) { breakfastAt = v; }, get CAL() { return CAL; }, get nightHall() { return nightHall; }, set shiftNo(v) { shiftNo = v; },
     dbgObs(id, x) { const def = OBSTACLES.find(o => o.id === id); let w, h;
-      if (def.tape) { w = 64; h = def.over ? FEET_Y - OVER_GAP : 105; } else { const a = IMG['przeszkody/' + id]; w = a.w * S; h = a.h * S; }
+      if (def.tape) { w = 64; h = def.over ? FEET_Y - OVER_GAP : 105; } else { const a = IMG['przeszkody/' + id]; w = a.w * obsK(def); h = a.h * obsK(def); }
       const y = def.tape ? (def.over ? 0 : FEET_Y - h) : def.over ? FEET_Y - OVER_GAP - def.hb[3] * h : FEET_Y - h * def.ground;
       obstacles.push({ def, x, w, h, y, bob: 0, v: 0 }); },
     set nextObs(v) { nextObs = v; }, dbgSmoke() { smokeAt = 0; }, set dust(v) { dust = v; }, set lensT(v) {},
