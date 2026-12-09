@@ -127,7 +127,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.22';
+  const VERSION = '026.12.23';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -5258,105 +5258,256 @@
   }
   // ------------------------------------------------------------ ekran pomocy (skrócona instrukcja)
   const PAUSE_HELP = { x: 620, y: 640, w: 360, h: 80 };
+  // pomoc: plansza z animowanymi kaflami kategorii; kafel otwiera opis (strony, jeśli się nie mieści)
   const HELP = [
-    ['STEROWANIE', [
-      ['Skok:', 'dotknięcie ekranu, spacja albo strzałka w górę. Po kawie możesz skoczyć drugi raz w powietrzu.'],
-      ['Ślizg:', 'przesunięcie palcem w dół, strzałka w dół albo S - pod wiszącymi przeszkodami.'],
-      ['Klawisze:', 'P - pauza, M - muzyka, L - lektor, F - pełny ekran, H - pomoc.']],
-     'ZASADY', [
-      ['Włączanie maszyn:', 'skocz przy otwartej maszynie - każda włączona to +1. Masz 3 soczewki (życia).'],
+    { name: 'STEROWANIE', sub: 'skok, ślizg, klawisze', col: ['#3a78d0', '#1d4a8c'], anim: 'ster', items: [
+      ['Skok:', 'stuknij w ekran, spacja albo strzałka w górę. Po kawie możesz skoczyć drugi raz w powietrzu.'],
+      ['Ślizg:', 'przesuń palcem w dół, strzałka w dół albo S - pod wiszącymi przeszkodami.'],
+      ['Przytrzymanie:', 'palec (albo spacja) wciśnięty = operator stoi. Przydaje się przy przejściach przez halę.'],
+      ['Stukanie:', 'przy automacie z kawą i maszynie RSP stukasz w ekran.'],
+      ['Klawisze:', 'P pauza • M muzyka • L lektor • F pełny ekran • H pomoc.']] },
+    { name: 'ZASADY', sub: 'maszyny, soczewki, seria', col: ['#3c9a4b', '#1f5e2a'], anim: 'zasady', items: [
+      ['Włączanie maszyn:', 'skocz przy otwartej maszynie - każda włączona to +1.'],
       ['Ominięta maszyna:', '−1, a zza maszyny wyskakuje wściekły kierownik.'],
-      ['Przeszkody na podłodze:', 'przeskakuj je. Każde uderzenie kosztuje soczewkę.'],
-      ['Wiszące przeszkody (od 10 maszyn):', 'suwnica, kable i rura - przejdź pod nimi ślizgiem.'],
-      ['Wózek z soczewkami:', 'sam jedzie na ciebie. Wariat z BHP: niską taśmę przeskocz, pod wysoką się prześlizgnij.'],
-      ['Seria:', '10 maszyn bez ominięcia daje ×2, a 25 daje ×3 i włącza muzykę gangu.']]],
-    ['CO CIĘ SPOTKA NA ZMIANIE (1/2)', [
-      ['Fajki (od 20 maszyn):', 'łap w skoku. 2 s palenia i 5 s wolniej. Przyłapie cię Grażyna z BHP = −5 i szkolenie BHP: dobra odpowiedź odrabia karę (+5).'],
-      ['Kawa (od 30 maszyn):', '+6% tempa (najwyżej 5 pod rząd) i przez 8 s podwójny skok.'],
-      ['Karczer (co 20–30 maszyn):', 'myjesz maszynę, potem chwilę biegniesz wolniej.'],
-      ['Materac (co 50 maszyn):', 'drzemka = cała soczewka (najwyżej 3 soczewki).'],
-      ['Kanapki (przerwa śniadaniowa):', 'każda +1. Kto do fajrantu nic nie zje, jest głodny i słabiej skacze.'],
-      ['Pączkowy czwartek:', 'pączki +1, ale po 3 ciężej się biega. Przeszkody na ten czas znikają.'],
+      ['Soczewki = życia:', 'masz 3. Każde uderzenie w przeszkodę zabiera jedną.'],
+      ['Przeszkody:', 'te na podłodze przeskakuj, wiszące (od 10 maszyn) mijaj ślizgiem.'],
+      ['Wózek i wariat z BHP:', 'wózek przeskocz; niską taśmę przeskocz, pod wysoką się prześlizgnij.'],
+      ['Seria:', '10 maszyn bez ominięcia = ×2, 25 = ×3 i muzyka gangu.'],
+      ['Fajrant (co 50 maszyn):', 'podsumowanie i wybór 1 z 3 kart premii. Potem tempo +5%.']] },
+    { name: 'FANTY', sub: 'łap je w skoku', col: ['#c27a1e', '#7a4a10'], anim: 'fanty', items: [
+      ['Fajki (od 20 maszyn):', '2 s palenia, potem 5 s wolniej. Przyłapie cię Grażyna = −5 i pytanie BHP (dobra odpowiedź +5).'],
+      ['Kawa (od 30 maszyn):', '+6% tempa (najwyżej 5 pod rząd) i 8 s podwójnego skoku.'],
+      ['Soczewka z maszyny:', '+2, złota +20. Jeśli spadnie - stłucze się.'],
       ['Koperta z premią:', '+10.'],
-      ['Soczewka z maszyny:', 'złap ją w skoku = +2. Jeśli spadnie, stłucze się. Rzadko trafia się ZŁOTA: +20.'],
-      ['Gogle noktowizyjne (co 20–50 maszyn):', 'złap w skoku - przez 8 s cała hala w zielonym widoku NVG, bez żadnych przeszkód - tylko włączasz maszyny.'],
-      ['Zepsuty automat z kawą (od 30 maszyn):', 'nie przeskoczysz - operator sam przy nim staje. Stukaj szybko: po 5 stuknięciach leci kawa (+1, turbo jak zwykła kawa). Stukaj dalej do 14 = 3 kawy naraz (+3). Za wolno - automat zjada monetę.'],
-      ['Kontrola soczewki (przy budzie):', 'budę z krzesłem zwykle przeskakujesz, ale co 3.–4. raz operator siada do kontroli: lampa, pędzelek, lupa 8×, w 12 s wskaż rysy, odpryski i matowe plamy. Wada +2, pomyłka −1. Przeoczona wada = reklamacja od kierownika (−3).']]],
-    ['CO CIĘ SPOTKA NA ZMIANIE (2/2)', [
-      ['Kałuża chłodziwa:', 'przez 4 s ślizgasz się i biegniesz szybciej.'],
+      ['Gogle noktowizyjne:', '8 s zielonego widoku bez przeszkód - tylko włączasz maszyny.'],
+      ['Kanapki (śniadanie):', '+1 każda. Kto do fajrantu nic nie zje, słabiej skacze.'],
+      ['Pączki (czwartek):', '+1 każdy, po 3 ciężej się biega. Przeszkody wtedy znikają.'],
+      ['Karczer (co 20–30 maszyn):', 'myjesz maszynę, potem chwilę biegniesz wolniej.'],
+      ['Materac (co 50 maszyn):', 'drzemka = +1 soczewka (najwyżej 3).']] },
+    { name: 'STANOWISKA', sub: 'RSP, automat, kontrola', col: ['#7a5bc0', '#4a3480'], anim: 'rsp', items: [
+      ['RSP 20 (co 10–16 maszyn):', 'operator staje sam. Stuknij 3× w ekran (każde wrzeciono +1), 3 szybkie w 1 s = +2.'],
+      ['Pad polerski:', 'zużyty wymieniasz od razu po dobiegnięciu. 9–10 pkt = 4 uruchomienia, 6–8 = 3, 4–5 = 2, mniej = 1.'],
+      ['Automat z kawą (od 30):', 'staje sam. 5 stuknięć = kawa (+1), dalej do 14 = 3 kawy (+3). Za wolno - zjada monetę.'],
+      ['Kontrola soczewki:', 'co 3.–4. budę siadasz do lampy. W 12 s wskaż rysy i plamy: wada +2, pomyłka −1, przeoczona −3.'],
+      ['Buda z krzesłem:', 'gdy nie ma kontroli - po prostu przeskocz krzesło.']] },
+    { name: 'LUDZIE NA HALI', sub: 'kto ci przeszkadza', col: ['#c04a2a', '#7a2a14'], anim: 'ludzie', items: [
+      ['Grażyna z BHP:', 'zagląda znienacka - nie daj się złapać z fajką.'],
+      ['Kierownik:', 'wychyla się zza każdej ominiętej maszyny.'],
+      ['Przejście przez halę (od 12):', 'sprzątaczka, wycieczka albo kolega ze skrzynką. PRZYTRZYMAJ palec - stoisz. Puść, gdy przejdą: +2. Wpadniesz: −1 soczewka (wycieczka −5).'],
+      ['Mietek z drugiej zmiany:', 'raz pomoże włączyć maszynę, raz ją podbierze.'],
+      ['Audyt ISO (10 s):', 'maszyny liczą się ×2, ominięta −3. Bez wpadki +5.'],
+      ['Prezes (od 70 maszyn):', '16 s wizytacji: pomyłki kosztują podwójnie, bez pomyłek +10.']] },
+    { name: 'AWARIE', sub: 'kałuża, prąd, dym', col: ['#5b6470', '#323840'], anim: 'awarie', items: [
+      ['Kałuża chłodziwa:', '4 s poślizgu - biegniesz szybciej.'],
       ['Awaria prądu:', 'kilka sekund ciemności - widać tylko przeszkody i okna maszyn.'],
       ['Dymiąca maszyna:', 'włącz ją = +2. Ominiesz - chmura pyłu zasłoni pół ekranu.'],
-      ['Pilne zlecenie:', '8 maszyn w 20 s. Uda się +10, nie uda −3.'],
-      ['Audyt ISO (10 s):', 'maszyny liczą się podwójnie, ominięta −3. Bez wpadki certyfikat +5.'],
-      ['Wizytacja prezesa (od 70 maszyn, 16 s):', 'potem losowo, tylko gdy nic innego się nie dzieje. Pomyłki kosztują podwójnie, bez pomyłek +10.'],
-      ['RSP 20 (co 10–16 maszyn):', 'nie przeskoczysz - operator staje i czeka. Stuknij 3× w ekran (każde = wrzeciono, +1), 3 szybkie w 1 s +2. Zużyty pad: zamiast stukania wymiana padu. Pad: 9–10 pkt = 4 uruchomienia, 6–8 = 3, 4–5 = 2, mniej = 1.'],
-      ['Przejście przez halę (od 12 maszyn):', 'sprzątaczka z mopem, kierownik z wycieczką albo kolega ze skrzynką soczewek. PRZYTRZYMAJ PALEC (albo spację) - operator stoi. Puść, gdy przejdą: +2. Wbiegniesz: mokra podłoga albo stłuczone soczewki = −1 soczewka, wycieczka = −5.'],
-      ['Mietek z drugiej zmiany:', 'czasem pomoże włączyć maszynę, a czasem ją podbierze.'],
-      ['Zdjęcie ZASŁUŻONY / medal:', 'po 50 włączonych / po 100 minionych maszynach.'],
-      ['Fajrant (co 50 maszyn):', 'podsumowanie zmiany i wybór 1 z 3 kart premii. Potem tempo +5%.']]],
-    ['KARTY PREMII (na każdym fajrancie wybierasz 1 z 3)', CARDS.map(c => [c.ic + ' ' + c.name + ':', c.txt + (c.once ? ' (raz na grę)' : '')]),
-     'ZIMA I ŚWIĘTA', [
-      ['Zima:', 'za oknami hali pada śnieg. Od 18 grudnia do 6 stycznia na hali stoi choinka.'],
-      ['Wigilia zakładowa (22–24 grudnia):', 'prezes przychodzi z opłatkiem: +10.'],
-      ['Sylwester (31 grudnia):', 'dociągnij do północy na zegarze zmiany (113 maszyn) - fajerwerki i +20.']]],
-    ['KLIMATYZACJA (co 25–35 maszyn)', [
-      ['Mróz (−5°C, 10 s):', 'wszyscy zakładają granatowe bluzy, maszyny pokrywa szron. Po skoku ślizgasz się po lodzie, z sufitu zwisają sople (ślizg pod nimi). Każda maszyna +1.'],
-      ['Upał (+45°C, 10 s):', 'wszystko idzie wolniej, a podłoga się topi i klei (jeszcze wolniej).'],
-      ['Drzemka w upale:', 'operator zasypia na stojąco przy maszynie - stuknij, żeby go obudzić, inaczej maszyna przepada.'],
-      ['Zimna woda:', 'w upale łap w skoku butelkę: +1 i 5 s chłodku bez spowolnień.'],
-      ['Bez uderzenia:', 'przetrwaj mróz albo upał bez uderzenia, a w szafce czeka nowa bluza.']]],
-    ['STANOWISKA', [
-      ['', 'Praktykant (0) → Operator (30) → Brygadzista (80) → Mistrz Polerki (120) → Legenda Zakładu (200)']],
-     'DODATKOWO', [
-      ['Wyzwanie dnia:', 'wszyscy grający danego dnia mają tę samą trasę i ten sam cel.'],
-      ['Osiągnięcia:', 'jest ich 12. Szafka: czapki, klapki, kubki, naklejki gangu i bluzy do odblokowania za wyniki i łączną liczbę maszyn.'],
-      ['Pracownik Miesiąca:', 'wspólna tablica: miesiąc, tydzień, rekordy i wyzwanie dnia. Złota korona = Pracownik Tygodnia (zwycięzca poprzedniego tygodnia). W grze widać, kogo wyprzedzasz, a radio wymienia najlepszych.'],
-      ['Na hali:', 'widać, ile osób gra teraz. Gdy ktoś wejdzie albo wskoczy na 1. miejsce, wszyscy dostają komunikat.'],
-      ['Pochwal się:', 'obrazek z wynikiem i protokołem powypadkowym do wysłania znajomym.'],
-      ['Kalendarz:', 'w grudniu gra jest świąteczna, w tłusty czwartek przez całą grę lecą pączki, w tygodniu przed Wielkanocą łapiesz pisanki, 1 kwietnia przeszkody jadą w drugą stronę, w październiku jest Halloween (dynie, nietoperze, pająk z BHP i cukierki). Do tego: Nowy Rok (fajerwerki, kac), walentynki (serduszka, Grażyna nie karze), Dzień Kobiet (tulipany, operatorka +2), majówka (grill i kiełbaski), wakacje (basen i lody), lato (lody, częściej upał), wrzesień (grzyby), 11 listopada (rogale) i andrzejki (wróżba z wosku: +10). 6 grudnia Mikołajki: Mikołaj rzuca prezenty (+3) i rózgi (wolniej), a grzeczni (mało ominiętych maszyn) dostają czapkę Mikołaja.']]],
+      ['Pilne zlecenie:', '8 maszyn w 20 s. Uda się +10, nie uda −3.']] },
+    { name: 'KARTY PREMII', sub: '1 z 3 na fajrancie', col: ['#2a8f8a', '#15524f'], anim: 'karty', items: CARDS.map(c => [c.ic + ' ' + c.name + ':', c.txt + (c.once ? ' (raz na grę)' : '')]) },
+    { name: 'KLIMATYZACJA', sub: 'mróz i upał', col: ['#2f8fc8', '#c2541e'], anim: 'klima', items: [
+      ['Kiedy:', 'co 25–35 maszyn klimatyzacja wariuje na 10 s.'],
+      ['Mróz −5°C:', 'granatowe bluzy, szron na maszynach, po skoku ślizgasz się po lodzie, z sufitu wiszą sople (ślizg). Każda maszyna +1.'],
+      ['Upał +45°C:', 'wszystko wolniej, a podłoga się topi i klei.'],
+      ['Drzemka w upale:', 'operator zasypia przy maszynie - stuknij, żeby go obudzić.'],
+      ['Zimna woda:', 'w upale łap butelkę: +1 i 5 s chłodku.'],
+      ['Bez uderzenia:', 'przetrwaj mróz albo upał bez uderzenia - w szafce czeka nowa bluza.']] },
+    { name: 'KALENDARZ', sub: 'zima, święta, okazje', col: ['#b8323a', '#6e1a20'], anim: 'kalendarz', items: [
+      ['Grudzień:', 'śnieg za oknami, od 18.12 choinka. 6.12 Mikołaj: prezenty +3, rózgi wolniej, grzeczni dostają czapkę.'],
+      ['Wigilia zakładowa (22–24.12):', 'prezes z opłatkiem: +10.'],
+      ['Sylwester:', 'dociągnij do północy na zegarze zmiany (113 maszyn) - fajerwerki i +20.'],
+      ['Tłusty czwartek / Wielkanoc:', 'przez całą grę lecą pączki / pisanki.'],
+      ['1 kwietnia:', 'przeszkody jadą w drugą stronę.'],
+      ['Październik:', 'Halloween: dynie, nietoperze, pająk z BHP i cukierki.'],
+      ['Okazje:', 'walentynki, Dzień Kobiet, majówka, wakacje, wrzesień (grzyby), 11 listopada (rogale), andrzejki (wosk +10).']] },
+    { name: 'KARIERA', sub: 'tablica, szafka, wyzwania', col: ['#d6a21e', '#8a6410'], anim: 'kariera', items: [
+      ['Stanowiska:', 'Praktykant → Operator (30) → Brygadzista (80) → Mistrz Polerki (120) → Legenda Zakładu (200).'],
+      ['Wyzwanie dnia:', 'ta sama trasa i ten sam cel dla wszystkich grających danego dnia.'],
+      ['Pracownik Miesiąca:', 'wspólna tablica TOP 10: miesiąc, tydzień, rekordy, wyzwanie. Korona = Pracownik Tygodnia.'],
+      ['Na hali:', 'widać, kto gra teraz. Gdy ktoś wejdzie albo wskoczy na 1. miejsce - wszyscy dostają komunikat.'],
+      ['Osiągnięcia i szafka:', '12 osiągnięć; czapki, klapki, kubki, naklejki i bluzy za wyniki.'],
+      ['Zdjęcie i medal:', 'zdjęcie ZASŁUŻONY po 50 włączonych, medal po 100 minionych maszynach.'],
+      ['Pochwal się:', 'obrazek z wynikiem i protokołem powypadkowym dla znajomych.']] },
   ];
-  let helpOpen = false, helpPage = 0;
-  const helpBtns = () => [{ id: 'hprev', x: 60, y: 806, w: 250, h: 74 }, { id: 'hclose', x: 620, y: 806, w: 360, h: 74 }, { id: 'hnext', x: 1290, y: 806, w: 250, h: 74 }];
-  function openHelp() { helpOpen = true; helpPage = 0; sfx.jump(); }
-  function helpGo(d) {
-    if (d > 0 && helpPage >= HELP.length - 1) { helpOpen = false; return; }
-    helpPage = Math.max(0, helpPage + d); sfx.jump();
+  let helpOpen = false, helpCat = -1, helpPage = 0, helpT = 0, helpLast = -9;
+  const HELP_TILES = HELP.map((c, i) => ({ x: 50 + (i % 5) * 304, y: 128 + Math.floor(i / 5) * 322, w: 288, h: 306 }));
+  const HELP_TXT = { x: 520, y: 150, w: 1020, bottom: 770 };
+  const helpBtns = () => helpCat < 0 ? [{ id: 'hclose', x: 620, y: 800, w: 360, h: 74 }]
+    : [{ id: 'hprev', x: 50, y: 800, w: 330, h: 74 }, { id: 'hclose', x: 620, y: 800, w: 360, h: 74 }, { id: 'hnext', x: 1220, y: 800, w: 330, h: 74 }];
+  function openHelp() { helpOpen = true; helpCat = -1; helpPage = 0; helpT = 0; sfx.jump(); }
+  // podział punktów kategorii na strony (liczone tym samym zawijaniem co przy rysowaniu)
+  function helpPages(ci) {
+    const pages = [[]]; let y = HELP_TXT.y;
+    for (const it of HELP[ci].items) {
+      const y2 = helpItem(it[0], it[1], HELP_TXT.x, y, HELP_TXT.w, true);
+      if (y2 - 30 > HELP_TXT.bottom && pages[pages.length - 1].length) { pages.push([]); y = HELP_TXT.y; }
+      pages[pages.length - 1].push(it); y = helpItem(it[0], it[1], HELP_TXT.x, y, HELP_TXT.w, true);
+    }
+    return pages;
   }
+  function helpOpenCat(i) { helpCat = i; helpPage = 0; helpT = 0; sfx.jump(); }
+  function helpGo(d) {
+    if (helpCat < 0) return;
+    const n = helpPages(helpCat).length;
+    if (helpPage + d >= 0 && helpPage + d < n) { helpPage += d; helpT = 0.2; sfx.jump(); return; }
+    const c = helpCat + d;                      // za ostatnią stroną: następna / poprzednia kategoria
+    if (c < 0 || c >= HELP.length) { helpCat = -1; helpT = 0; sfx.jump(); return; }
+    helpCat = c; helpPage = d < 0 ? helpPages(c).length - 1 : 0; helpT = 0; sfx.jump();
+  }
+  function helpBack() { if (helpCat >= 0) { helpCat = -1; helpT = 0; sfx.jump(); } else helpOpen = false; }
   function helpPress(gx, gy) {
     const b = helpBtns().find(b => gx > b.x && gx < b.x + b.w && gy > b.y && gy < b.y + b.h);
-    if (b && b.id === 'hclose') helpOpen = false;
-    else if (b && b.id === 'hprev') helpGo(-1);
-    else helpGo(1);
+    if (b && b.id === 'hclose') { helpOpen = false; return; }
+    if (helpCat < 0) { const i = HELP_TILES.findIndex(b => gx > b.x && gx < b.x + b.w && gy > b.y && gy < b.y + b.h); if (i >= 0) helpOpenCat(i); return; }
+    if (b && b.id === 'hprev') { if (helpPage > 0) helpGo(-1); else helpBack(); }
+    else if (b && b.id === 'hnext') helpGo(1);
   }
-  // punkt: pogrubiony początek na żółto, reszta na biało, zawijanie po słowach
-  function helpItem(lead, rest, x, y, maxW) {
+  // punkt: pogrubiony początek na żółto, reszta na biało, zawijanie po słowach (dry = tylko policz wysokość)
+  function helpItem(lead, rest, x, y, maxW, dry) {
     const words = [...(lead ? lead.split(' ').map(w => [w, true]) : []), ...rest.split(' ').map(w => [w, false])];
     let cx = x, cy = y;
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    if (lead) { ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.arc(x - 18, y, 6, 0, Math.PI * 2); ctx.fill(); }
+    if (lead && !dry) { ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.arc(x - 18, y, 6, 0, Math.PI * 2); ctx.fill(); }
     for (const [w, b] of words) {
-      ctx.font = (b ? 'bold ' : '') + '27px Arial, sans-serif';
+      ctx.font = (b ? 'bold ' : '') + '28px Arial, sans-serif';
       const ww = ctx.measureText(w + ' ').width;
-      if (cx + ww > x + maxW && cx > x) { cx = x; cy += 34; }
-      ctx.fillStyle = b ? '#f2c230' : '#ffffff'; ctx.fillText(w, cx, cy); cx += ww;
+      if (cx + ww > x + maxW && cx > x) { cx = x; cy += 36; }
+      if (!dry) { ctx.fillStyle = b ? '#f2c230' : '#ffffff'; ctx.fillText(w, cx, cy); }
+      cx += ww;
     }
-    return cy + 44;
+    return cy + 50;
   }
-  function drawHelp(t) {
-    ctx.fillStyle = 'rgba(20,17,15,0.94)'; ctx.fillRect(0, 0, W, H);
-    outlined('INSTRUKCJA', W / 2, 52, 50, '#f2c230');
-    outlined((helpPage + 1) + ' / ' + HELP.length, W - 90, 52, 30, '#9aa0a6');
-    const pg = HELP[helpPage];
-    let y = 120;
-    for (let i = 0; i < pg.length; i += 2) {
-      outlined(pg[i], 110, y, 34, '#4cc35a', 'left'); y += 50;
-      for (const [lead, rest] of pg[i + 1]) y = helpItem(lead, rest, 130, y, 1360);
-      y += 14;
+
+  // animacje kafli: środek (cx, cy), skala s (1 = kafel, ok. 1.7 = duży podgląd)
+  function helpAnim(kind, cx, cy, s, t) {
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
+    const fig = (key, x, y, k, flip) => { const a = IMG[key]; ctx.save(); ctx.translate(x, y); if (flip) ctx.scale(-1, 1); ctx.drawImage(sprite(key, k * s), -205 * k, -590 * k, a.w * k, a.h * k); ctx.restore(); };
+    const img = (key, x, y, box, rot) => { const a = IMG[key], k = box / Math.max(a.w, a.h); ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); ctx.drawImage(sprite(key, k * s), -a.w * k / 2, -a.h * k / 2, a.w * k, a.h * k); ctx.restore(); };
+    const floor = (y, w) => { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-w / 2, y, w, 4); };
+    if (kind === 'ster') {                       // operator skacze, obok palec stuka w ekran
+      const ph = (t * 0.8) % 1, air = ph < 0.55, h = air ? Math.sin(ph / 0.55 * Math.PI) * 58 : 0;
+      floor(70, 220);
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(-30, 72, 34 - h * 0.25, 6, 0, 0, Math.PI * 2); ctx.fill();
+      fig(air ? 'postac/skacze' : 'postac/' + RUN[Math.floor(t * 10) % 4], -30, 70 - h, 0.24);
+      const tp = (t * 0.8 + 0.45) % 1;
+      ctx.strokeStyle = `rgba(255,255,255,${1 - tp})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(78, -30, 10 + tp * 34, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#f0b98f'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(70, -30 + (tp < 0.15 ? 4 : -6), 16, 52, 8) : ctx.rect(70, -26, 16, 52); ctx.fill(); ctx.stroke();
+    } else if (kind === 'zasady') {              // maszyna, operator włącza, +1 i 3 soczewki
+      floor(78, 230);
+      const m = 'maszyny/sm80_pracuje', a = IMG[m], k = 0.2;
+      ctx.drawImage(sprite(m, k * s), -100, 78 - a.h * k, a.w * k, a.h * k);
+      const ph = (t * 0.7) % 1, h = ph < 0.5 ? Math.sin(ph / 0.5 * Math.PI) * 40 : 0;
+      fig(ph < 0.5 ? 'postac/skacze' : 'postac/stoi', 80, 78 - h, 0.2, true);
+      if (ph > 0.25 && ph < 0.95) { const q = (ph - 0.25) / 0.7; ctx.save(); ctx.globalAlpha *= 1 - q; outlined('+1', 0, -60 - q * 40, 34, '#4cc35a'); ctx.restore(); }
+      for (let i = 0; i < 3; i++) img('ui/soczewka_pelna', -70 + i * 44, -88, 34 + Math.sin(t * 4 + i) * 3);
+    } else if (kind === 'fanty') {               // karuzela fantów
+      const K = ['ui/paczka_papierosow', 'ui/kawa', 'ui/paczek', 'ui/koperta', 'ui/soczewka_pelna', 'ui/nvg', 'ui/kanapka', 'ui/materac'];
+      const list = K.map((k, i) => { const a = t * 0.9 + i / K.length * Math.PI * 2; return [k, Math.cos(a) * 95, Math.sin(a) * 26, Math.sin(a)]; }).sort((p, q) => p[3] - q[3]);
+      for (const [k, x, y, z] of list) { ctx.save(); ctx.globalAlpha *= 0.55 + 0.45 * (z + 1) / 2; img(k, x, y - 4 + Math.sin(t * 3 + x) * 4, 46 + z * 16); ctx.restore(); }
+    } else if (kind === 'rsp') {                 // RSP i stuknięcia nad wrzecionami
+      const m = 'maszyny/rsp20', a = IMG[m], k = 0.24;
+      floor(80, 260);
+      ctx.drawImage(sprite(m, k * s), -a.w * k / 2, 80 - a.h * k, a.w * k, a.h * k);
+      const n = Math.floor(t * 2.2) % 4;
+      for (let i = 0; i < 3; i++) {
+        const x = -62 + i * 62, y = -24, on = i < n;
+        ctx.fillStyle = on ? '#4cc35a' : 'rgba(255,255,255,0.25)'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(x, y, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        if (i === n - 1) { const q = (t * 2.2) % 1; ctx.strokeStyle = `rgba(255,255,255,${1 - q})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, 14 + q * 26, 0, Math.PI * 2); ctx.stroke(); }
+      }
+    } else if (kind === 'ludzie') {              // Grażyna wychyla się zza maszyny
+      floor(80, 240);
+      const p = (Math.sin(t * 1.6) + 1) / 2, ga = IMG['postac/grazyna'], kg = 0.24;
+      ctx.save(); ctx.translate(20 - p * 30, 80); ctx.rotate(-p * 0.45); ctx.scale(-1, 1); ctx.drawImage(sprite('postac/grazyna', kg * s), -205 * kg, -590 * kg, ga.w * kg, ga.h * kg); ctx.restore();
+      const m = 'maszyny/slp120_otwarta', a = IMG[m], k = 0.2;
+      ctx.drawImage(sprite(m, k * s), -20, 80 - a.h * k, a.w * k, a.h * k);
+      if (p > 0.7) { ctx.save(); ctx.globalAlpha *= (p - 0.7) / 0.3; outlined('!', -80, -70, 44, '#e1302b'); ctx.restore(); }
+    } else if (kind === 'awarie') {              // dymiąca maszyna, mrugające światło, kałuża
+      floor(80, 240);
+      const m = 'maszyny/spm140_otwarta', a = IMG[m], k = 0.2;
+      ctx.drawImage(sprite(m, k * s), -a.w * k / 2, 80 - a.h * k, a.w * k, a.h * k);
+      ctx.fillStyle = 'rgba(80,160,220,0.55)'; ctx.beginPath(); ctx.ellipse(-70, 84, 46, 8, 0, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 5; i++) { const q = (t * 0.5 + i / 5) % 1; ctx.fillStyle = `rgba(120,120,120,${0.6 * (1 - q)})`; ctx.beginPath(); ctx.arc(20 + Math.sin(q * 6 + i) * 10, -60 - q * 50, 8 + q * 18, 0, Math.PI * 2); ctx.fill(); }
+      if (Math.sin(t * 7) + Math.sin(t * 2.3) > 1.3) { ctx.fillStyle = 'rgba(5,6,10,0.7)'; ctx.fillRect(-140, -110, 280, 200); }
+    } else if (kind === 'karty') {               // wachlarz trzech kart
+      const fan = 0.22 + Math.sin(t * 1.5) * 0.08;
+      [-1, 1, 0].forEach(i => {
+        const c = CARDS[(i + 1 + Math.floor(t / 3)) % CARDS.length];
+        ctx.save(); ctx.translate(i * 52, 60 - (i === 0 ? 14 + Math.sin(t * 3) * 6 : 0)); ctx.rotate(i * fan);
+        ctx.fillStyle = i === 0 ? '#f2c230' : '#f7f2e4'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-44, -130, 88, 124, 10) : ctx.rect(-44, -130, 88, 124); ctx.fill(); ctx.stroke();
+        ctx.font = '40px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#1b1714'; ctx.fillText(c.ic, 0, -76);
+        ctx.fillStyle = 'rgba(27,23,20,0.4)'; ctx.fillRect(-28, -40, 56, 5); ctx.fillRect(-22, -30, 44, 5);
+        ctx.restore();
+      });
+    } else if (kind === 'klima') {               // pilot, na zmianę śnieg i fale upału
+      const cold = Math.floor(t / 2.5) % 2 === 0;
+      if (cold) for (let i = 0; i < 14; i++) { const q = (t * 0.4 + i * 0.137) % 1; ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(-120 + (i * 37) % 240 + Math.sin(t + i) * 8, -100 + q * 190, 3 + (i % 3), 0, Math.PI * 2); ctx.fill(); }
+      else { ctx.strokeStyle = 'rgba(255,170,60,0.8)'; ctx.lineWidth = 4; for (let i = 0; i < 4; i++) { ctx.beginPath(); for (let y = 80; y > -100; y -= 6) ctx.lineTo(-90 + i * 60 + Math.sin(y * 0.08 + t * 6) * 8, y); ctx.stroke(); } }
+      img('ui/pilot', -30, 0, 110, Math.sin(t * 2) * 0.15);
+      outlined(cold ? '−5°C' : '+45°C', 70, -10, 34, cold ? '#9fdcff' : '#ffb25a');
+    } else if (kind === 'kalendarz') {           // kartka z kalendarza i okazje dookoła
+      const K = ['ui/prezent', 'ui/dynia', 'ui/paczek', 'ui/jajko', 'ui/serce', 'ui/tulipan'];
+      K.forEach((k, i) => { const a = t * 0.8 + i / K.length * Math.PI * 2; img(k, Math.cos(a) * 105, Math.sin(a) * 62, 38); });
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-46, -50, 92, 100, 8) : ctx.rect(-46, -50, 92, 100); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#d6312b'; ctx.fillRect(-44, -48, 88, 26);
+      const days = [6, 24, 31, 1, 14, 11], d = days[Math.floor(t / 1.4) % days.length], fl = (t / 1.4) % 1;
+      ctx.save(); ctx.translate(0, 14); ctx.scale(1, fl < 0.12 ? fl / 0.12 : 1); outlined(String(d), 0, 0, 44, '#1b1714'); ctx.restore();
+    } else if (kind === 'kariera') {             // podium, korona, obracający się medal
+      ctx.fillStyle = '#9aa0a6'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 3;
+      [[-70, 40, '#cfd6de', '2'], [0, 20, '#f2c94c', '1'], [70, 54, '#d08a4e', '3']].forEach(([x, y, c, n]) => { ctx.fillStyle = c; ctx.fillRect(x - 32, y, 64, 80 - y); ctx.strokeRect(x - 32, y, 64, 80 - y); outlined(n, x, y + 22, 24, '#ffffff'); });
+      img('ui/glowa_korona', 0, -40 + Math.sin(t * 3) * 6, 70);
+      const sq = Math.abs(Math.cos(t * 1.6)); ctx.save(); ctx.translate(-70, -8); ctx.scale(0.3 + 0.7 * sq, 1); medalDisc(0, 0, 20); ctx.restore();
+      for (let i = 0; i < 3; i++) { const q = (t * 0.7 + i / 3) % 1; ctx.save(); ctx.globalAlpha *= 1 - q; outlined('★', 70 + Math.sin(i * 2) * 20, 30 - q * 80, 22, '#f2c230'); ctx.restore(); }
     }
+    ctx.restore();
+  }
+
+  function drawHelp(t) {
+    const dt = Math.min(0.1, Math.max(0, t - helpLast)); helpLast = t; helpT += dt;
+    ctx.fillStyle = '#14110f'; ctx.fillRect(0, 0, W, H);
     const B = helpBtns();
-    if (helpPage > 0) btn(B[0], '◀ WSTECZ', '#5b6470');
+    if (helpCat < 0) {
+      outlined('POMOC', W / 2, 56, 52, '#f2c230');
+      txt('wybierz temat', W / 2, 100, 'bold 22px Arial, sans-serif', '#c9c4ba', 'center');
+      HELP.forEach((c, i) => {
+        const b = HELP_TILES[i], p = easeOut(clamp01((helpT - i * 0.05) / 0.35)); if (p <= 0) return;
+        const fl = Math.sin(t * 1.5 + i * 0.9) * 3;
+        ctx.save(); ctx.globalAlpha = p; ctx.translate(b.x + b.w / 2, b.y + b.h / 2 + fl); ctx.scale(0.85 + 0.15 * p, 0.85 + 0.15 * p); ctx.translate(-b.x - b.w / 2, -b.y - b.h / 2);
+        card(b.x, b.y, b.w, b.h, 22, c.col[0], c.col[1], 'rgba(255,255,255,0.35)', 3);
+        shine(b.x, b.y, b.w, b.h, 22, t / 6 + i * 0.1);
+        ctx.save(); rrect(b.x + 3, b.y + 3, b.w - 6, 206, 20); ctx.clip();
+        ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(b.x, b.y, b.w, 210);
+        helpAnim(c.anim, b.x + b.w / 2, b.y + 108, 0.92, t + i * 0.37);
+        ctx.restore();
+        outlined(c.name, b.x + b.w / 2, b.y + 238, c.name.length > 12 ? 25 : 29, '#ffffff');
+        txt(c.sub, b.x + b.w / 2, b.y + 276, 'bold 19px Arial, sans-serif', 'rgba(255,255,255,0.88)', 'center', b.w - 16);
+        ctx.restore();
+      });
+      btn(B[0], 'ZAMKNIJ', '#c04a2a');
+      return;
+    }
+    const c = HELP[helpCat], pages = helpPages(helpCat), pg = pages[Math.min(helpPage, pages.length - 1)], a = easeOut(clamp01(helpT / 0.3));
+    // lewy panel: duża animacja i tytuł kategorii
+    card(50, 40, 420, 730, 24, c.col[0], c.col[1], 'rgba(255,255,255,0.35)', 3);
+    ctx.save(); rrect(53, 43, 414, 400, 21); ctx.clip(); ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(50, 40, 420, 404);
+    helpAnim(c.anim, 260, 250, 1.6, t); ctx.restore();
+    const words = c.name.split(' ');
+    words.forEach((w, i) => outlined(w, 260, 500 + i * 52 - (words.length - 1) * 26, 44, '#ffffff'));
+    txt(c.sub, 260, 600, 'bold 24px Arial, sans-serif', 'rgba(255,255,255,0.9)', 'center', 380);
+    txt('temat ' + (helpCat + 1) + ' z ' + HELP.length + (pages.length > 1 ? '  •  strona ' + (helpPage + 1) + '/' + pages.length : ''), 260, 735, 'bold 19px Arial, sans-serif', 'rgba(255,255,255,0.75)', 'center');
+    // prawa strona: punkty, wjeżdżają po kolei
+    let y = HELP_TXT.y;
+    pg.forEach((it, i) => {
+      const p = easeOut(clamp01((helpT - 0.05 - i * 0.05) / 0.3));
+      ctx.save(); ctx.globalAlpha = p * a; ctx.translate((1 - p) * 40, 0);
+      y = helpItem(it[0], it[1], HELP_TXT.x, y, HELP_TXT.w);
+      ctx.restore();
+    });
+    const last = helpCat === HELP.length - 1 && helpPage >= pages.length - 1;
+    btn(B[0], helpPage > 0 ? '◀ WSTECZ' : '◀ TEMATY', '#5b6470', null, 34);
     btn(B[1], 'ZAMKNIJ', '#c04a2a');
-    btn(B[2], helpPage < HELP.length - 1 ? 'DALEJ ▶' : 'KONIEC', '#4cc35a');
+    btn(B[2], helpPage < pages.length - 1 ? 'DALEJ ▶' : last ? 'TEMATY ▶' : 'NASTĘPNY ▶', '#4cc35a', null, 34);
   }
 
   // ------------------------------------------------------------ menu: kafle, tablica TOP 10, NA HALI
@@ -6042,7 +6193,7 @@
     if (state === 'over') drawOver(clock);
     drawToasts(dt);
     if (paused) drawPaused(clock);
-    if (helpOpen) drawHelp(clock); else if (!((pad || lk || quiz || cards) && state === 'play') && !(state === 'menu' && menuPage)) drawFsButton();
+    if (helpOpen) drawHelp(performance.now() / 1000); else if (!((pad || lk || quiz || cards) && state === 'play') && !(state === 'menu' && menuPage)) drawFsButton();
     drawIosHelp();
     ctx.restore();
     requestAnimationFrame(frame);
@@ -6172,9 +6323,11 @@
     if (e.target && e.target.tagName === 'INPUT') return;
     if (helpOpen) {
       e.preventDefault();
-      if (e.code === 'ArrowLeft') helpGo(-1);
-      else if (e.code === 'ArrowRight' || e.code === 'Space' || e.code === 'Enter') helpGo(1);
-      else if (e.code === 'Escape' || e.code === 'KeyH') helpOpen = false;
+      if (e.code === 'ArrowLeft') { if (helpCat >= 0) helpGo(-1); }
+      else if (e.code === 'ArrowRight' || e.code === 'Space' || e.code === 'Enter') { if (helpCat >= 0) helpGo(1); else helpOpenCat(0); }
+      else if (e.code === 'Escape' || e.code === 'Backspace') helpBack();
+      else if (e.code === 'KeyH') helpOpen = false;
+      else if (helpCat < 0 && /^Digit\d$/.test(e.code)) { const i = (+e.code.slice(5) + 9) % 10; if (HELP[i]) helpOpenCat(i); }
       return;
     }
     if (state === 'menu' && menuPage) { if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); menuPage = null; } return; }
@@ -6225,7 +6378,7 @@
       const y = def.tape ? (def.over ? 0 : FEET_Y - h) : def.over ? FEET_Y - OVER_GAP - def.hb[3] * h : FEET_Y - h * def.ground;
       obstacles.push({ def, x, w, h, y, bob: 0, v: 0 }); },
     set nextObs(v) { nextObs = v; }, dbgSmoke() { smokeAt = 0; }, set dust(v) { dust = v; }, set lensT(v) {},
-    get helpOpen() { return helpOpen; }, openHelp, set helpPage(v) { helpPage = v; },
+    get helpOpen() { return helpOpen; }, openHelp, set helpPage(v) { helpPage = v; }, set helpCat(v) { helpCat = v; helpPage = 0; }, get helpCat() { return helpCat; },
     setPause, pressBtn, startGame, get stateObj() { return { state }; },
     dbgPause(k) { startPause(k); }, set menuPage(v) { menuPage = v; menuPageT = 0; }, get menuPage() { return menuPage; }, liveFake(n) { LIVE.ok = true; LIVE.who = new Map(); LIVE.fem = new Map(); for (let i = 0; i < n; i++) { LIVE.who.set('f' + i, ['ADAM', 'KASIA', 'ZBYCH', 'OLA', 'MIREK', 'EWA', 'JANEK', 'BOGDAN', 'ANIA'][i % 9]); LIVE.fem.set('f' + i, i % 2); } }, addGraf(x, v) { photos.push({ x, rot: -2, graf: true, v: v || 0, y: 440, p: 0, snd: 0 }); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get vend() { return vend; }, get buda() { return buda; }, get szl() { return szl; }, get palacz() { return palacz; }, palaczNew() { palaczNew(); }, set nextItem(v) { nextItem = v; }, set szlIn(v) { szlIn = v; }, set budaIn(v) { budaIn = v; }, spawnVend(dx) { vend = vendNew(P.x + (dx || 600)); }, get lk() { return lk; }, set lkAt(v) { lkAt = v; }, get lkAt() { return lkAt; }, get lkBad() { return lkBad; }, set lkBadAt(v) { if (lkBad) lkBad.at = v; }, startLens() { startLens(); }, lkDown(x, y, tch) { lkDown(x, y, tch, 1); }, lkMove(x, y) { lkMove(x, y, 1); }, lkUp() { lkUp(1); }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, get padRuns() { return padRuns; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
 
