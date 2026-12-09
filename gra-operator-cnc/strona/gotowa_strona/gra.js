@@ -127,7 +127,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.15';
+  const VERSION = '026.12.16';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -750,7 +750,7 @@
     skrzynka: [{ k: 'postac/kolega_niesie', dx: 0, d: 0, T: 5.2 }],
   };
   const CROSS_Y0 = MACH_BASE_Y + 4, CROSS_Y1 = H + 90, CROSS_BAND = [FEET_Y - 52, FEET_Y + 46], CROSS_START = 1800;
-  let cross = null, crossIn = 0, crossLast = '', holdStop = false, holdId = -1;
+  let cross = null, crossIn = 0, crossLast = '', holdStop = false, holdId = -1, bumpT = 0;   // bumpT: po zderzeniu operator na chwilę staje
   const crossNear = () => !!cross && !cross.done && cross.x < W + 1700;
   const npcY = (c, n) => CROSS_Y0 + (CROSS_Y1 - CROSS_Y0) * Math.max(0, Math.min(1, (c.t - n.d) / n.T));
   const crossBlocked = c => c.t >= 0 && CROSS_NPC[c.kind].some(n => { const y = npcY(c, n); return y > CROSS_BAND[0] && y < CROSS_BAND[1]; });
@@ -768,7 +768,7 @@
     env = null; envAt = lrint(60, 110); envDone = false; mietek = null; nextMietekAt = lrint(25, 45); duet = null; nextDuetAt = lrint(40, 70);
     news = null; lastNewsT = -99; donutPending = false; G = { cigs: 0, sleeps: 0, caught: 0, donuts: 0, env: 0, maxStreak: 0, lost: 0, missed: 0 };
     clockMin = 360; rank = ''; shareFile = null; boardPos = -1; NET.pos = -1; passedNames = new Set(); quiz = null; quizDue = false; countT = 0; cards = null; ups = {}; hurtA = 0; hitStop = 0;
-    oplAt = lrint(12, 22); oplDone = false; nyDone = false; nyT = 0; rsps = []; rspIn = lrint(10, 16); rspCur = null; vend = null; vendIn = lrint(4, 8); buda = null; budaIn = lrint(6, 10); szl = null; szlIn = lrint(4, 7); cross = null; crossIn = lrint(8, 12); crossLast = ''; holdStop = false; padWear = PAD_WEAR0; padRuns = 3; lk = null; lkAt = lrint(2, 3); lkBad = null; pad = null; padTop = false; padSeen = false; padCray = -1;
+    oplAt = lrint(12, 22); oplDone = false; nyDone = false; nyT = 0; rsps = []; rspIn = lrint(10, 16); rspCur = null; vend = null; vendIn = lrint(4, 8); buda = null; budaIn = lrint(6, 10); szl = null; szlIn = lrint(4, 7); cross = null; bumpT = 0; crossIn = lrint(8, 12); crossLast = ''; holdStop = false; padWear = PAD_WEAR0; padRuns = 3; lk = null; lkAt = lrint(2, 3); lkBad = null; pad = null; padTop = false; padSeen = false; padCray = -1;
     audit = null; auditAt = lrint(55, 85); power = null; powerAt = lrint(28, 45); puddles = []; nextPuddleAt = lrint(18, 30); slipT = 0; lens = null;
     shiftNo = 0; shiftMul = 1; shiftStart = { started: 0, missed: 0, streak: 0, score: 0 }; lastHit = ''; lastHitAt = ''; protocol = [];
     rush = null; rushAt = lrint(32, 50); prez = null; prezAt = lrint(70, 85); prezDone = false; dust = null; smokeAt = lrint(24, 40);
@@ -829,7 +829,7 @@
       if (state === 'play' && passed >= 12 && !cross && !prez && !audit && !rush && !power && nvgT <= 0 && !specials.length && !due && !rspNear()) {
         const kinds = CROSS_KINDS.filter(k => k !== crossLast), kind = kinds[Math.floor(lr() * kinds.length)];
         crossLast = kind; crossIn = lrint(12, 20);
-        cross = { kind, x: x + 1500, t: -1, done: false, hit: false, stopped: false };
+        cross = { kind, x: x + 1500, t: -1, done: false, hit: false, stopped: false, hitT: -1, hitN: -1, fly: [] };
         return x + 1500 + 650;
       }
       crossIn = 2;
@@ -995,7 +995,8 @@
     time += dt;
     slowT = Math.max(0, slowT - dt); slipT = Math.max(0, slipT - dt); djT = Math.max(0, djT - dt); fatT = Math.max(0, fatT - dt);
     speed = Math.min(SPEED_CAP, Math.min(SPEED_MAX, SPEED0 + time * ACCEL) * coffeeMul) * (slowT > 0 ? SLOW_MUL : 1) * (fatT > 0 ? FAT_MUL : 1) * (slipT > 0 ? SLIP_MUL : 1) * shiftMul * klimaMul() * (CAL.nowyrok && passed < 15 ? 0.9 : 1);
-    const stopNow = holdStop && !P.air && crossHoldMode();       // przytrzymany palec: operator stoi i przepuszcza
+    bumpT = Math.max(0, bumpT - dt);
+    const stopNow = (holdStop && !P.air && crossHoldMode()) || bumpT > 0;   // przytrzymany palec / zderzenie: operator stoi
     const dx = stopNow ? 0 : speed * dt;
     updateGrazyna(dt, dx);
     wallX = (wallX - dx * 0.45) % W;
@@ -1147,6 +1148,7 @@
       }
       if (!r.done && P.x >= r.x + RSP_SPX[0] * MK - 90 && countT <= 0) {   // dobiegł: staje przed maszyną (bez przeskakiwania)
         P.y = FEET_Y; P.vy = 0; P.air = false; P.dj = false; P.slide = 0; P.slideQ = false; P.buf = 0;
+        if (padWear >= 0.999 && r.stop === 0) { startPadGame(); updateFx(dt, dx); return; }   // zużyty pad: najpierw wymiana, potem wrzeciona
         rspCur = r; startPause('rsp'); updateFx(dt, dx); return;
       }
     }
@@ -3543,6 +3545,13 @@
       if (!LS.get('crossHint', 0)) { LS.set('crossHint', 1); say('PRZYTRZYMAJ PALEC = STÓJ', W / 2, 340, '#f2c230'); }
     }
     if (c.t < 0) return;
+    if (c.hitT >= 0) {
+      c.hitT += dt;
+      for (const f of c.fly) { f.vy += (f.kind === 'kartka' ? 500 : 1700) * dt; if (f.kind === 'kartka') f.vx *= 0.97; f.x += f.vx * dt; f.y += f.vy * dt; f.r += f.vr * dt;
+        if (f.y > H - 30 && f.kind !== 'kropla') { f.y = H - 30; f.vy *= -0.3; f.vx *= 0.6; f.vr *= 0.5; } }
+      c.fly = c.fly.filter(f => !(f.kind === 'kropla' && f.y > H));
+      if (c.hitT < 0.7) return;                     // zderzenie: przez chwilę wszyscy stoją jak wryci
+    }
     c.t += dt;
     if (holdStop && !c.done && c.x > P.x) c.stopped = true;
     if (!c.hit && !c.done && pauseT <= 0 && crossBlocked(c) && Math.abs(c.x - (P.x + 20)) < 100) crossHit(c);
@@ -3559,6 +3568,19 @@
   function crossHit(c) {
     c.hit = true;
     const y = MACH_BASE_Y - 330;
+    // animacja zderzenia: kto oberwał (najbliżej drogi operatora), gwiazdka "ŁUP!", lecące rzeczy
+    const npcs = CROSS_NPC[c.kind];
+    c.hitN = npcs.reduce((bi, n, i) => Math.abs(npcY(c, n) - FEET_Y) < Math.abs(npcY(c, npcs[bi]) - FEET_Y) ? i : bi, 0);
+    c.hitT = 0; c.fly = [];
+    const hy = npcY(c, npcs[c.hitN]);
+    if (c.kind === 'mop') {
+      c.fly.push({ kind: 'wiadro', x: 30, y: hy - 60, vx: 380, vy: -720, r: 0, vr: 9 });
+      for (let i = 0; i < 26; i++) c.fly.push({ kind: 'kropla', x: 30 + rnd(-20, 20), y: hy - 70, vx: rnd(-260, 520), vy: rnd(-760, -200), r: 0, vr: 0 });
+    } else if (c.kind === 'wycieczka') {
+      for (let i = 0; i < 9; i++) c.fly.push({ kind: 'kartka', x: rnd(-30, 30), y: hy - 220, vx: rnd(-320, 420), vy: rnd(-620, -250), r: rnd(0, 6), vr: rnd(-8, 8) });
+      c.fly.push({ kind: 'kask', x: 0, y: hy - 300, vx: 260, vy: -820, r: 0, vr: 12 });
+    }
+    sfx.hit(); shake(0.35, 12); bumpT = 1.0;
     if (c.kind === 'wycieczka') {                  // wycieczka: bez soczewki, ale wstyd i kara
       score = Math.max(0, score - 5); counterFlash = 1.5; sfx.busted(); shake(0.5, 14); hitStop = 0.09;
       say(female ? 'GDZIE PANI LECI?!' : 'GDZIE PAN LECI?!', c.x - 60, y, '#e1302b', true); say('-5', W - 160, 150, '#e1302b');
@@ -3622,9 +3644,65 @@
       const key = n.k === 'postac/kolega_niesie' ? n.k + (Math.floor(c.t * 4) % 2 + 1) : n.k, a = IMG[key];
       const bob = walk ? Math.abs(Math.sin(c.t * 7 + n.d)) * -6 : 0, sway = c.kind === 'mop' && walk ? Math.sin(c.t * 5) * 6 : 0;
       ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.beginPath(); ctx.ellipse(c.x + n.dx, y + 2, 60 * k / S, 9, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.save(); ctx.translate(c.x + n.dx, y + bob); ctx.rotate(sway * Math.PI / 180);
+      const hitMe = c.hitT >= 0 && CROSS_NPC[c.kind][c.hitN] === n, ht = c.hitT, kk = hitMe ? Math.max(0, 1 - ht / 1.3) : 0;
+      // oberwał: odskakuje do tyłu, chwieje się i przechyla
+      const hx = hitMe ? 60 * easeOut(ht / 0.3) : 0, hj = hitMe && ht < 0.4 ? -Math.sin(ht / 0.4 * Math.PI) * 40 : 0;
+      const rot = hitMe ? (Math.sin(ht * 22) * 0.28 + 0.18) * kk : 0;
+      ctx.save(); ctx.translate(c.x + n.dx + hx, y + bob + hj); ctx.rotate(sway * Math.PI / 180 + rot);
       const fy = a.h === 610 ? 574 : 590;
       ctx.drawImage(sprite(key, k), -205 * k, -fy * k, a.w * k, a.h * k);
+      ctx.restore();
+      if (hitMe && ht < 2.2) {                      // gwiazdki krążące nad głową
+        const cx = c.x + n.dx + hx + 10, cy = y + hj - 600 * k;
+        for (let i = 0; i < 4; i++) {
+          const an = ht * 7 + i * Math.PI / 2;
+          drawStar(cx + Math.cos(an) * 70, cy + Math.sin(an) * 18, 14, '#f2c230', 1 - Math.max(0, ht - 1.7) * 2);
+        }
+      }
+    }
+    if (front && c.hitT >= 0) drawCrossHitFx(c);
+  }
+  function drawStar(x, y, r, col, a) {
+    ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, a)); ctx.fillStyle = col; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) { const an = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr); }
+    ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+  // efekty zderzenia: komiksowe "ŁUP!", wiadro i woda (sprzątaczka), kartki i kask (wycieczka)
+  function drawCrossHitFx(c) {
+    const ht = c.hitT, n = CROSS_NPC[c.kind][c.hitN];
+    if (ht < 0.75) {
+      const sc = easeOut(ht / 0.15) * (1 - Math.max(0, ht - 0.55) * 4), x = c.x - 40, y = FEET_Y - 230;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(-0.15); ctx.scale(sc, sc);
+      ctx.fillStyle = '#fff36b'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 6; ctx.beginPath();
+      for (let i = 0; i < 24; i++) { const an = i * Math.PI / 12, rr = i % 2 ? 70 : 120 + (i % 4) * 8; ctx.lineTo(Math.cos(an) * rr * 1.3, Math.sin(an) * rr); }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      outlined(c.kind === 'mop' ? 'CHLUP!' : 'ŁUP!', 0, 4, 64, '#e1302b');
+      ctx.restore();
+    }
+    if (c.kind === 'mop' && ht > 0.25) {             // kałuża rozlewa się po podłodze
+      const k = Math.min(1, (ht - 0.25) / 0.6), a = ht > 3 ? Math.max(0, 1 - (ht - 3)) : 1;
+      ctx.fillStyle = `rgba(170,215,245,${0.6 * a})`; ctx.strokeStyle = `rgba(255,255,255,${0.8 * a})`; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(c.x + 160, FEET_Y + 20, 40 + 150 * k, 10 + 20 * k, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    for (const f of c.fly) {
+      const x = c.x + f.x, y = f.y;
+      if (x < -100 || x > W + 100 || y > H + 60) continue;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(f.r);
+      ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4; ctx.lineJoin = 'round';
+      if (f.kind === 'wiadro') {
+        ctx.fillStyle = '#3f8fd0'; ctx.beginPath(); ctx.moveTo(-30, -30); ctx.lineTo(30, -30); ctx.lineTo(22, 30); ctx.lineTo(-22, 30); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#5aa9d6'; ctx.fillRect(-30, -30, 60, 8); ctx.strokeRect(-30, -30, 60, 8);
+        ctx.beginPath(); ctx.arc(0, -30, 28, Math.PI, 0); ctx.stroke();
+      } else if (f.kind === 'kropla') {
+        ctx.fillStyle = '#bfe3f2'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else if (f.kind === 'kartka') {
+        ctx.fillStyle = '#ffffff'; ctx.lineWidth = 3; ctx.fillRect(-18, -24, 36, 48); ctx.strokeRect(-18, -24, 36, 48);
+        ctx.strokeStyle = '#9aa0a6'; ctx.lineWidth = 2; for (let l = -14; l < 18; l += 8) { ctx.beginPath(); ctx.moveTo(-11, l); ctx.lineTo(11, l); ctx.stroke(); }
+      } else if (f.kind === 'kask') {
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, 34, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillRect(-46, -4, 92, 10); ctx.strokeRect(-46, -4, 92, 10);
+      }
       ctx.restore();
     }
   }
@@ -3737,7 +3815,6 @@
         if (r.tap >= 0 && r.tap <= RSP_FAST) { score += 2; sfx.record(); say('BŁYSKAWICZNIE! +2', W / 2, 260, '#f2c230'); }
         else say('RSP 20 CHODZI!', W / 2, 260, '#4cc35a');
         if (padTop) { score++; say('IDEALNY PAD +1', W / 2, 320, '#f2c230'); }
-        if (padWear >= 0.999) startPadGame();             // pad zużyty: od razu wymiana
       }
       if (pauseKind === 'automat' && vend) vendEnd();
       if (queued.length) { startPause(queued.shift()); return; }
@@ -4381,7 +4458,7 @@
       : (pauseKind === 'kawa' && PAUSE - pauseT > 1.05) ? 'stoi' : pauseKind === 'kawa' ? 'pije' : 'pali';
     else if (P.air) key = 'skacze';
     else if (P.doze > 0) key = 'stoi';
-    else if (state === 'play' && holdStop && crossHoldMode()) key = 'stoi';
+    else if (state === 'play' && ((holdStop && crossHoldMode()) || bumpT > 0)) key = 'stoi';
     else key = RUN[Math.floor(P.anim * 12) % 4];
     const slipPose = state === 'play' && !P.air && pauseT <= 0 && P.slide <= 0 && P.doze <= 0 && (P.slipA > 0 || P.skid > 60);
     if (slipPose) key = 'skacze';     // poślizg: ręce w górę, przerażona mina
