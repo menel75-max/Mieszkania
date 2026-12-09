@@ -127,7 +127,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.11';
+  const VERSION = '026.12.12';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -267,7 +267,7 @@
     { id: 'grill',            hb: [0.06, 0.94, 0.24], ground: 0.98, season: 'majowka' },      // tylko na majówkę
     { id: 'basen',            hb: [0.04, 0.96, 0.32], ground: 0.97, season: 'wakacje' },      // tylko w wakacje
     { id: 'sopel',            hb: [0.03, 0.97, 0, 0.94], over: true, frost: true, stems: [[0.5, 'pipe']] },      // tylko w mrozie
-    { id: 'krzeslo',          hb: [0.10, 0.94, 0.40], ground: 0.975, weight: 0 },   // tylko przed budą do kontroli soczewek
+    { id: 'krzeslo',          hb: [0.10, 0.94, 0.40], ground: 0.975, weight: 0, bright: true },   // tylko przed budą do kontroli soczewek
     { id: 'wozek_soczewki',   hb: [0.06, 0.94, 0.12], ground: 0.97, weight: 0, move: 190 },   // sam jedzie na operatora
   ];
   const CART = OBSTACLES.find(o => o.move);
@@ -1160,7 +1160,7 @@
         }
       } else if (!buda.chair && buda.x < W + 300) {
         const def = OBSTACLES.find(o => o.id === 'krzeslo'), a = IMG['przeszkody/krzeslo'], w = a.w * S, h = a.h * S;
-        obstacles.push({ def, x: buda.x + buda.w * 0.52 - w / 2, w, h, y: FEET_Y - h * def.ground, bob: 0, v: 0 });
+        obstacles.push({ def, x: buda.x + buda.w * 0.12 - w / 2, w, h, y: FEET_Y - h * def.ground, bob: 0, v: 0 });   // wysunięte spod blatu, przed budę
         buda.chair = true;
       }
       if (buda.x + buda.w < -150) buda = null;
@@ -3955,8 +3955,16 @@
     if (o.v < 0) { ctx.translate(o.x * 2 + o.w, 0); ctx.scale(-1, 1); }      // prima aprilis: jadą tyłem
     // delikatna, pulsująca poświata - przeszkody od razu rzucają się w oczy
     const key = 'przeszkody/' + o.def.id, g = glow(key, S);
-    ctx.globalAlpha = 0.55 + 0.25 * Math.sin(t * 5 + o.bob);
-    ctx.drawImage(g, o.x - GLOW_PAD, o.y + bob - GLOW_PAD, g.width / Q, g.height / Q);
+    if (o.def.bright) {                                  // ciemne krzesło na tle budy: mocna żółta poświata i plama światła na podłodze
+      const pu = 0.5 + 0.5 * Math.sin(t * 5 + o.bob);
+      ctx.fillStyle = 'rgba(255,214,64,' + (0.28 + 0.2 * pu) + ')';
+      ctx.beginPath(); ctx.ellipse(o.x + o.w / 2, FEET_Y - 4, o.w * 0.75, 26, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.85 + 0.15 * pu;
+      for (let i = 0; i < 3; i++) ctx.drawImage(g, o.x - GLOW_PAD, o.y + bob - GLOW_PAD, g.width / Q, g.height / Q);
+    } else {
+      ctx.globalAlpha = 0.55 + 0.25 * Math.sin(t * 5 + o.bob);
+      ctx.drawImage(g, o.x - GLOW_PAD, o.y + bob - GLOW_PAD, g.width / Q, g.height / Q);
+    }
     ctx.globalAlpha = 1;
     draw(key, o.x, o.y + bob, S);
     ctx.restore();
@@ -4210,9 +4218,7 @@
     if (vend && vend.x < W + 40 && vend.x + vend.w > -260) drawVend(vend, t);
     if (buda && buda.x < W + 40 && buda.x + buda.w > -40) {
       draw('maszyny/buda', buda.x, MACH_BASE_Y - buda.h, MK);
-      if (buda.check && !buda.done) {              // buda z kontrolą: krzesło czeka na operatora, nad budą miga napis
-        const a = IMG['przeszkody/krzeslo'];
-        draw('przeszkody/krzeslo', buda.x + buda.w * 0.52 - a.w * S / 2, FEET_Y - a.h * S * 0.975, S);
+      if (buda.check && !buda.done) {              // buda z kontrolą: bez krzesła, nad budą miga napis
         if (!buda.done && Math.floor(t * 3) % 2) outlined('KONTROLA SOCZEWKI', buda.x + buda.w / 2, MACH_BASE_Y - buda.h - 30, 34, '#7fd3ff');
       }
     }
