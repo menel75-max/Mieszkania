@@ -469,21 +469,6 @@ def svg(body, title):
             f'<title>{title}</title>{body}</svg>\n')
 
 
-def pose_stand():
-    hip, rot, hr = (190, 392), 4, 8
-    SB, SF = tf(hip, rot, (-18, -116)), tf(hip, rot, (34, -112))
-    anchor(hip, rot, hr)
-    b = shadow(205, 80)
-    b += arm(SB, (SB[0]-4, SB[1]+66), (SB[0]+2, SB[1]+128), "limp")
-    b += leg((178, 410), (174, 482), (172, 548), 0)
-    b += torso(hip, rot)
-    b += leg((214, 410), (220, 482), (222, 548), 0)
-    b += neck_collar(hip, rot)
-    b += head(head_on_neck(hip, rot, hr), hr, "bored")
-    b += arm(SF, (SF[0]+16, SF[1]+64), (SF[0]+20, SF[1]+128), "limp")
-    return svg(b, "Operator CNC - stoi")
-
-
 def pose_treat(kind):
     """Przerwa: 'pali' (papieros przy ustach) albo 'pije' (kubek kawy)."""
     hip, rot = (190, 392), 2
@@ -579,21 +564,6 @@ def pose_run4():
     b += head(head_on_neck(hip, rot, hr), hr, "angry")
     b += arm(SF, (SF[0]-20, SF[1]+68), (SF[0]-56, SF[1]+56), "fist")      # w połowie drogi do tyłu
     return svg(b, "Operator CNC - biegnie (klatka 4)")
-
-
-def pose_jump():
-    hip, rot, hr = (200, 340), -4, -6
-    SB, SF = tf(hip, rot, (-20, -116)), tf(hip, rot, (32, -114))
-    anchor(hip, rot, hr)
-    b = shadow(210, 60)
-    b += arm(SB, (SB[0]-72, SB[1]-40), (SB[0]-96, SB[1]-112), "open")
-    b += leg((186, 356), (176, 430), (128, 470), -20)
-    b += torso(hip, rot)
-    b += leg((216, 354), (286, 362), (276, 446), 0)
-    b += neck_collar(hip, rot)
-    b += head(head_on_neck(hip, rot, hr), hr, "scared")
-    b += arm(SF, (SF[0]+84, SF[1]-30), (SF[0]+112, SF[1]-104), "open")
-    return svg(b, "Operator CNC - skacze")
 
 
 def pose_wash():
@@ -723,94 +693,181 @@ FOOT = [(0.00, (74, GROUND - 4, -14)), (0.10, (46, GROUND, 0)), (0.24, (-4, GROU
         (0.74, (-34, 436, 36)), (0.86, (44, 462, -4)), (0.94, (80, 516, -18))]
 
 
-def run_leg(hipj, p):
-    x, y, r = catmull(FOOT, p)
-    knee, ankle = ik(hipj, (hipj[0] + x, y))
-    return leg(hipj, knee, ankle, r)
+def inv_tf(hip, rot, p):
+    a = math.radians(rot)
+    dx, dy = p[0] - hip[0], p[1] - hip[1]
+    return (dx*math.cos(a) + dy*math.sin(a), -dx*math.sin(a) + dy*math.cos(a))
 
 
-def swing_arm(shoulder, fw):
-    """Ręka w biegu: fw = 1 wymach do przodu, -1 do tyłu; łokieć zgięty jak u biegacza."""
-    tu = math.radians(8 + 66 * fw)
-    tf_ = tu + math.radians(80 + 18 * fw)
-    el = (shoulder[0] + UPPER*math.sin(tu), shoulder[1] + UPPER*math.cos(tu))
-    hd = (el[0] + FORE*math.sin(tf_), el[1] + FORE*math.cos(tf_))
-    return arm(shoulder, el, hd, "fist")
+def J_arm(sh, el, hd, kind):
+    """Ręka: bark w układzie tułowia, łokieć i dłoń względem barku."""
+    return {"sh": list(sh), "el": list(el), "hd": list(hd), "kind": kind}
 
 
-def pose_run_phase(ph, title):
-    """Klatka biegu w fazie ph (0..1). Dalsza noga w fazie ph, bliższa przesunięta o pół kroku."""
-    bob = math.cos(4 * math.pi * (ph - 0.25))           # 1 = najniżej (środek podporu), -1 = lot
-    hip = (196, 392 + 5 * bob)
-    rot = 15 + 2.2 * bob
-    hr = 13 - 3 * bob
-    SB, SF = tf(hip, rot, (-14, -114)), tf(hip, rot, (30, -110))
-    hb, hf = tf(hip, rot, (-14, 18)), tf(hip, rot, (20, 16))
-    fw_far = math.cos(2 * math.pi * (ph - 0.90))         # jak daleko z przodu jest stopa dalszej nogi
+def J_leg(hip, rot, hj_abs, kn, an, fr):
+    """Noga: staw biodrowy w układzie tułowia, kolano i kostka w układzie obrazka."""
+    return {"hj": list(inv_tf(hip, rot, hj_abs)), "kn": list(kn), "an": list(an), "fr": fr}
+
+
+def render(J, title):
+    """Obrazek postaci z pozy zapisanej jako stawy (ta sama poza, którą gra animuje na żywo)."""
+    hip, rot, hr = tuple(J["hip"]), J["rot"], J["hr"]
     hc = anchor(hip, rot, hr)
-    b = shadow(220, 100)
-    b += swing_arm(SB, fw_far)                           # dalsza ręka w fazie bliższej nogi (przeciwnie do dalszej)
-    b += run_leg(hb, ph)
+    b = shadow(210, 80)
+    A, L = J["arms"][0], J["legs"][0]
+    S_ = tf(hip, rot, A["sh"])
+    b += arm(S_, (S_[0] + A["el"][0], S_[1] + A["el"][1]), (S_[0] + A["hd"][0], S_[1] + A["hd"][1]), A["kind"])
+    b += leg(tf(hip, rot, L["hj"]), tuple(L["kn"]), tuple(L["an"]), L["fr"])
     b += torso(hip, rot)
-    b += run_leg(hf, ph + 0.5)
+    L = J["legs"][1]
+    b += leg(tf(hip, rot, L["hj"]), tuple(L["kn"]), tuple(L["an"]), L["fr"])
     b += neck_collar(hip, rot)
-    b += head(hc, hr, "angry")
-    b += swing_arm(SF, -fw_far)
+    b += head(hc, hr, J["mood"])
+    A = J["arms"][1]
+    S_ = tf(hip, rot, A["sh"])
+    b += arm(S_, (S_[0] + A["el"][0], S_[1] + A["el"][1]), (S_[0] + A["hd"][0], S_[1] + A["hd"][1]), A["kind"])
     return svg(b, title)
 
 
+def J_stand():
+    hip, rot = (190, 392), 4
+    return {"hip": list(hip), "rot": rot, "hr": 8, "mood": "bored",
+            "arms": [J_arm((-18, -116), (-4, 66), (2, 128), "limp"), J_arm((34, -112), (16, 64), (20, 128), "limp")],
+            "legs": [J_leg(hip, rot, (178, 410), (174, 482), (172, 548), 0), J_leg(hip, rot, (214, 410), (220, 482), (222, 548), 0)]}
+
+
+def J_apex():
+    hip, rot = (200, 340), -4
+    return {"hip": list(hip), "rot": rot, "hr": -6, "mood": "scared",
+            "arms": [J_arm((-20, -116), (-72, -40), (-96, -112), "open"), J_arm((32, -114), (84, -30), (112, -104), "open")],
+            "legs": [J_leg(hip, rot, (186, 356), (176, 430), (128, 470), -20), J_leg(hip, rot, (216, 354), (286, 362), (276, 446), 0)]}
+
+
+def _ik_leg(hip, rot, local, dx, dy=None, y=None, fr=0):
+    hj = tf(hip, rot, local)
+    kn, an = ik(hj, (hj[0] + dx, y if y is not None else hj[1] + dy))
+    return J_leg(hip, rot, hj, kn, an, fr)
+
+
+def J_up():
+    hip, rot = (198, 346), 8
+    return {"hip": list(hip), "rot": rot, "hr": 2, "mood": "angry",
+            "arms": [J_arm((-20, -116), (-52, -46), (-72, -112), "fist"), J_arm((32, -114), (56, -50), (86, -104), "fist")],
+            "legs": [_ik_leg(hip, rot, (-14, 18), -50, dy=150, fr=34), _ik_leg(hip, rot, (20, 16), 30, dy=96, fr=-10)]}
+
+
+def J_down():
+    hip, rot = (200, 352), -6
+    return {"hip": list(hip), "rot": rot, "hr": -10, "mood": "scared",
+            "arms": [J_arm((-20, -116), (-66, -20), (-108, -76), "open"), J_arm((32, -114), (76, -8), (126, -58), "open")],
+            "legs": [_ik_leg(hip, rot, (-14, 18), -22, dy=146, fr=14), _ik_leg(hip, rot, (20, 16), 40, dy=140, fr=-14)]}
+
+
+def J_land():
+    hip, rot = (194, 436), 24
+    return {"hip": list(hip), "rot": rot, "hr": 20, "mood": "angry",
+            "arms": [J_arm((-14, -114), (58, 40), (112, 34), "fist"), J_arm((30, -110), (66, 26), (120, 6), "fist")],
+            "legs": [_ik_leg(hip, rot, (-14, 18), -30, y=GROUND), _ik_leg(hip, rot, (20, 16), 40, y=GROUND)]}
+
+
+def swing(fw):
+    """Ręka w biegu (fw = 1 do przodu, -1 do tyłu): łokieć i dłoń względem barku."""
+    tu = math.radians(8 + 66 * fw)
+    tf_ = tu + math.radians(80 + 18 * fw)
+    el = (UPPER*math.sin(tu), UPPER*math.cos(tu))
+    return el, (el[0] + FORE*math.sin(tf_), el[1] + FORE*math.cos(tf_))
+
+
+def J_run(ph):
+    """Faza biegu ph (0..1). Dalsza noga w fazie ph, bliższa przesunięta o pół kroku. Gra liczy to samo na żywo."""
+    bob = math.cos(4 * math.pi * (ph - 0.25))
+    hip = (196, 392 + 5 * bob)
+    rot = 15 + 2.2 * bob
+    fw = math.cos(2 * math.pi * (ph - 0.90))
+    legs = []
+    for local, p in (((-14, 18), ph), ((20, 16), ph + 0.5)):
+        hj = tf(hip, rot, local)
+        x, y, r = catmull(FOOT, p)
+        kn, an = ik(hj, (hj[0] + x, y))
+        legs.append(J_leg(hip, rot, hj, kn, an, r))
+    eb, hb = swing(fw)
+    ef, hf = swing(-fw)
+    return {"hip": list(hip), "rot": rot, "hr": 13 - 3 * bob, "mood": "angry",
+            "arms": [J_arm((-14, -114), eb, hb, "fist"), J_arm((30, -110), ef, hf, "fist")], "legs": legs}
+
+
+def pose_stand():
+    return render(J_stand(), "Operator CNC - stoi")
+
+
+def pose_jump():
+    return render(J_apex(), "Operator CNC - skacze")
+
+
 def pose_jump_up():
-    """Wybicie / wznoszenie: ręce wyrzucone w górę, bliższe kolano wysoko, dalsza noga wyprostowana w dół."""
-    hip, rot, hr = (198, 346), 8, 2
-    SB, SF = tf(hip, rot, (-20, -116)), tf(hip, rot, (32, -114))
-    hc = anchor(hip, rot, hr)
-    b = shadow(210, 60)
-    b += arm(SB, (SB[0] - 52, SB[1] - 46), (SB[0] - 72, SB[1] - 112), "fist")
-    hb = tf(hip, rot, (-14, 18)); kn, an = ik(hb, (hb[0] - 50, hb[1] + 150), forward=1)
-    b += leg(hb, kn, an, 34)
-    b += torso(hip, rot)
-    hf = tf(hip, rot, (20, 16)); kn, an = ik(hf, (hf[0] + 30, hf[1] + 96))
-    b += leg(hf, kn, an, -10)
-    b += neck_collar(hip, rot)
-    b += head(hc, hr, "angry")
-    b += arm(SF, (SF[0] + 56, SF[1] - 50), (SF[0] + 86, SF[1] - 104), "fist")
-    return svg(b, "Operator CNC - wybicie")
+    return render(J_up(), "Operator CNC - wybicie")
 
 
 def pose_jump_down():
-    """Opadanie: ręce machają nad głową, nogi wyciągnięte w dół do lądowania, przerażona mina."""
-    hip, rot, hr = (200, 352), -6, -10
-    SB, SF = tf(hip, rot, (-20, -116)), tf(hip, rot, (32, -114))
-    hc = anchor(hip, rot, hr)
-    b = shadow(210, 70)
-    b += arm(SB, (SB[0] - 66, SB[1] - 20), (SB[0] - 108, SB[1] - 76), "open")
-    hb = tf(hip, rot, (-14, 18)); kn, an = ik(hb, (hb[0] - 22, hb[1] + 146))
-    b += leg(hb, kn, an, 14)
-    b += torso(hip, rot)
-    hf = tf(hip, rot, (20, 16)); kn, an = ik(hf, (hf[0] + 40, hf[1] + 140))
-    b += leg(hf, kn, an, -14)
-    b += neck_collar(hip, rot)
-    b += head(hc, hr, "scared")
-    b += arm(SF, (SF[0] + 76, SF[1] - 8), (SF[0] + 126, SF[1] - 58), "open")
-    return svg(b, "Operator CNC - opada")
+    return render(J_down(), "Operator CNC - opada")
 
 
 def pose_land():
-    """Lądowanie: przysiad, kolana do przodu, ręce do przodu dla równowagi."""
-    hip, rot, hr = (194, 436), 24, 20
-    SB, SF = tf(hip, rot, (-14, -114)), tf(hip, rot, (30, -110))
-    hc = anchor(hip, rot, hr)
-    b = shadow(215, 110)
-    b += arm(SB, (SB[0] + 58, SB[1] + 40), (SB[0] + 112, SB[1] + 34), "fist")
-    hb = tf(hip, rot, (-14, 18)); kn, an = ik(hb, (hb[0] - 30, GROUND))
-    b += leg(hb, kn, an, 0)
-    b += torso(hip, rot)
-    hf = tf(hip, rot, (20, 16)); kn, an = ik(hf, (hf[0] + 40, GROUND))
-    b += leg(hf, kn, an, 0)
-    b += neck_collar(hip, rot)
-    b += head(hc, hr, "angry")
-    b += arm(SF, (SF[0] + 66, SF[1] + 26), (SF[0] + 120, SF[1] + 6), "fist")
-    return svg(b, "Operator CNC - ląduje")
+    return render(J_land(), "Operator CNC - ląduje")
+
+
+def pose_run_phase(ph, title):
+    return render(J_run(ph), title)
+
+
+# ---------------------------------------------------------------- części do animacji szkieletowej w grze
+# (offset x, offset y, szerokość, wysokość): część narysowana w (0,0) i przesunięta o offset
+PARTS = {"tors": (60, 150, 160, 190), "szyja": (26, 160, 72, 56), "klapek": (30, 22, 100, 56),
+         "dlon_fist": (22, 40, 68, 80), "dlon_open": (22, 40, 68, 80), "dlon_limp": (22, 40, 68, 80),
+         "glowa_angry": (122, 132, 244, 234), "glowa_scared": (122, 132, 244, 234), "glowa_bored": (122, 132, 244, 234)}
+
+
+def part_svg(name):
+    if name == "tors":
+        body = torso((0, 0), 0)
+    elif name == "szyja":
+        body = neck_collar((0, 0), 0)
+    elif name == "klapek":
+        body = slipper((0, 0), 0)
+    elif name.startswith("dlon_"):
+        body = hand_svg((0, 0), 0, name[5:])
+    else:
+        body = head((0, 0), 0, name[6:])
+    ox, oy, w, h = PARTS[name]
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">'
+            f'<title>Część postaci: {name}</title><g transform="translate({ox},{oy})">{body}</g></svg>\n')
+
+
+def _rnd(o):
+    if isinstance(o, float):
+        return round(o, 2)
+    if isinstance(o, dict):
+        return {k: _rnd(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_rnd(v) for v in o]
+    return o
+
+
+def write_parts(prefix=""):
+    """Części szkieletu: wspólne (tułów, szyja, klapek, dłonie) i głowy z prefiksem (k_ = operatorka)."""
+    for name in PARTS:
+        if prefix and not name.startswith("glowa"):
+            continue
+        with open(os.path.join(OUT, f"{prefix}rig_{name}.svg"), "w", encoding="utf-8") as f:
+            f.write(part_svg(name))
+    if not prefix:
+        import json
+        data = {"parts": PARTS,
+                "poses": {"stand": J_stand(), "apex": J_apex(), "up": J_up(), "down": J_down(), "land": J_land()},
+                "run": {"foot": [[t, list(v)] for t, v in FOOT], "thigh": THIGH, "shin": SHIN, "upper": UPPER, "fore": FORE},
+                "medal": [list(q) for q in MEDAL_LOCAL]}
+        with open(os.path.join(OUT, "rig.json"), "w", encoding="utf-8") as f:
+            json.dump(_rnd(data), f, separators=(",", ":"), ensure_ascii=False)
 
 
 RUN_N = 8
@@ -847,4 +904,5 @@ def write_all(prefix="", names=None, replace=None):
 
 if __name__ == "__main__":
     write_all()
-    print("zapisano pozy operatora i kotwice.json")
+    write_parts()
+    print("zapisano pozy operatora, części szkieletu, kotwice.json i rig.json")

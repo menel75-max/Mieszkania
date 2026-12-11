@@ -437,6 +437,7 @@ if __name__ == "__main__":
     # operatorka: blond kucyk, bez zarostu i bez czerwonego nochala
     g.FEMALE, g.HAIR = True, "#b8902e"
     g.write_all("k_", replace="Operatorka CNC")
+    g.write_parts("k_")
     with open(os.path.join(OUT, "..", "tlo", "zasluzona.svg"), "w", encoding="utf-8") as f:
         f.write(zasluzony("k_stoi.svg").replace("ZASŁUŻONY", "ZASŁUŻONA"))
     print("zapisano k_*.svg i ../tlo/zasluzona.svg")

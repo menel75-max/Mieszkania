@@ -38,4 +38,7 @@ out = os.path.join(ROOT, "gra", "zasoby.js")
 with open(out, "w", encoding="utf-8") as f:
     f.write("// Plik generowany przez zbuduj.py - nie edytuj ręcznie.\n")
     f.write("window.ZASOBY = " + json.dumps(assets, ensure_ascii=False) + ";\n")
+    # pozy i części animacji szkieletowej (z postac/generuj.py)
+    with open(os.path.join(ROOT, "postac", "rig.json"), encoding="utf-8") as r:
+        f.write("window.RIG_DANE = " + r.read().strip() + ";\n")
 print(f"zapisano zasoby.js ({len(assets)} grafik, {os.path.getsize(out)//1024} KB)")

@@ -134,7 +134,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.31';
+  const VERSION = '026.12.32';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -4670,12 +4670,13 @@
         ctx.save(); ctx.translate(P.x + 30, P.y - 30 * k); ctx.rotate(-1.2 * k); ctx.translate(-(P.x + 30), -P.y); oy -= bobY;
       }
       if (state === 'play' && pauseT <= 0 && RUN.includes(pose) && !sliding) drawSpeedLines(ox, oy, t);
-      draw(key, ox, oy, S);
-      drawBlink(pose, ox, oy, S, t);
-      drawHat(pose, ox, oy, S);
-      if (nvgT > 0) drawHeadItem('ui/glowa_nvg', pose, ox, oy, S);
-      drawChest(pose, ox, oy, S);
-      if (hasMedal) drawMedal(MEDAL[pose] || MEDAL.stoi, ox, oy);
+      const rj = rigPose(pose, t, sliding), rp = rj ? 'rig' : pose;     // animacja szkieletowa (albo obrazek pozy specjalnej)
+      if (rj) drawRig(rj, ox, oy, S); else draw(key, ox, oy, S);
+      drawBlink(rp, ox, oy, S, t);
+      drawHat(rp, ox, oy, S);
+      if (nvgT > 0) drawHeadItem('ui/glowa_nvg', rp, ox, oy, S);
+      drawChest(rp, ox, oy, S);
+      if (hasMedal) drawMedal(MEDAL[rp] || MEDAL.stoi, ox, oy);
       if (tilt || sliding) ctx.restore();
       if (squash) ctx.restore();
       if (djT > 0 && P.air && !P.dj && state === 'play') {     // podpowiedź: można skoczyć drugi raz
@@ -5183,6 +5184,175 @@
     ctx.moveTo(W / 2, H / 2 - 40); ctx.lineTo(W / 2, H / 2 - 12); ctx.moveTo(W / 2, H / 2 + 12); ctx.lineTo(W / 2, H / 2 + 40); ctx.stroke();
     ctx.restore();
   }
+  // ------------------------------------------------------------ animacja szkieletowa operatora (etap 2)
+  // Ręce i nogi rysuje gra w każdej klatce; głowa, tułów, dłonie i klapki to gotowe części doczepione do stawów.
+  // Pozy i trajektoria stopy pochodzą z postac/generuj.py (te same, z których powstają obrazki postaci).
+  const RIG = window.RIG_DANE || null;
+  const RIG_ON = !/[?&]rig=0/.test(location.search);
+  const R = { kind: '', from: null, shown: null, b: 1, last: 0, hr: null, hv: 0, mood: 'bored' };
+  const rTf = (hip, rot, p) => { const a = rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [hip[0] + p[0] * c - p[1] * s, hip[1] + p[0] * s + p[1] * c]; };
+  const rLerp2 = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+  const rAng = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+  function rCatmull(keys, p) {
+    const n = keys.length; p = ((p % 1) + 1) % 1;
+    for (let i = 0; i < n; i++) {
+      const t0 = keys[i][0], t1 = keys[(i + 1) % n][0] + (i === n - 1 ? 1 : 0);
+      if ((t0 <= p && p < t1) || (i === n - 1 && (p >= t0 || p < keys[0][0]))) {
+        const pp = p >= t0 ? p : p + 1, u = (pp - t0) / (t1 - t0);
+        const K = j => keys[(((i + j) % n) + n) % n][1], A = K(-1), B = K(0), C = K(1), D = K(2);
+        return B.map((_, q) => 0.5 * (2 * B[q] + (-A[q] + C[q]) * u + (2 * A[q] - 5 * B[q] + 4 * C[q] - D[q]) * u * u + (-A[q] + 3 * B[q] - 3 * C[q] + D[q]) * u * u * u));
+      }
+    }
+    return keys[0][1];
+  }
+  function rIk(hip, ankle, l1, l2) {
+    const dx = ankle[0] - hip[0], dy = ankle[1] - hip[1];
+    const d = Math.max(1, Math.min(Math.hypot(dx, dy), l1 + l2 - 0.5)), base = Math.atan2(dy, dx);
+    const a = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
+    const k1 = [hip[0] + l1 * Math.cos(base + a), hip[1] + l1 * Math.sin(base + a)], k2 = [hip[0] + l1 * Math.cos(base - a), hip[1] + l1 * Math.sin(base - a)];
+    const knee = k1[0] > k2[0] ? k1 : k2, g = rAng(knee, ankle);
+    return [knee, [knee[0] + l2 * Math.cos(g), knee[1] + l2 * Math.sin(g)]];
+  }
+  function rigSwing(fw) {
+    const r = RIG.run, tu = (8 + 66 * fw) * Math.PI / 180, tf = tu + (80 + 18 * fw) * Math.PI / 180;
+    const el = [r.upper * Math.sin(tu), r.upper * Math.cos(tu)];
+    return [el, [el[0] + r.fore * Math.sin(tf), el[1] + r.fore * Math.cos(tf)]];
+  }
+  // bieg w dowolnej fazie (0..1) - to samo co J_run w generuj.py
+  function rigRun(ph) {
+    const r = RIG.run, bob = Math.cos(4 * Math.PI * (ph - 0.25));
+    const hip = [196, 392 + 5 * bob], rot = 15 + 2.2 * bob, fw = Math.cos(2 * Math.PI * (ph - 0.9));
+    const legs = [[[-14, 18], ph], [[20, 16], ph + 0.5]].map(([loc, p]) => {
+      const hj = rTf(hip, rot, loc), [x, y, fr] = rCatmull(r.foot, p), [kn, an] = rIk(hj, [hj[0] + x, y], r.thigh, r.shin);
+      return { hj: loc, kn, an, fr };
+    });
+    const [eb, hb] = rigSwing(fw), [ef, hf] = rigSwing(-fw);
+    return { hip, rot, hr: 13 - 3 * bob, mood: 'angry', legs,
+      arms: [{ sh: [-14, -114], el: eb, hd: hb, kind: 'fist' }, { sh: [30, -110], el: ef, hd: hf, kind: 'fist' }] };
+  }
+  // płynne przejście między dwiema pozami (liczby liniowo, mina i rodzaj dłoni przeskakują w połowie)
+  function rigLerp(a, b, u) {
+    if (typeof a === 'number') return a + (b - a) * u;
+    if (typeof a === 'string') return u < 0.5 ? a : b;
+    if (Array.isArray(a)) return a.map((v, i) => rigLerp(v, b[i], u));
+    const o = {}; for (const k in a) o[k] = rigLerp(a[k], b[k], u); return o;
+  }
+  const rigEase = u => u * u * (3 - 2 * u);
+  let rigReady = null;
+  function rigOk() {
+    if (rigReady === null && RIG && Object.keys(RIG.parts).every(n => IMG['postac/rig_' + n])
+      && ['angry', 'scared', 'bored'].every(m => IMG['postac/k_rig_glowa_' + m])) rigReady = true;
+    return !!rigReady;
+  }
+  // poza docelowa dla klucza obrazka, który wybrała gra (null = poza specjalna, rysowana obrazkiem)
+  function rigPose(pose, t, sliding) {
+    if (!RIG_ON || !rigOk()) return null;
+    let kind, J;
+    const ph = sliding ? 0 : ((P.anim * 3) % 1 + 1) % 1;
+    if (pose === 'stoi') {
+      kind = 'stand'; J = rigLerp(RIG.poses.stand, RIG.poses.stand, 0);
+      const br = Math.sin(t * 1.9);                       // spokojny oddech
+      J.rot += 0.8 * br; J.hr += 1.4 * Math.sin(t * 1.9 - 0.7);
+      for (const A of J.arms) { A.hd[0] += 1.6 * Math.sin(t * 1.9 - 0.4); A.el[0] += 0.8 * br; }
+    } else if (RUN.includes(pose) || pose === 'laduje') {
+      kind = 'run'; J = rigRun(ph);
+      if (state === 'play' && !P.air && P.sq > 0) J = rigLerp(J, RIG.poses.land, rigEase(Math.min(1, P.sq / 0.13)));
+    } else if (pose === 'skacze' || pose === 'skacze_w' || pose === 'skacze_o') {
+      if (state === 'play' && P.air) {
+        kind = 'air'; const u = Math.max(-1, Math.min(1, P.vy / JUMP_V));
+        J = u < 0 ? rigLerp(RIG.poses.apex, RIG.poses.up, rigEase(Math.min(1, -u * 1.4))) : rigLerp(RIG.poses.apex, RIG.poses.down, rigEase(Math.min(1, u * 1.3)));
+      } else { kind = 'apex'; J = rigLerp(RIG.poses.apex, RIG.poses.apex, 0); }
+    } else return null;
+    const now = performance.now() / 1000, dt = Math.min(0.05, Math.max(0, now - (R.last || now))); R.last = now;
+    if (kind !== R.kind) {
+      if (R.kind === 'air' && kind === 'run') R.hv += 70;          // przy lądowaniu głowa kiwa się do przodu
+      R.from = R.shown; R.kind = kind; R.b = R.from ? 0 : 1;
+    }
+    R.b = Math.min(1, R.b + dt / 0.1);
+    if (R.from && R.b < 1) J = rigLerp(R.from, J, rigEase(R.b));
+    R.shown = J;
+    // głowa na sprężynie: lekko spóźnia się za ciałem i dobija
+    const target = J.hr + (state === 'play' && P.air ? Math.max(-6, Math.min(6, P.vy * 0.004)) : 0);
+    if (R.hr === null) R.hr = target;
+    R.hv += (260 * (target - R.hr) - 15 * R.hv) * dt; R.hr += R.hv * dt;
+    const out = Object.assign({}, J, { hr: R.hr });
+    out.jig = kind === 'run' ? 0.018 * Math.sin(4 * Math.PI * ph + 1.2) + (state === 'play' && !P.air ? 0.035 * P.sq / 0.16 : 0)
+      : kind === 'stand' ? 0.008 * Math.sin(t * 1.9) : 0;
+    R.mood = J.mood;
+    return out;
+  }
+  // kończyna ze zwężaniem, obrysem, cieniem i blaskiem - jak limb() w generuj.py
+  function rCaps(pts, ws, fill) {
+    // każdy kształt wypełniany osobno: zachodzące na siebie kawałki nie wycinają sobie dziur
+    ctx.fillStyle = fill;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], g = rAng(a, b), nx = -Math.sin(g), ny = Math.cos(g), wa = ws[i] / 2, wb = ws[i + 1] / 2;
+      ctx.beginPath(); ctx.moveTo(a[0] + nx * wa, a[1] + ny * wa); ctx.lineTo(b[0] + nx * wb, b[1] + ny * wb);
+      ctx.lineTo(b[0] - nx * wb, b[1] - ny * wb); ctx.lineTo(a[0] - nx * wa, a[1] - ny * wa); ctx.closePath(); ctx.fill();
+    }
+    pts.forEach((p, i) => { ctx.beginPath(); ctx.arc(p[0], p[1], ws[i] / 2, 0, Math.PI * 2); ctx.fill(); });
+  }
+  function rSide(pts, ws, sign) {
+    return pts.map((p, i) => {
+      let nx = 0, ny = 0, c = 0;
+      if (i > 0) { const g = rAng(pts[i - 1], p); nx -= Math.sin(g); ny += Math.cos(g); c++; }
+      if (i < pts.length - 1) { const g = rAng(p, pts[i + 1]); nx -= Math.sin(g); ny += Math.cos(g); c++; }
+      const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+      if (nx * -0.45 + ny < 0) { nx = -nx; ny = -ny; }   // cień po stronie lewo-dół (lampy z prawej-góry)
+      return [p[0] + sign * nx * ws[i] * 0.27, p[1] + sign * ny * ws[i] * 0.27];
+    });
+  }
+  function rLimb(pts, color, ws) {
+    rCaps(pts, ws.map(w => w + 12), '#1b1714'); rCaps(pts, ws, color);
+    const m = Math.min(...ws); if (m < 12) return;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [sign, st, lw] of [[1, 'rgba(0,0,0,0.13)', 0.38], [-1, 'rgba(255,255,255,0.32)', 0.12]]) {
+      const q = rSide(pts, ws, sign); ctx.strokeStyle = st; ctx.lineWidth = m * lw;
+      ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.stroke();
+    }
+  }
+  function rPart(name, x, y, deg, k, pre) {
+    const P_ = RIG.parts[name], key = dressed((pre || 'postac/rig_') + name);
+    ctx.save(); ctx.translate(x, y); if (deg) ctx.rotate(deg * Math.PI / 180);
+    ctx.drawImage(sprite(key, k * 1.3), -P_[0], -P_[1], P_[2], P_[3]); ctx.restore();
+  }
+  function drawRig(J, ox, oy, k) {
+    const hot = klima && klima.kind === 'goraco' && klimaK > 0.4, skin = hot ? '#f59d84' : '#f0b98f';
+    const sh = shirtNow(), shirt = sh ? SHIRTS[sh][0] : '#f7f6f0', hip = J.hip, rot = J.rot;
+    ctx.save(); ctx.translate(ox, oy); ctx.scale(k, k);
+    const arm = A => {
+      const s = rTf(hip, rot, A.sh), el = [s[0] + A.el[0], s[1] + A.el[1]], hd = [s[0] + A.hd[0], s[1] + A.hd[1]];
+      rLimb([s, el, hd], skin, [23, 20, 15]);
+      const g = rAng(el, hd); ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+      for (const u of [0.35, 0.55, 0.75]) { const p = rLerp2(el, hd, u); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[0] + 4 * Math.cos(g + Math.PI / 2), p[1] + 4 * Math.sin(g + Math.PI / 2)); ctx.stroke(); }
+      if (sh) rLimb([s, el, rLerp2(el, hd, 0.8)], shirt, [31, 28, 24]);      // długi rękaw bluzy
+      rLimb([s, rLerp2(s, el, 0.55)], shirt, [32, 32]);                       // rękaw koszulki
+      rPart('dlon_' + A.kind, hd[0], hd[1], g * 180 / Math.PI, k);
+    };
+    const leg = L => {
+      const hj = rTf(hip, rot, L.hj);
+      rLimb([hj, L.kn, L.an], '#eceef2', [42, 35, 30]);
+      const a = rAng(hj, L.kn) + Math.PI / 2, cx = L.kn[0] - 9 * Math.cos(a), cy = L.kn[1] - 9 * Math.sin(a);
+      ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.quadraticCurveTo(cx + 4, cy + 4, cx + 9, cy + 2); ctx.stroke();   // zagniecenie na kolanie
+      rPart('klapek', L.an[0], L.an[1], L.fr, k);
+    };
+    arm(J.arms[0]); leg(J.legs[0]);
+    const j = J.jig || 0;
+    ctx.save(); ctx.translate(hip[0], hip[1]); ctx.rotate(rot * Math.PI / 180);
+    if (j) { ctx.translate(40, -50); ctx.scale(1 + j, 1 - j * 0.6); ctx.translate(-40, 50); }      // brzuch faluje
+    rPart('tors', 0, 0, 0, k); ctx.restore();
+    leg(J.legs[1]);
+    rPart('szyja', hip[0], hip[1], rot, k);
+    const nk = rTf(hip, rot, [12, -146]), ha = J.hr * Math.PI / 180, hc = [nk[0] + 62 * Math.sin(ha), nk[1] - 62 * Math.cos(ha)];
+    rPart('glowa_' + J.mood, hc[0], hc[1], J.hr, k, female ? 'postac/k_rig_' : 'postac/rig_');
+    arm(J.arms[1]);
+    ctx.restore();
+    // punkty zaczepienia dla czapek, medalu i naklejki (jak w tabelach HEADS / MEDAL)
+    HEADS.rig = [hc[0], hc[1], J.hr];
+    MEDAL.rig = [].concat(...RIG.medal.map(q => rTf(hip, rot, q)));
+  }
+
   // kreski prędkości za biegnącym operatorem (dawniej wklejone w obrazek) - im szybciej, tym wyraźniejsze
   const SPEED_LINES = [[40, 250, 110], [20, 300, 120], [50, 360, 90], [10, 420, 110], [60, 470, 70]];
   function drawSpeedLines(ox, oy, t) {
@@ -5202,7 +5372,8 @@
   function drawBlink(pose, ox, oy, k, t) {
     if (t > blinkAt + 0.12) { blinkAt = t + rnd(2.2, 5.5); if (Math.random() < 0.2) blinkHold = t + 0.32; }
     const shut = (t >= blinkAt && t < blinkAt + 0.12) || (t >= blinkHold - 0.12 && t < blinkHold);
-    if (!shut || !(pose === 'stoi' || pose === 'laduje' || RUN.includes(pose))) return;
+    const mood = pose === 'rig' ? R.mood : pose === 'stoi' ? 'bored' : 'angry';
+    if (!shut || mood === 'scared' || !(pose === 'rig' || pose === 'stoi' || pose === 'laduje' || RUN.includes(pose))) return;
     const hd = HEADS[pose]; if (!hd) return;
     const hot = klima && klima.kind === 'goraco' && klimaK > 0.4;
     ctx.save(); ctx.translate(ox + hd[0] * k, oy + hd[1] * k); ctx.rotate(hd[2] * Math.PI / 180); ctx.scale(k, k);
@@ -5210,7 +5381,7 @@
     for (const [x, y, rx, ry] of BLINK_EYES) { ctx.beginPath(); ctx.ellipse(x, y, rx + 2, ry + 2, 0, 0, Math.PI * 2); ctx.fill(); }
     ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
     for (const [x, y, rx] of BLINK_EYES) { ctx.beginPath(); ctx.moveTo(x - rx, y + 1); ctx.quadraticCurveTo(x, y + 8, x + rx, y + 1); ctx.stroke(); }
-    if (pose !== 'stoi') {     // brwi wracają na wierzch (zła mina w biegu)
+    if (mood === 'angry') {     // brwi wracają na wierzch (zła mina w biegu)
       ctx.strokeStyle = female ? '#b8902e' : '#3e3127'; ctx.lineWidth = 7;
       ctx.beginPath(); ctx.moveTo(0, -36); ctx.lineTo(30, -22); ctx.moveTo(34, -22); ctx.lineTo(60, -36); ctx.stroke();
     }
