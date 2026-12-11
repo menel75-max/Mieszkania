@@ -30,7 +30,7 @@
   const NIGHT_AT = 50, SLEEP = 5;           // nocna zmiana: drzemka na materacu (s)
   const WASH = 3;                           // mycie maszyny Karczerem (najwyżej s)
   const SMOKE = 2;                          // palenie (s)
-  const DUR = { pali: SMOKE, kawa: PAUSE, myje: WASH, spi: SLEEP, foto: 5, medal: 5, fajrant: 5, oplatek: 5.2, rsp: 99, automat: 99 };
+  const DUR = { spodnie: 2.6, final: 99, pali: SMOKE, kawa: PAUSE, myje: WASH, spi: SLEEP, foto: 5, medal: 5, fajrant: 5, oplatek: 5.2, rsp: 99, automat: 99 };
   const COFFEE_MUL = 1.06, COFFEE_CHAIN = 5;  // kawa: +6% tempa, najwyżej 5 pod rząd
   const SPEED_CAP = 1350;                   // twardy limit tempa (żeby dało się grać)
   const SLOW_MUL = 0.85, SLOW_TIME = 5;     // po papierosie: 5 s wolniej o 15%
@@ -134,10 +134,11 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.35';
+  const VERSION = '026.13.0';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
+  const OUTFIT_AT = [200, 400, 600, 850, 1100], MIRROR_AT = 1333;   // kariera: przebieranie i wielkie lustro
   const PREZ_TIME = 16, PREZ_BONUS = 10, PREZ_HIT = 5;                // wizytacja prezesa
   const HUNGRY_JUMP = 0.9;                  // głodny: słabszy skok
   const DUST_TIME = 3.2;                    // chmura pyłu polerskiego
@@ -805,6 +806,7 @@
     skrzynka: [{ k: 'postac/kolega_niesie', dx: 0, d: 0, T: 5.2 }],
   };
   const CROSS_Y0 = MACH_BASE_Y + 4, CROSS_Y1 = H + 90, CROSS_BAND = [FEET_Y - 52, FEET_Y + 46], CROSS_START = 1800;
+  let MIR = false, MIRT = false, mir0 = 0, mirr = null, outfit = 0, fired = false, fin = null;   // lustro, strój, wypowiedzenie
   let cross = null, crossIn = 0, crossLast = '', holdStop = false, holdId = -1, bumpT = 0;   // bumpT: po zderzeniu operator na chwilę staje
   const crossNear = () => !!cross && !cross.done && cross.x < W + 1700;
   const npcY = (c, n) => CROSS_Y0 + (CROSS_Y1 - CROSS_Y0) * Math.max(0, Math.min(1, (c.t - n.d) / n.T));
@@ -839,6 +841,7 @@
     fotoDone = false; medalDone = false; hasMedal = false; foto = null; wallFoto = false; nextItem = lrnd(2, 5); nextPhoto = rnd(8, 15); pauseT = 0; pauseKind = '';
     specials = []; queued = []; water = []; nextWashAt = lrint(20, 30); nextSleepAt = NIGHT_AT; passed = 0; nvgAt = lrint(20, 50); nvgItem = null; nvgT = 0; nvgFly = null; due = ''; dimUntil = 0; night = false; nightA = 0;
     if (stopWater) { stopWater(); stopWater = null; }
+    MIR = false; mir0 = 0; mirr = null; outfit = 0; fired = false; fin = null;
     nextObs = lrnd(600, 1000); newBest = false; recordShown = false; startBest = best;
     let x = rnd(700, 1000);
     while (x < W + 1800) x = addMachine(x);
@@ -1046,6 +1049,7 @@
     for (const m of machines) { if (m.running) m.t += dt; if (m.boss >= 0) m.boss += dt; }
     zakazT = Math.max(0, zakazT - dt); flashA = Math.max(0, flashA - dt * 1.8);
     if (pauseT > 0) { updateGrazyna(dt, 0); updatePause(dt); return; }     // przerwa: świat stoi
+    updateCareer();
     if (lkBad && passed >= lkBad.at && !news && !prez && !audit && !rush) lkComplaint();
     time += dt;
     slowT = Math.max(0, slowT - dt); slipT = Math.max(0, slipT - dt); djT = Math.max(0, djT - dt); fatT = Math.max(0, fatT - dt);
@@ -1091,6 +1095,7 @@
       particles.push({ x: P.x + rnd(0, 60), y: FEET_Y - 4, vx: rnd(-300, -120), vy: rnd(-200, -60), r: rnd(3, 6), c: '#cfc8bb', life: 0.35, t: 0 });
 
     // maszyny
+    if (mirr) { mirr.x -= dx; if (mirr.x - P.x < 60) mirrorHit(); }
     for (const m of machines) {
       m.x -= dx;
       const z0 = m.x + m.def.zone[0] * m.w, z1 = m.x + m.def.zone[1] * m.w;
@@ -1149,7 +1154,7 @@
 
     // przeszkody
     const fajrantDue = passed >= Math.ceil((shiftNo + 1) * SHIFT_LEN);
-    if (!due && !specials.length && !donutPending && donutT <= 0 && !fajrantDue && nvgT <= 0 && !rspNear() && !crossNear()) nextObs -= dx;   // przy pączkach podłoga wolna     // przed Karczerem / materacem droga musi być pusta
+    if (!due && !specials.length && !donutPending && donutT <= 0 && !fajrantDue && nvgT <= 0 && !rspNear() && !crossNear() && !mirr) nextObs -= dx;   // przy pączkach podłoga wolna     // przed Karczerem / materacem droga musi być pusta
     if (nextObs <= 0) {
       const delay = tryObstacle();
       if (delay > 0) nextObs = delay;                // przesuń za strefę lądowania
@@ -1924,7 +1929,7 @@
   if (hasTts) { pickVoice(); speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', pickVoice); }
   // who: '' radiowęzeł, 'boss' kierownik (nisko, wrzaskliwie), 'gz' Grażyna (wysoko), 'mietek' (szybko, z werwą)
   // queue = nie przerywa poprzedniej kwestii
-  const VOICES = { '': [1.05, 0.8], boss: [1.2, 0.45], gz: [1.1, 1.6], mietek: [1.3, 0.7], audyt: [0.9, 0.6], op: [1.15, 0.9], opk: [1.15, 1.35], prezes: [0.85, 0.3], wariat: [1.5, 1.4], szl: [1.1, 0.5], palacz: [0.8, 0.1] };
+  const VOICES = { '': [1.05, 0.8], boss: [1.2, 0.45], gz: [1.1, 1.6], mietek: [1.3, 0.7], audyt: [0.9, 0.6], op: [1.15, 0.9], opk: [1.15, 1.35], prezes: [0.85, 0.3], wariat: [1.5, 1.4], szl: [1.1, 0.5], palacz: [0.8, 0.1], robot: [0.95, 0.05] };
   const OPV = () => female ? 'opk' : 'op';
   // low = mało ważne (okrzyk przy maszynie): nie przerywa, gdy ktoś już mówi
   // lektor: kwestia, która zaczęła się pierwsza, wybrzmiewa do końca - kolejne w tym czasie są pomijane
@@ -3501,6 +3506,13 @@
   function onOver() {
     rank = rankOf(score);
     makeProtocol();
+    if (fired) protocol = [
+      'Pracodawca rozwiązuje umowę o pracę z ' + (female ? 'Pracownicą' : 'Pracownikiem') + ' ' + (LS.get('imie', '') || 'N.N.') + '.',
+      'Przyczyna: optymalizacja zatrudnienia.',
+      'Na stanowisko operatora CNC zatrudniono robota z agentem AI.',
+      (female ? 'Pracownica przeszła' : 'Pracownik przeszedł') + ' pełną ścieżkę kariery: od klapek do garnituru i z powrotem.',
+      'Wynik do rankingu: ' + score + ' pkt (obie strony lustra).',
+      'Dziękujemy za współpracę. Prezes.'];
     mikoJudge();
     makeShare();
     if (score > 0) saveScore();
@@ -3649,6 +3661,7 @@
     if (kind === 'foto') foto = { wx: 0 };
     if (kind === 'spi') { snoreT = 0.4; }
     if (kind === 'rsp' && rspCur) { rspCur.tap = -1; }
+    if (kind === 'spodnie') { sfx.chime(); say('PRZEBIERALNIA!', P.x + 40, P.y - 400, '#f2c230', true); }
   }
   function updateCross(dt, dx) {
     const c = cross;
@@ -3868,6 +3881,8 @@
   function updatePause(dt) {
     const el = DUR[pauseKind] - pauseT;           // ile już trwa przerwa
     pauseT -= dt;
+    if (pauseKind === 'final') { updateFinal(el, dt); updateFx(dt, 0); return; }
+    if (pauseKind === 'spodnie' && el >= 1.2 && pauseFx === 0) { pauseFx = 1; setOutfit(outfitOf(shown())); }
     if (pauseKind === 'automat' && vend) updateVend(dt);
     if (pauseKind === 'myje') {
       // strumień wody na najbliższą maszynę przed operatorem
@@ -4158,6 +4173,190 @@
 
   function shake(dur, amp) { shakeT = dur; shakeDur = dur; shakeAmp = amp; }
 
+  // ------------------------------------------------------------ kariera: przebieranie, wielkie lustro, wypowiedzenie
+  // licznik na ekranie: przed lustrem rośnie, w lustrze spada do zera (do rankingu idzie suma obu połówek = score)
+  const shown = () => MIR ? Math.max(0, 2 * mir0 - score) : score;
+  const outfitOf = v => OUTFIT_AT.filter(a => v >= a).length;
+  const OUTFIT_UP = ['', 'RĘKAWICE I GOGLE!', 'CZEPEK!', 'BIAŁY FARTUCH!', 'AWANS! MARYNARKA!', 'SPODNIE OD GARNITURU!'];
+  const OUTFIT_DOWN = ['', 'ODDAJE RĘKAWICE I GOGLE', 'ODDAJE CZEPEK', 'ZDEJMUJE FARTUCH', 'DEGRADACJA! Z POWROTEM FARTUCH', 'ODDAJE SPODNIE OD GARNITURU'];
+  function setOutfit(lv) {
+    const from = outfit, up = lv > from;
+    if (lv === from) return;
+    if (from === 3 && lv >= 4) flying.push({ key: 'postac/rig_fartuch', x: P.x, y: P.y - 230, vx: -320, vy: -1150, rot: 0, vr: -7, t: 0 });     // zrzuca fartuch
+    if (from >= 4 && lv === 3) flying.push({ key: 'postac/rig_marynarka', x: P.x, y: P.y - 230, vx: -320, vy: -1150, rot: 0, vr: 7, t: 0 });
+    outfit = lv; sfx.chime();
+    burst(P.x + 20, P.y - 200, 22, ['#ffffff', '#f2c230', '#cfe3ee'], 360, 200);
+    say(up ? OUTFIT_UP[lv] : OUTFIT_DOWN[from], P.x + 40, P.y - 370, up ? '#f2c230' : '#bcd0ff', true);
+  }
+  const careerFree = () => !P.air && P.slide <= 0 && !quiz && !cards && !pad && !lk && !lens;
+  function updateCareer() {
+    if (fin || state !== 'play') return;
+    if (!MIR && !mirr && score >= MIRROR_AT) {          // na drodze staje olbrzymie zwierciadło
+      mirr = { x: P.x + 1900 };
+      obstacles = obstacles.filter(o => o.x < P.x - 150);
+      say('CO TO ZA LUSTRO?!', P.x + 60, P.y - 400, '#ffffff', true);
+    }
+    const lv = outfitOf(shown());
+    if (lv !== outfit) {
+      if ((lv >= 5) !== (outfit >= 5)) { if (careerFree() && !mirr) startPause('spodnie'); }   // spodnie: trzeba stanąć i się przebrać
+      else setOutfit(lv);
+    }
+    if (MIR && shown() <= 0 && outfit === 0 && careerFree()) startFinal();
+  }
+  function mirrorHit() {
+    mirr = null; MIR = true; mir0 = score; flashA = 1.3; shake(0.7, 28); sfx.record(); buzz([60, 40, 200]);
+    P.vy = -JUMP_V * 0.8; P.air = true; P.dj = true; P.inv = 1.5;          // odbija się od tafli
+    burst(P.x + 60, P.y - 250, 34, ['#ffffff', '#cfe3ee', '#bfe3f2'], 700, 300);
+    say('ODBICIE!', P.x + 40, P.y - 420, '#ffffff', true);
+    say('TERAZ PUNKTY ODLICZAJĄ SIĘ DO ZERA', W / 2, 260, '#bcd0ff', true);
+    speak(female ? 'Ojej! Jestem po drugiej stronie lustra!' : 'Ojej! Jestem po drugiej stronie lustra!', OPV(), true);
+  }
+  function drawMirrorObj(t) {
+    const mx = mirr.x, w = 400, top = FEET_Y - 720, h = 708, x0 = mx - w / 2;
+    if (x0 > W + 60) return;
+    ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(mx, FEET_Y + 4, w * 0.62, 16, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, top, w, h); ctx.clip();
+    const g = ctx.createLinearGradient(x0, top, x0 + w, FEET_Y);
+    g.addColorStop(0, '#e6eef3'); g.addColorStop(0.5, '#b7c8d3'); g.addColorStop(1, '#eef4f7');
+    ctx.fillStyle = g; ctx.fillRect(x0, top, w, h);
+    ctx.fillStyle = 'rgba(120,140,150,0.25)'; ctx.fillRect(x0, FEET_Y - 112, w, 112);          // odbita podłoga
+    if (R.lastJ) {                     // odbicie operatora: biegnie mu naprzeciw
+      const keep = [HEADS.rig, MEDAL.rig, R.mouthW, R.tipW, R.nozW, R.at];
+      ctx.translate(2 * mx, 0); ctx.scale(-1, 1); ctx.globalAlpha = 0.85;
+      drawRig(R.lastJ, R.lastO[0], R.lastO[1], S);
+      [HEADS.rig, MEDAL.rig, R.mouthW, R.tipW, R.nozW, R.at] = keep;
+    }
+    ctx.restore();
+    ctx.save(); ctx.globalAlpha = 0.4; ctx.fillStyle = '#ffffff';
+    const sh = (t * 0.4) % 1;
+    ctx.beginPath(); ctx.moveTo(x0 + 30 + sh * 200, top + 20); ctx.lineTo(x0 + 110 + sh * 200, top + 20); ctx.lineTo(x0 + 10 + sh * 200, top + 360); ctx.lineTo(x0 - 70 + sh * 200, top + 360); ctx.closePath();
+    ctx.clip(); ctx.fillRect(x0, top, w, h); ctx.restore();
+    // złocona rama z ornamentem
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 40; ctx.strokeRect(x0, top, w, h);
+    ctx.strokeStyle = '#d9b23a'; ctx.lineWidth = 28; ctx.strokeRect(x0, top, w, h);
+    ctx.strokeStyle = '#f6dc7a'; ctx.lineWidth = 6; ctx.strokeRect(x0 - 6, top - 6, w + 12, h + 12);
+    ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4; ctx.strokeRect(x0 + 14, top + 14, w - 28, h - 28);
+    ctx.fillStyle = '#d9b23a'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(mx - 90, top - 14); ctx.quadraticCurveTo(mx - 60, top - 80, mx, top - 92); ctx.quadraticCurveTo(mx + 60, top - 80, mx + 90, top - 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(mx, top - 56, 18, 0, Math.PI * 2); ctx.fillStyle = '#bfe3f2'; ctx.fill(); ctx.stroke();
+    if (Math.floor(t * 2) % 2 === 0) outlined('LUSTRO', mx, top - 120, 34, '#f6dc7a');
+  }
+  // przebieralnia (spodnie od garnituru): parawan, nad nim fruwają spodnie
+  function drawChange(t) {
+    const el = DUR.spodnie - pauseT, p = easeOut(Math.min(el / 0.3, pauseT / 0.3)), x = P.x + 10, y = FEET_Y;
+    if (p <= 0) return;
+    ctx.save(); ctx.translate(x, y); ctx.scale(1, p); ctx.translate(-x, -y);
+    for (let i = -1; i <= 1; i++) {
+      const px = x + i * 92 - 46, sk = i * 8;
+      ctx.fillStyle = i ? '#e9dcc0' : '#f3e8cf'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(px, y - 330 + sk); ctx.lineTo(px + 92, y - 330 - sk); ctx.lineTo(px + 92, y - 30 - sk); ctx.lineTo(px, y - 30 + sk); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(27,23,20,0.25)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(px + 46, y - 320); ctx.lineTo(px + 46, y - 40); ctx.stroke();
+    }
+    ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 6;
+    for (const dx of [-120, 0, 92]) { ctx.beginPath(); ctx.moveTo(x + dx, y - 30); ctx.lineTo(x + dx, y); ctx.stroke(); }
+    ctx.restore();
+    if (el > 0.4 && el < 2.2) {        // spodnie wylatują nad parawan
+      const u = (el - 0.4) / 1.8, sx = x - 40 + u * 260, sy = y - 360 - Math.sin(u * Math.PI) * 220, col = outfit >= 5 ? '#eceef2' : '#26324a';
+      ctx.save(); ctx.translate(sx, sy); ctx.rotate(u * 9);
+      ctx.fillStyle = col; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-34, -40); ctx.lineTo(34, -40); ctx.lineTo(40, 50); ctx.lineTo(10, 50); ctx.lineTo(0, -6); ctx.lineTo(-10, 50); ctx.lineTo(-40, 50); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+      outlined('*szelest*', x + 140, y - 300, 26, '#d8d4cc');
+    }
+  }
+  // finał: pusta hala, prezes wręcza wypowiedzenie, na stanowisko wjeżdża robot z agentem AI
+  function startFinal() {
+    fin = { x0: P.x, walk: false };
+    machines.length = 0; obstacles.length = 0; items.length = 0; specials.length = 0; queued.length = 0; puddles.length = 0;
+    cross = null; gz = null; mietek = null; duet = null; santa = null; prez = null; audit = null; rush = null;
+    palacz = null; szl = null; lens = null; power = null; dust = null;
+    startPause('final'); hush(); flashA = 1; sfx.chime();
+  }
+  const FIN_END = 16.5;
+  function updateFinal(el, dt) {
+    const F = fin, ev = (at, fn) => { if (el >= at && !F['e' + at]) { F['e' + at] = 1; fn(); } };
+    const px = lerpN(W + 220, F.x0 + 330, (el - 1) / 2);
+    ev(0.3, () => say('HALA OPUSTOSZAŁA...', W / 2, 300, '#d8d4cc', true));
+    ev(3.1, () => { say('DZIĘKUJĘ ZA PRACĘ!', px, FEET_Y - 420, '#f2c230', true);
+      speak(female ? 'Pani operator, dziękuję za lata wzorowej pracy.' : 'Panie operatorze, dziękuję za lata wzorowej pracy.', 'prezes', true, false, true); });
+    ev(5.4, () => { say('ALE... OPTYMALIZACJA ZATRUDNIENIA.', px, FEET_Y - 470, '#ff9a8a', true);
+      speak('Niestety, w związku z optymalizacją zatrudnienia...', 'prezes', true, false, true); });
+    ev(6.8, () => sfx.throwCup());
+    ev(7.8, () => { say('WYPOWIEDZENIE?!', F.x0 + 20, FEET_Y - 420, '#e1302b', true); sfx.miss(); });
+    F.walk = el > 8.6 && el < 12.4;
+    if (F.walk) { P.x += 150 * dt; P.anim += dt * 150 / 480; }       // odchodzi z kartką w ręku
+    ev(9.2, () => sfx.rattle());
+    ev(11.6, () => { say('DZIEŃ DOBRY. JESTEM AGENTEM AI.', F.x0, FEET_Y - 470, '#7fd3ff', true);
+      speak('Dzień dobry. Jestem agentem AI. Przejmuję stanowisko.', 'robot', true, false, true); });
+    ev(14.2, () => { say('WYDAJNOŚĆ +4000%!', px, FEET_Y - 420, '#4cc35a', true); speak('Wydajność wzrośnie o cztery tysiące procent!', 'prezes', true, false, true); });
+    if (el >= FIN_END) endFinal();
+  }
+  function endFinal() {
+    fired = true; pauseT = 0; pauseKind = ''; fin = null;
+    state = 'over'; overT = 0; typedN = 0; sfx.over(); hush();
+    if (score > best) { best = score; newBest = true; try { localStorage.setItem('operatorCNC_rekord', best); } catch (e) { /* */ } }
+    onOver();
+  }
+  function drawRobot(x, t, talk) {
+    const y = FEET_Y, k = 1.05;
+    ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+    ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(0, 2, 130, 14, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 6; ctx.lineJoin = 'round';
+    // gąsienice
+    ctx.fillStyle = '#3a3f46'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-120, -64, 240, 62, 30) : ctx.rect(-120, -64, 240, 62); ctx.fill(); ctx.stroke();
+    for (let i = 0; i < 4; i++) { const wx = -84 + i * 56; ctx.fillStyle = '#9aa0a8'; ctx.beginPath(); ctx.arc(wx, -33, 19, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.save(); ctx.translate(wx, -33); ctx.rotate(-t * 6); ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(12, 0); ctx.stroke(); ctx.restore(); }
+    // korpus
+    ctx.fillStyle = '#e8eaed'; ctx.beginPath(); ctx.rect(-90, -250, 180, 186); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f2c230'; ctx.fillRect(-87, -120, 174, 22); ctx.strokeRect(-90, -120, 180, 22);
+    ctx.fillStyle = '#1b1714'; ctx.font = '900 16px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (MIRT) { ctx.save(); ctx.scale(-1, 1); ctx.fillText('AGENT AI  ·  OPERATOR CNC', 0, -109); ctx.restore(); } else ctx.fillText('AGENT AI  ·  OPERATOR CNC', 0, -109);
+    for (let i = 0; i < 3; i++) { ctx.fillStyle = ['#e1302b', '#f2c230', '#4cc35a'][i]; ctx.globalAlpha = (Math.floor(t * 4) + i) % 3 === 0 ? 1 : 0.35;
+      ctx.beginPath(); ctx.arc(-50 + i * 24, -200, 9, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; ctx.stroke(); }
+    // ramię z chwytakiem
+    const sw = Math.sin(t * 3) * 0.2;
+    ctx.save(); ctx.translate(80, -200); ctx.rotate(0.5 + sw);
+    ctx.fillStyle = '#c9ccd1'; ctx.fillRect(0, -12, 110, 24); ctx.strokeRect(0, -12, 110, 24);
+    ctx.translate(110, 0); ctx.rotate(0.9 - sw * 2); ctx.fillRect(0, -10, 80, 20); ctx.strokeRect(0, -10, 80, 20);
+    ctx.beginPath(); ctx.moveTo(80, -4); ctx.lineTo(104, -20); ctx.moveTo(80, 4); ctx.lineTo(104, 20); ctx.stroke(); ctx.restore();
+    // szyja i głowa-monitor
+    ctx.fillStyle = '#9aa0a8'; ctx.fillRect(-14, -290, 28, 42); ctx.strokeRect(-14, -290, 28, 42);
+    ctx.fillStyle = '#2b2f36'; ctx.beginPath(); ctx.rect(-100, -420, 200, 136); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#123a5c'; ctx.fillRect(-84, -406, 168, 108);
+    ctx.fillStyle = '#7fd3ff';
+    const bl = Math.sin(t * 2.7) > 0.95 ? 2 : 22;
+    ctx.fillRect(-52, -378, 26, bl); ctx.fillRect(26, -378, 26, bl);
+    if (talk) for (let i = 0; i < 3; i++) { ctx.globalAlpha = (Math.floor(t * 5) + i) % 3 === 0 ? 1 : 0.3; ctx.beginPath(); ctx.arc(-22 + i * 22, -326, 7, 0, Math.PI * 2); ctx.fill(); }
+    else { ctx.beginPath(); ctx.moveTo(-30, -330); ctx.quadraticCurveTo(0, -312, 30, -330); ctx.strokeStyle = '#7fd3ff'; ctx.lineWidth = 5; ctx.stroke(); }
+    ctx.globalAlpha = 1; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(0, -420); ctx.lineTo(0, -460); ctx.stroke();
+    ctx.fillStyle = Math.floor(t * 3) % 2 ? '#e1302b' : '#ff8a80'; ctx.beginPath(); ctx.arc(0, -468, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  function drawFinal(t) {
+    const F = fin; if (!F) return;
+    const el = DUR.final - pauseT, walking = el > 1 && el < 3;
+    const px = lerpN(W + 220, F.x0 + 330, (el - 1) / 2);
+    drawFigure('postac/prezes', px, FEET_Y, true, 0, walking ? el / 0.7 : undefined);
+    // kartka z wypowiedzeniem: z ręki prezesa do ręki operatora
+    if (el > 6.6) {
+      const u = Math.min(1, (el - 6.6) / 0.8), hx = px - 101 * S, hy = FEET_Y - 230 * S, tx = P.x + 70 * S, ty = P.y - 250 * S;
+      const x = lerpN(hx, tx, u), y = lerpN(hy, ty, u) - Math.sin(u * Math.PI) * 90;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(u < 1 ? u * 6.3 : -0.12);
+      ctx.fillStyle = '#fbf8ee'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 3; ctx.fillRect(-26, -34, 52, 68); ctx.strokeRect(-26, -34, 52, 68);
+      ctx.strokeStyle = 'rgba(27,23,20,0.5)'; ctx.lineWidth = 2;
+      for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.moveTo(-18, -14 + i * 9); ctx.lineTo(18, -14 + i * 9); ctx.stroke(); }
+      ctx.fillStyle = '#e1302b'; ctx.fillRect(-18, -28, 36, 8);
+      ctx.restore();
+      if (u >= 1 && el < 11) outlined('WYPOWIEDZENIE', x, y - 60, 20, '#ffffff');
+    }
+    if (el > 9.2) {
+      const u = easeOut((el - 9.2) / 2.2);
+      drawRobot(lerpN(-360, F.x0, u), t, el > 11.6 && el < 14);
+    }
+  }
+
   function hit(o) {
     hitStop = 0.09; hurtA = 0.5;
     if (ups.kask > 0) {                             // karta KASK: uderzenie bez straty soczewki
@@ -4175,6 +4374,12 @@
   }
 
   function loseLens(shakeDurSec) {
+    if (MIR) {
+      G.lost++; sfx.hit(); shake(shakeDurSec, 18); counterFlash = 1;
+      burst(P.x + 40, P.y - 140, 18, ['#cfe3ee', '#ffffff', '#a9c6d6'], 380, 200);
+      score = Math.max(mir0, score - 3); say('W LUSTRZE NIE BOLI. +3 DO KOŃCA', P.x + 30, P.y - 380, '#bcd0ff');
+      return;
+    }
     lives--; G.lost++; sfx.hit(); shake(shakeDurSec, 18);
     if (klima && klima.t < KLIMA_TIME) klima.hit = true;
     burst(P.x + 40, P.y - 140, 18, ['#cfe3ee', '#ffffff', '#a9c6d6'], 380, 200);
@@ -4195,7 +4400,9 @@
     c.font = `900 ${size}px "Arial Black", Impact, "Helvetica Neue", Arial, sans-serif`;
     c.textAlign = align || 'center'; c.textBaseline = 'middle';
     c.lineJoin = 'round'; c.lineWidth = size * 0.18; c.strokeStyle = '#1b1714';
+    if (MIRT && c === ctx) { c.save(); c.translate(x, 0); c.scale(-1, 1); c.translate(-x, 0); }    // w lustrze napisy czytelne
     c.strokeText(str, x, y); c.fillStyle = fill; c.fillText(str, x, y);
+    if (MIRT && c === ctx) c.restore();
   }
 
   function drawObstacle(o, t) {
@@ -4687,11 +4894,13 @@
     ctx.fillStyle = 'rgba(0,0,0,0.16)';
     ctx.beginPath(); if (!sleeping) ctx.ellipse(P.x + 20, FEET_Y + 4, 62 * (1 - lift * 0.5), 10 * (1 - lift * 0.5), 0, 0, Math.PI * 2); ctx.fill();
 
+    if (mirr) drawMirrorObj(t);
     // operator
     let key;
     if (state === 'start' || state === 'menu') key = 'stoi';
     else if (state === 'dying' || state === 'over') key = 'skacze';
-    else if (pauseT > 0 && (pauseKind === 'foto' || pauseKind === 'medal' || pauseKind === 'fajrant' || pauseKind === 'oplatek' || pauseKind === 'rsp' || pauseKind === 'automat')) key = 'stoi';
+    else if (pauseT > 0 && pauseKind === 'final') key = fin && fin.walk ? runKey(P.anim) : 'stoi';
+    else if (pauseT > 0 && (pauseKind === 'spodnie' || pauseKind === 'foto' || pauseKind === 'medal' || pauseKind === 'fajrant' || pauseKind === 'oplatek' || pauseKind === 'rsp' || pauseKind === 'automat')) key = 'stoi';
     else if (pauseT > 0) key = pauseKind === 'myje' ? 'myje' : pauseKind === 'spi' ? 'spi'
       : (pauseKind === 'kawa' && PAUSE - pauseT > 1.05) ? 'stoi' : pauseKind === 'kawa' ? 'pije' : 'pali';
     else if (P.air) key = P.vy < -JUMP_V * 0.35 ? 'skacze_w' : P.vy > JUMP_V * 0.35 ? 'skacze_o' : 'skacze';   // wybicie, szczyt, opadanie
@@ -4736,9 +4945,9 @@
       }
       if (state === 'play' && pauseT <= 0 && RUN.includes(pose) && !sliding) drawSpeedLines(ox, oy, t);
       const rj = rigPose(pose, t, sliding), rp = rj ? 'rig' : pose;     // animacja szkieletowa (albo obrazek pozy specjalnej)
-      if (rj) drawRig(rj, ox, oy, S); else draw(key, ox, oy, S);
+      if (rj) { drawRig(rj, ox, oy, S); R.lastJ = rj; R.lastO = [ox, oy]; } else { draw(key, ox, oy, S); R.lastJ = null; }
       drawBlink(rp, ox, oy, S, t);
-      drawHat(rp, ox, oy, S);
+      if (!(rj && outfit >= 2 && outfit <= 3)) drawHat(rp, ox, oy, S);       // czepek zamiast czapki
       if (nvgT > 0) drawHeadItem('ui/glowa_nvg', rp, ox, oy, S);
       drawChest(rp, ox, oy, S);
       if (hasMedal) drawMedal(MEDAL[rp] || MEDAL.stoi, ox, oy);
@@ -4750,6 +4959,8 @@
       if (pauseT > 0 && pauseKind === 'medal') drawBossMedal(t, false);
       if (pauseT > 0 && pauseKind === 'foto') drawPhotographer(t);
       if (pauseT > 0 && pauseKind === 'oplatek') drawOplatek(t);
+      if (pauseT > 0 && pauseKind === 'spodnie') drawChange(t);
+      if (pauseT > 0 && pauseKind === 'final') drawFinal(t);
     }
 
     drawCrossNpcs(t, true);
@@ -5491,9 +5702,30 @@
     ctx.save(); ctx.translate(x, y); if (deg) ctx.rotate(deg * Math.PI / 180);
     ctx.drawImage(sprite(key, k * 1.3), -P_[0], -P_[1], P_[2], P_[3]); ctx.restore();
   }
+  // czepek i gogle ochronne (układ głowy: oczy ok. (16,-18) i (44,-16))
+  function rGear(hc, hr, ov) {
+    ctx.save(); ctx.translate(hc[0], hc[1]); ctx.rotate(hr * Math.PI / 180);
+    ctx.strokeStyle = '#1b1714'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    if (ov >= 2) {
+      ctx.fillStyle = '#dcefff'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(-70, -12); ctx.bezierCurveTo(-82, -120, 58, -150, 74, -52);
+      for (let i = 0; i <= 8; i++) { const u = i / 8, x = 74 - u * 144, y = -52 + u * 40; ctx.quadraticCurveTo(x + 9, y + 12, x - 9 * (i < 8), y + (i < 8 ? 5 : 0)); }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(27,23,20,0.35)';
+      for (const [a, b] of [[-30, -96], [8, -108], [42, -96]]) { ctx.beginPath(); ctx.arc(a, b, 10, 0.3, 2.6); ctx.stroke(); }
+      ctx.strokeStyle = '#1b1714';
+    }
+    ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(-60, -26); ctx.lineTo(-4, -22); ctx.stroke();           // gumka gogli
+    ctx.strokeStyle = '#2e8b3a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-60, -26); ctx.lineTo(-4, -22); ctx.stroke();
+    ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4.5; ctx.fillStyle = 'rgba(190,232,255,0.55)';
+    ctx.beginPath(); ctx.moveTo(-6, -36); ctx.lineTo(64, -36); ctx.quadraticCurveTo(70, -18, 62, -2); ctx.lineTo(34, -4); ctx.quadraticCurveTo(30, -12, 26, -4); ctx.lineTo(-2, -4); ctx.quadraticCurveTo(-10, -20, -6, -36); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(4, -30); ctx.lineTo(16, -30); ctx.moveTo(40, -30); ctx.lineTo(50, -30); ctx.stroke();
+    ctx.restore();
+  }
   function drawRig(J, ox, oy, k, C) {
     const hot = !C && klima && klima.kind === 'goraco' && klimaK > 0.4, skin = hot ? '#f59d84' : '#f0b98f';
-    const sh = C ? 0 : shirtNow(), shirt = C ? C.shirt : sh ? SHIRTS[sh][0] : '#f7f6f0', pants = C ? C.pants : '#eceef2', hip = J.hip, rot = J.rot;
+    const ov = C ? 0 : outfit;          // kariera: 1 rękawice+gogle, 2 czepek, 3 fartuch, 4 marynarka, 5 spodnie od garnituru
+    const sh = C ? 0 : shirtNow(), shirt = C ? C.shirt : sh ? SHIRTS[sh][0] : '#f7f6f0', pants = C ? C.pants : ov >= 5 ? '#26324a' : '#eceef2', hip = J.hip, rot = J.rot;
     const plain = !!C, part = (n, x, y, d, pre) => rPart(n, x, y, d, k, pre, plain);
     const front = pr => pr && (pr.name === 'lanca' || pr.name === 'skrzynka');      // rekwizyt pod przednią ręką
     ctx.save(); ctx.translate(ox, oy); ctx.scale(k, k);
@@ -5514,7 +5746,11 @@
       for (const u of [0.35, 0.55, 0.75]) { const p = rLerp2(el, hd, u); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[0] + 4 * Math.cos(g + Math.PI / 2), p[1] + 4 * Math.sin(g + Math.PI / 2)); ctx.stroke(); }
       if (sh) rLimb([s, el, rLerp2(el, hd, 0.8)], shirt, [31, 28, 24]);      // długi rękaw bluzy
       rLimb([s, rLerp2(s, el, 0.55)], shirt, [32, 32]);                       // rękaw koszulki
-      part('dlon_' + A.kind, hd[0], hd[1], g * 180 / Math.PI);
+      if (ov === 3) rLimb([s, el, rLerp2(el, hd, 0.78)], '#fbfbf8', [34, 31, 28]);          // rękaw fartucha
+      if (ov >= 4) { rLimb([s, el, rLerp2(el, hd, 0.76)], '#26324a', [35, 32, 28]);         // rękaw marynarki + mankiet koszuli
+        rLimb([rLerp2(el, hd, 0.76), rLerp2(el, hd, 0.84)], '#fbfbf8', [24, 24]); }
+      const glove = ov >= 1 && ov <= 3 && RIG.parts['rek_' + A.kind];
+      part((glove ? 'rek_' : 'dlon_') + A.kind, hd[0], hd[1], g * 180 / Math.PI);
     };
     const leg = L => {
       const hj = rTf(hip, rot, L.hj);
@@ -5530,9 +5766,11 @@
     if (j) { ctx.translate(40, -50); ctx.scale(1 + j, 1 - j * 0.6); ctx.translate(-40, 50); }      // brzuch faluje
     part('tors', 0, 0, 0, C ? C.heads : undefined); ctx.restore();
     leg(J.legs[1]);
+    if (ov >= 3 && RIG.parts.fartuch) part(ov === 3 ? 'fartuch' : 'marynarka', hip[0], hip[1], rot);
     part('szyja', hip[0], hip[1], rot);
     const nk = rTf(hip, rot, [12, -146]), ha = J.hr * Math.PI / 180, hc = [nk[0] + 62 * Math.sin(ha), nk[1] - 62 * Math.cos(ha)];
     part('glowa_' + J.mood, hc[0], hc[1], J.hr, C ? C.heads : female ? 'postac/k_rig_' : 'postac/rig_');
+    if (ov >= 1 && ov <= 3) rGear(hc, J.hr, ov);
     if (front(pr)) part(pr.name, pr.p[0], pr.p[1], pr.ang);
     arm(J.arms[1]);
     if (pr && !front(pr)) part(pr.name, pr.p[0], pr.p[1], pr.ang);
@@ -6367,7 +6605,7 @@
     ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
     const dc = counterFlash > 0 && Math.floor(counterFlash * 10) % 2 === 0 ? '#ff3b30' : '#3dff6a';  // miga na czerwono po karze
     ctx.fillStyle = dc; ctx.shadowColor = dc; ctx.shadowBlur = 8;
-    ctx.fillText(String(score).padStart(3, '0'), cx + 246, cy + 77);
+    ctx.fillText(String(shown()).padStart(3, '0'), cx + 246, cy + 77);
     ctx.shadowBlur = 0;
     drawSpeaker(SPK.x, SPK.y);
     if (state === 'menu') return;
@@ -6397,7 +6635,7 @@
     if (CAL.nowyrok && passed < 15 && state === 'play') { outlined('KAC PO SYLWESTRZE - WOLNIEJ (' + passed + '/15)', W - 28, ry, 22, '#9ad17f', 'right'); ry += 32; }
     if (CAL.andrzejki && state === 'play') { outlined('WRÓŻBA Z WOSKU: ' + Math.min(started, wrozba) + '/' + wrozba + (wrozbaDone ? ' ✔' : ''), W - 28, ry, 22, '#f6e7a6', 'right'); ry += 32; }
     if (coolT > 0) { outlined('ZIMNA WODA ' + Math.ceil(coolT) + ' s', W - 28, ry, 24, '#7fd3ff', 'right'); ry += 34; }
-    if (state === 'play' && score > 0) { const nr = nextRival(); if (nr && nr.s - score <= 20) { outlined('DO ' + nr.n + ' BRAKUJE ' + (nr.s - score + 1), W - 28, ry, 24, '#f6e7a6', 'right'); ry += 34; } }
+    if (state === 'play' && score > 0 && !MIR && !mirr) { const nr = nextRival(); if (nr && nr.s - score <= 20) { outlined('DO ' + nr.n + ' BRAKUJE ' + (nr.s - score + 1), W - 28, ry, 24, '#f6e7a6', 'right'); ry += 34; } }
     if (audit && audit.t < AUDIT_TIME) { outlined('AUDYT ISO ' + Math.ceil(AUDIT_TIME - audit.t) + ' s  (×2 / −3)', W - 28, ry, 26, '#7fd3ff', 'right'); ry += 36; }
     if (rush && !rush.done) { outlined('PILNE ZLECENIE ' + rush.n + '/' + RUSH_N + '  ' + Math.ceil(RUSH_TIME - rush.t) + ' s', W - 28, ry, 28, Math.floor(rush.t * 3) % 2 ? '#ff8a1e' : '#f2c230', 'right'); ry += 38; }
     if (prez && prez.t < PREZ_TIME) { outlined('WIZYTACJA PREZESA ' + Math.ceil(PREZ_TIME - prez.t) + ' s  (pomyłki ×2)', W - 28, ry, 24, '#ff9a8a', 'right'); ry += 34; }
@@ -6577,7 +6815,7 @@
     // tytuł wpada z góry i chwilę się trzęsie
     { const p = ent(0, 0.35), sh = T < 0.7 && T > 0.35 ? Math.sin(T * 60) * (0.7 - T) * 14 : 0;
       ctx.save(); ctx.globalAlpha = p; ctx.translate(W / 2 + sh, 72 - (1 - p) * 120); ctx.scale(1 + (1 - p) * 0.6, 1 + (1 - p) * 0.6);
-      outlined('KONIEC ZMIANY!', 0, 0, 80, '#e1302b'); ctx.restore(); }
+      outlined(fired ? 'WYPOWIEDZENIE!' : 'KONIEC ZMIANY!', 0, 0, 80, '#e1302b'); ctx.restore(); }
     // lewa karta: protokół powypadkowy (wjeżdża z lewej, pisany na maszynie)
     { const p = ent(0.15);
       ctx.save(); ctx.globalAlpha = p; ctx.translate(-(1 - p) * 300, 0);
@@ -6591,7 +6829,7 @@
       for (let ly = 76; ly < 410; ly += 32) { ctx.beginPath(); ctx.moveTo(14, ly); ctx.lineTo(666, ly); ctx.stroke(); }
       ctx.strokeStyle = 'rgba(200,60,60,0.35)'; ctx.beginPath(); ctx.moveTo(44, 50); ctx.lineTo(44, 410); ctx.stroke();
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#1b1714';
-      ctx.font = 'bold 23px "Courier New", monospace'; ctx.fillText('PROTOKÓŁ POWYPADKOWY nr ' + protoNo + '/' + today().slice(0, 4), 340, 30, 650);
+      ctx.font = 'bold 23px "Courier New", monospace'; ctx.fillText((fired ? 'WYPOWIEDZENIE UMOWY nr ' : 'PROTOKÓŁ POWYPADKOWY nr ') + protoNo + '/' + today().slice(0, 4), 340, 30, 650);
       ctx.textAlign = 'left'; ctx.font = 'bold 20px "Courier New", monospace';
       const lines = []; protocol.forEach(p => wrap(p, 600).forEach(l => lines.push(l)));
       const total = lines.reduce((a, l) => a + l.length, 0), want = Math.min(total, Math.floor(Math.max(0, T - 0.4) * 55));
@@ -6688,9 +6926,11 @@
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
     if (state === 'splash') { drawSplash(clock); ctx.restore(); requestAnimationFrame(frame); return; }
     if (state === 'title') { drawTitle(clock); drawFsButton(); drawIosHelp(); ctx.restore(); requestAnimationFrame(frame); return; }
+    if (MIR) { ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1); MIRT = true; }
     drawWorld(clock);
     if (state === 'play' || state === 'dying') drawKlimaFront(clock);
     if (dust && state === 'play') drawDust();
+    if (MIR) { MIRT = false; ctx.restore(); }
     if (hurtA > 0.01 && (state === 'play' || state === 'dying')) {      // czerwony błysk po uderzeniu
       const gr = ctx.createRadialGradient(W / 2, H / 2, 250, W / 2, H / 2, 950);
       gr.addColorStop(0, 'rgba(225,30,30,0)'); gr.addColorStop(1, `rgba(225,30,30,${Math.min(0.6, hurtA)})`);
@@ -6917,7 +7157,7 @@
       if (def.tape) { w = 64; h = def.over ? FEET_Y - OVER_GAP : 105; } else { const a = IMG['przeszkody/' + id]; w = a.w * obsK(def); h = a.h * obsK(def); }
       const y = def.tape ? (def.over ? 0 : FEET_Y - h) : def.over ? FEET_Y - OVER_GAP - def.hb[3] * h : FEET_Y - h * def.ground;
       obstacles.push({ def, x, w, h, y, bob: 0, v: 0 }); },
-    set nextObs(v) { nextObs = v; }, dbgSmoke() { smokeAt = 0; }, dbgPause(k) { startPause(k); }, dbgCross(k) { cross = { kind: k, x: P.x + 700, t: -1, done: false, hit: false, stopped: false, hitT: -1, hitN: -1, fly: [] }; }, set dust(v) { dust = v; }, set lensT(v) {},
+    set nextObs(v) { nextObs = v; }, dbgQuiet() { rspIn = vendIn = budaIn = szlIn = crossIn = 1e9; lkAt = 1e9; }, get MIR() { return MIR; }, get outfit() { return outfit; }, get fin() { return fin; }, get fired() { return fired; }, get mirr() { return mirr; }, get shown() { return shown(); }, dbgSmoke() { smokeAt = 0; }, dbgPause(k) { startPause(k); }, dbgCross(k) { cross = { kind: k, x: P.x + 700, t: -1, done: false, hit: false, stopped: false, hitT: -1, hitN: -1, fly: [] }; }, set dust(v) { dust = v; }, set lensT(v) {},
     get helpOpen() { return helpOpen; }, openHelp, set helpPage(v) { helpPage = v; }, set helpCat(v) { helpCat = v; helpPage = 0; }, get helpCat() { return helpCat; },
     setPause, pressBtn, startGame, get stateObj() { return { state }; },
     dbgPause(k) { startPause(k); }, dbgCross(k) { cross = { kind: k, x: P.x + 700, t: -1, done: false, hit: false, stopped: false, hitT: -1, hitN: -1, fly: [] }; }, pushToast(o) { toasts.push(o); }, set menuPage(v) { menuPage = v; menuPageT = 0; }, get menuPage() { return menuPage; }, liveFake(n) { LIVE.ok = true; LIVE.who = new Map(); LIVE.fem = new Map(); for (let i = 0; i < n; i++) { LIVE.who.set('f' + i, ['ADAM', 'KASIA', 'ZBYCH', 'OLA', 'MIREK', 'EWA', 'JANEK', 'BOGDAN', 'ANIA'][i % 9]); LIVE.fem.set('f' + i, i % 2); } }, addGraf(x, v) { photos.push({ x, rot: -2, graf: true, v: v || 0, y: 440, p: 0, snd: 0 }); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get vend() { return vend; }, get buda() { return buda; }, get szl() { return szl; }, get palacz() { return palacz; }, palaczNew() { palaczNew(); }, set nextItem(v) { nextItem = v; }, set szlIn(v) { szlIn = v; }, set budaIn(v) { budaIn = v; }, spawnVend(dx) { vend = vendNew(P.x + (dx || 600)); }, get lk() { return lk; }, set lkAt(v) { lkAt = v; }, get lkAt() { return lkAt; }, get lkBad() { return lkBad; }, set lkBadAt(v) { if (lkBad) lkBad.at = v; }, startLens() { startLens(); }, lkDown(x, y, tch) { lkDown(x, y, tch, 1); }, lkMove(x, y) { lkMove(x, y, 1); }, lkUp() { lkUp(1); }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, get padRuns() { return padRuns; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };

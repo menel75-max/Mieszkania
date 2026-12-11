@@ -845,7 +845,53 @@ PARTS = {"tors": (60, 150, 160, 190), "szyja": (26, 160, 72, 56), "klapek": (30,
          "glowa_angry": (122, 132, 244, 234), "glowa_scared": (122, 132, 244, 234), "glowa_bored": (122, 132, 244, 234),
          "glowa_chill": (122, 132, 244, 234), "glowa_bliss": (122, 132, 244, 234),
          "papieros": (6, 10, 62, 20), "kubek_pije": (8, 36, 58, 70), "lanca": (20, 24, 164, 64),
-         "skrzynka": (6, 18, 242, 66)}
+         "skrzynka": (6, 18, 242, 66),
+         # kariera operatora: rękawice nitrylowe, fartuch laboratoryjny, marynarka z krawatem
+         "rek_fist": (22, 40, 68, 80), "rek_open": (22, 40, 68, 80), "rek_limp": (22, 40, 68, 80),
+         "fartuch": (62, 152, 160, 256), "marynarka": (62, 152, 160, 256)}
+
+GLOVE, GLOVE_D = "#7cbcf0", "#3f86c4"
+COAT_D = ("M -40,-134 C -16,-146 30,-146 54,-130 C 72,-102 90,-62 86,-24 "
+          "C 84,10 84,52 90,94 L -46,94 C -54,40 -58,-92 -40,-134 Z")
+JACKET_D = ("M -40,-134 C -16,-146 30,-146 54,-130 C 72,-102 90,-62 86,-24 "
+            "C 84,0 82,22 84,40 L -44,40 C -52,6 -58,-92 -40,-134 Z")
+
+
+def _overlay_shade(d):
+    c = cid()
+    return (f'<clipPath id="{c}"><path d="{d}"/></clipPath><g clip-path="url(#{c})">'
+            f'<path d="M -64,-150 C -34,-120 -34,-10 -20,100 L -64,100 Z" fill="#000" opacity=".12"/>'
+            f'<ellipse cx="46" cy="-100" rx="22" ry="11" transform="rotate(32 46 -100)" fill="#fff" opacity=".35"/></g>')
+
+
+def part_fartuch():
+    """Biały fartuch laboratoryjny (na tułów, sięga do połowy ud)."""
+    return (f'<path d="{COAT_D}" fill="#fbfbf8" stroke="{INK}" stroke-width="{W}" stroke-linejoin="round"/>'
+            + _overlay_shade(COAT_D) +
+            # rozcięcie z guzikami, kołnierz, kieszenie, długopis, identyfikator
+            f'<path d="M 40,-136 C 54,-90 60,-40 58,94" fill="none" stroke="{INK}" stroke-width="3"/>'
+            + "".join(f'<circle cx="{54 + i * 1.2:.1f}" cy="{-80 + i * 40}" r="4" fill="#d8d8d8" stroke="{INK}" stroke-width="2"/>' for i in range(4)) +
+            f'<path d="M -4,-142 L 16,-104 L 26,-140 M 30,-140 L 40,-104 L 50,-132" fill="#fff" stroke="{INK}" stroke-width="3" stroke-linejoin="round"/>'
+            f'<path d="M -30,-96 L 4,-96 L 4,-70 L -30,-70 Z" fill="none" stroke="{INK}" stroke-width="2.6"/>'
+            f'<path d="M -20,-110 L -18,-90" stroke="#2a62c9" stroke-width="5" stroke-linecap="round"/>'
+            f'<path d="M -34,30 L 8,30 L 8,62 L -34,62 Z" fill="none" stroke="{INK}" stroke-width="2.6"/>'
+            f'<rect x="8" y="-66" width="34" height="16" rx="2" fill="#e8f0ff" stroke="{INK}" stroke-width="2"/>'
+            f'<path d="M 12,-58 l 26,0" stroke="#2a62c9" stroke-width="3"/>')
+
+
+def part_marynarka():
+    """Granatowa marynarka: biała koszula w dekolcie, czerwony krawat, poszetka."""
+    NAVY, NAVY_D = "#26324a", "#1a2336"
+    return (f'<path d="{JACKET_D}" fill="{NAVY}" stroke="{INK}" stroke-width="{W}" stroke-linejoin="round"/>'
+            + _overlay_shade(JACKET_D) +
+            f'<path d="M -2,-142 L 36,-142 L 22,-84 Z" fill="#fbfbf8" stroke="{INK}" stroke-width="3" stroke-linejoin="round"/>'
+            f'<path d="M 12,-140 L 24,-140 L 22,-128 L 30,-70 L 20,-58 L 12,-72 L 16,-128 Z" fill="#c8322c" stroke="{INK}" stroke-width="3" stroke-linejoin="round"/>'
+            f'<path d="M -6,-142 L 18,-84 L 4,-72 L -22,-126 Z M 40,-140 L 22,-84 L 36,-72 L 58,-120 Z" fill="{NAVY_D}" stroke="{INK}" stroke-width="3" stroke-linejoin="round"/>'
+            f'<path d="M 22,-84 C 30,-40 34,0 32,40" fill="none" stroke="{INK}" stroke-width="3"/>'
+            f'<circle cx="38" cy="-30" r="4.5" fill="#c9a227" stroke="{INK}" stroke-width="2"/>'
+            f'<circle cx="38" cy="0" r="4.5" fill="#c9a227" stroke="{INK}" stroke-width="2"/>'
+            f'<path d="M -30,-96 L 0,-96" stroke="{INK}" stroke-width="3"/>'
+            f'<path d="M -26,-96 L -22,-106 L -16,-98 L -10,-108 L -6,-96 Z" fill="#fbfbf8" stroke="{INK}" stroke-width="2"/>')
 
 
 def prop_papieros():
@@ -939,6 +985,12 @@ def part_svg(name):
         body = prop_lanca()
     elif name == "skrzynka":
         body = prop_skrzynka()
+    elif name.startswith("rek_"):
+        body = hand_svg((0, 0), 0, name[4:]).replace(SKIN_DARK, GLOVE_D).replace(SKIN, GLOVE)
+    elif name == "fartuch":
+        body = part_fartuch()
+    elif name == "marynarka":
+        body = part_marynarka()
     else:
         body = head((0, 0), 0, name[6:])
     ox, oy, w, h = PARTS[name]
