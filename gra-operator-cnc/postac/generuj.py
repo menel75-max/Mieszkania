@@ -829,7 +829,8 @@ PARTS = {"tors": (60, 150, 160, 190), "szyja": (26, 160, 72, 56), "klapek": (30,
          "dlon_fist": (22, 40, 68, 80), "dlon_open": (22, 40, 68, 80), "dlon_limp": (22, 40, 68, 80),
          "glowa_angry": (122, 132, 244, 234), "glowa_scared": (122, 132, 244, 234), "glowa_bored": (122, 132, 244, 234),
          "glowa_chill": (122, 132, 244, 234), "glowa_bliss": (122, 132, 244, 234),
-         "papieros": (6, 10, 62, 20), "kubek_pije": (8, 36, 58, 70), "lanca": (20, 24, 164, 64)}
+         "papieros": (6, 10, 62, 20), "kubek_pije": (8, 36, 58, 70), "lanca": (20, 24, 164, 64),
+         "skrzynka": (6, 18, 242, 66)}
 
 
 def prop_papieros():
@@ -845,6 +846,33 @@ def prop_kubek():
     return (f'<path d="M 0,-22 L 40,-22 L 35,28 L 5,28 Z" fill="#fffffd" stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
             f'<rect x="-3" y="-30" width="46" height="10" rx="3" fill="#6b4a33" stroke="{INK}" stroke-width="4"/>'
             f'<rect x="3" y="-6" width="34" height="16" fill="#c9a074" stroke="{INK}" stroke-width="3"/>')
+
+
+def prop_skrzynka():
+    """Płaska szara taca z rzędem soczewek (kolega niesie ją przed sobą): początek = lewy górny róg."""
+    b = (f'<path d="M 0,0 L 228,0 L 220,40 L 8,40 Z" fill="#59606b" stroke="{INK}" stroke-width="{W}" stroke-linejoin="round"/>'
+         f'<path d="M 4,12 L 224,12" stroke="#3d434c" stroke-width="4"/>')
+    for i in range(6):
+        x = 22 + i * 35
+        b += (f'<ellipse cx="{x}" cy="-4" rx="15" ry="7" fill="#cfe3ee" stroke="{INK}" stroke-width="3"/>'
+              f'<path d="M {x-8},-6 q 5,-3 10,-2" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/>')
+    return b
+
+
+def J_carry():
+    """Chód ze skrzynką: tułów i ręce; nogi gra liczy na żywo (WALK)."""
+    hip, rot = (190, 392), 3
+    SB, SF = tf(hip, rot, (-18, -116)), tf(hip, rot, (34, -112))
+    cy = SF[1] + 66
+    return {"hip": list(hip), "rot": rot, "hr": 4, "mood": "bored",
+            "arms": [J_arm((-18, -116), (30, 70), (96, 74), "fist"), J_arm((34, -112), (52, 56), (120, 56), "fist")],
+            "legs": [J_leg(hip, rot, (178, 410), (174, 482), (172, 548), 0), J_leg(hip, rot, (214, 410), (220, 482), (222, 548), 0)],
+            "crate": list(inv_tf(hip, rot, (168, cy)))}
+
+
+# chód (stopa względem biodra i podłogi): długi podpór, niskie przeniesienie
+WALK = [(0.00, (40, GROUND - 2, -8)), (0.15, (20, GROUND, 0)), (0.45, (-26, GROUND, 0)), (0.58, (-40, GROUND - 6, 16)),
+        (0.72, (-20, GROUND - 26, 10)), (0.86, (18, GROUND - 22, -6))]
 
 
 def prop_lanca():
@@ -894,6 +922,8 @@ def part_svg(name):
         body = prop_kubek()
     elif name == "lanca":
         body = prop_lanca()
+    elif name == "skrzynka":
+        body = prop_skrzynka()
     else:
         body = head((0, 0), 0, name[6:])
     ox, oy, w, h = PARTS[name]
@@ -911,10 +941,11 @@ def _rnd(o):
     return o
 
 
-def write_parts(prefix=""):
-    """Części szkieletu: wspólne (tułów, szyja, klapek, dłonie) i głowy z prefiksem (k_ = operatorka)."""
+def write_parts(prefix="", extra=()):
+    """Części szkieletu: wspólne (tułów, szyja, klapek, dłonie, rekwizyty) i głowy z prefiksem
+    (k_ = operatorka, kolega_ = kolega z drugiej zmiany; extra = dodatkowe części z prefiksem, np. tors)."""
     for name in PARTS:
-        if prefix and not name.startswith("glowa"):
+        if prefix and not (name.startswith("glowa") or name in extra):
             continue
         _CID[0] = 0
         with open(os.path.join(OUT, f"{prefix}rig_{name}.svg"), "w", encoding="utf-8") as f:
@@ -923,7 +954,8 @@ def write_parts(prefix=""):
         import json
         data = {"parts": PARTS,
                 "poses": {"stand": J_stand(), "apex": J_apex(), "up": J_up(), "down": J_down(), "land": J_land(),
-                          "treat": J_treat(), "wash": J_wash(), "sleep": J_sleep()},
+                          "treat": J_treat(), "wash": J_wash(), "sleep": J_sleep(), "carry": J_carry()},
+                "walk": [[t, list(v)] for t, v in WALK],
                 "run": {"foot": [[t, list(v)] for t, v in FOOT], "thigh": THIGH, "shin": SHIN, "upper": UPPER, "fore": FORE},
                 "medal": [list(q) for q in MEDAL_LOCAL]}
         with open(os.path.join(OUT, "rig.json"), "w", encoding="utf-8") as f:

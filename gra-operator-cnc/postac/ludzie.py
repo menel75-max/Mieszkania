@@ -445,6 +445,7 @@ if __name__ == "__main__":
     g.FEMALE, g.MUSTACHE, g.HAIR = False, True, "#a8582c"
     g.SHIRT, g.PANTS, g.NOSE = "#5b8fd6", "#3a5f9e", "#e88a70"
     g.write_all("kolega_", names=g.RUN_NAMES + ["skacze"], replace="Kolega z drugiej zmiany")
+    g.write_parts("kolega_", extra=("tors",))
     for fr in (0, 1):
         with open(os.path.join(OUT, f"kolega_niesie{fr + 1}.svg"), "w", encoding="utf-8") as f:
             f.write(g.pose_carry(fr))

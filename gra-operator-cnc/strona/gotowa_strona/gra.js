@@ -134,7 +134,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.33';
+  const VERSION = '026.12.34';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -1973,7 +1973,8 @@
     }
     const M = mietek; if (!M) return;
     M.t += dt; M.anim += dt * speed / 480;
-    if (M.air) { M.vy += GRAV * dt; M.y += M.vy * dt; if (M.y >= FEET_Y) { M.y = FEET_Y; M.vy = 0; M.air = false; if (M.done) M.phase = 'out'; } }
+    M.sq = Math.max(0, (M.sq || 0) - dt);
+    if (M.air) { M.vy += GRAV * dt; M.y += M.vy * dt; if (M.y >= FEET_Y) { M.y = FEET_Y; M.vy = 0; M.air = false; M.sq = 0.16; if (M.done) M.phase = 'out'; } }
     const mjump = () => { if (!M.air) { M.vy = -JUMP_V; M.air = true; } };
     if (M.phase === 'in') { M.x += 560 * dt; if (M.x >= P.x + 300) { M.x = P.x + 300; M.phase = 'run'; } }
     else if (M.phase === 'out') { M.x += 650 * dt; if (M.x > W + 220) mietek = null; return; }
@@ -3768,7 +3769,10 @@
       const rot = hitMe ? (Math.sin(ht * 22) * 0.28 + 0.18) * kk : 0;
       ctx.save(); ctx.translate(c.x + n.dx + hx, y + bob + hj); ctx.rotate(sway * Math.PI / 180 + rot);
       const fy = a.h === 610 ? 574 : 590;
-      ctx.drawImage(sprite(key, k), -205 * k, -fy * k, a.w * k, a.h * k);
+      if (n.k === 'postac/kolega_niesie' && RIG_ON && kolegaOk() && RIG.walk) {
+        ctx.translate(0, -bob);          // chód ma własne kołysanie
+        drawRig(rigWalk(walk ? (c.t / 0.8 + n.d) % 1 : 0.15), -205 * k, -574 * k, k, RIG_KOLEGA);
+      } else ctx.drawImage(sprite(key, k), -205 * k, -fy * k, a.w * k, a.h * k);
       ctx.restore();
       if (hitMe && ht < 2.2) {                      // gwiazdki krążące nad głową
         const cx = c.x + n.dx + hx + 10, cy = y + hj - 600 * k;
@@ -4593,9 +4597,9 @@
       const M = mietek, mk = M.air ? 'postac/kolega_skacze' : 'postac/kolega_' + runKey(M.anim);
       const lf = Math.min(1, (FEET_Y - M.y) / 260);
       ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.beginPath(); ctx.ellipse(M.x + 20, FEET_Y + 4, 62 * (1 - lf * 0.5), 10 * (1 - lf * 0.5), 0, 0, Math.PI * 2); ctx.fill();
-      const mox = M.x - 205 * S, moy = M.y - 574 * S;
-      draw(mk, mox, moy, S);
-      if (MIETEK_HAT) { const hd = HEADS[mk.replace('postac/kolega_', '')] || HEADS.stoi;
+      const mox = M.x - 205 * S, moy = M.y - 574 * S, mj = mietekRig(M, t);
+      const mh = mj ? drawRig(mj, mox, moy, S, RIG_KOLEGA) : (draw(mk, mox, moy, S), null);
+      if (MIETEK_HAT) { const hd = mh || HEADS[mk.replace('postac/kolega_', '')] || HEADS.stoi;
         ctx.save(); ctx.translate(mox + hd[0] * S, moy + hd[1] * S); ctx.rotate(hd[2] * Math.PI / 180);
         ctx.drawImage(sprite(MIETEK_HAT, S), -130 * S, -190 * S, 260 * S, 260 * S); ctx.restore(); }
       if (M.t < 2.6) {          // wbiega z okrzykiem
@@ -5339,23 +5343,58 @@
       kind = pose; J = rigSpecial(pose, DUR[pauseKind] - pauseT, t);
       if (!J) return null;
     } else return null;
-    const now = performance.now() / 1000, dt = Math.min(0.05, Math.max(0, now - (R.last || now))); R.last = now;
-    if (kind !== R.kind) {
-      if (R.kind === 'air' && kind === 'run') R.hv += 70;          // przy lądowaniu głowa kiwa się do przodu
-      R.from = R.shown; R.b = R.from && kind !== 'spi' && R.kind !== 'spi' ? 0 : 1; R.kind = kind;   // leżenie bez przenikania
+    const air = state === 'play' && P.air;
+    return rigAnim(R, kind, J, t, ph, air, P.vy, state === 'play' && !air ? P.sq : 0);
+  }
+  const newRigState = () => ({ kind: '', from: null, shown: null, b: 1, last: 0, hr: null, hv: 0, mood: 'bored' });
+  // przejście 0,1 s między rodzajami ruchu, głowa na sprężynie, falujący brzuch
+  function rigAnim(st, kind, J, t, ph, air, vy, sq) {
+    const now = performance.now() / 1000, dt = Math.min(0.05, Math.max(0, now - (st.last || now))); st.last = now;
+    if (kind !== st.kind) {
+      if (st.kind === 'air' && kind === 'run') st.hv += 70;          // przy lądowaniu głowa kiwa się do przodu
+      st.from = st.shown; st.b = st.from && kind !== 'spi' && st.kind !== 'spi' ? 0 : 1; st.kind = kind;   // leżenie bez przenikania
     }
-    R.b = Math.min(1, R.b + dt / 0.1);
-    if (R.from && R.b < 1) J = rigLerp(R.from, J, rigEase(R.b));
-    R.shown = J;
+    st.b = Math.min(1, st.b + dt / 0.1);
+    if (st.from && st.b < 1) J = rigLerp(st.from, J, rigEase(st.b));
+    st.shown = J;
     // głowa na sprężynie: lekko spóźnia się za ciałem i dobija
-    const target = J.hr + (state === 'play' && P.air ? Math.max(-6, Math.min(6, P.vy * 0.004)) : 0);
-    if (R.hr === null) R.hr = target;
-    R.hv += (260 * (target - R.hr) - 15 * R.hv) * dt; R.hr += R.hv * dt;
-    const out = Object.assign({}, J, { hr: R.hr });
-    out.jig = J.jig !== undefined ? J.jig : kind === 'run' ? 0.018 * Math.sin(4 * Math.PI * ph + 1.2) + (state === 'play' && !P.air ? 0.035 * P.sq / 0.16 : 0)
+    const target = J.hr + (air ? Math.max(-6, Math.min(6, vy * 0.004)) : 0);
+    if (st.hr === null) st.hr = target;
+    st.hv += (260 * (target - st.hr) - 15 * st.hv) * dt; st.hr += st.hv * dt;
+    const out = Object.assign({}, J, { hr: st.hr });
+    out.jig = J.jig !== undefined ? J.jig : kind === 'run' ? 0.018 * Math.sin(4 * Math.PI * ph + 1.2) + 0.035 * (sq || 0) / 0.16
       : kind === 'stand' ? 0.008 * Math.sin(t * 1.9) : 0;
-    R.mood = J.mood;
+    st.mood = J.mood;
     return out;
+  }
+  // kolega z drugiej zmiany (Mietek): bieg, skok, przysiad po lądowaniu - te same ruchy, inny strój
+  const RIG_KOLEGA = { heads: 'postac/kolega_rig_', shirt: '#5b8fd6', pants: '#3a5f9e' };
+  const kolegaOk = () => rigOk() && !!IMG['postac/kolega_rig_tors'] && ['angry', 'scared', 'bored'].every(m => IMG['postac/kolega_rig_glowa_' + m]);
+  function mietekRig(M, t) {
+    if (!RIG_ON || !kolegaOk()) return null;
+    M.rs = M.rs || newRigState();
+    const ph = ((M.anim * 3) % 1 + 1) % 1;
+    let kind, J;
+    if (M.air) {
+      kind = 'air'; const u = Math.max(-1, Math.min(1, M.vy / JUMP_V));
+      J = u < 0 ? rigLerp(RIG.poses.apex, RIG.poses.up, rigEase(Math.min(1, -u * 1.4))) : rigLerp(RIG.poses.apex, RIG.poses.down, rigEase(Math.min(1, u * 1.3)));
+    } else {
+      kind = 'run'; J = rigRun(ph);
+      if (M.sq > 0) J = rigLerp(J, RIG.poses.land, rigEase(Math.min(1, M.sq / 0.13)));
+    }
+    return rigAnim(M.rs, kind, J, t, ph, M.air, M.vy, M.air ? 0 : M.sq);
+  }
+  // chód ze skrzynką soczewek (przechodzi przez halę): długi podpór, niskie kroki, taca kołysze się z tułowiem
+  function rigWalk(ph) {
+    const J = rClone(RIG.poses.carry), bob = Math.cos(4 * Math.PI * (ph - 0.3));
+    J.hip[1] += 3 * bob; J.rot += 0.8 * bob; J.hr += 1.5 * Math.sin(4 * Math.PI * ph);
+    J.legs = [[J.legs[0].hj, ph], [J.legs[1].hj, ph + 0.5]].map(([loc, p]) => {
+      const hj = rTf(J.hip, J.rot, loc), [x, y, fr] = rCatmull(RIG.walk, p), [kn, an] = rIk(hj, [hj[0] + x, y], 72, 68);
+      return { hj: loc, kn, an, fr };
+    });
+    J.prop = { name: 'skrzynka', p: rTf(J.hip, J.rot, J.crate), ang: J.rot };
+    J.jig = 0.012 * bob;
+    return J;
   }
   // kończyna ze zwężaniem, obrysem, cieniem i blaskiem - jak limb() w generuj.py
   function rCaps(pts, ws, fill) {
@@ -5387,14 +5426,16 @@
       ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.stroke();
     }
   }
-  function rPart(name, x, y, deg, k, pre) {
-    const P_ = RIG.parts[name], key = dressed((pre || 'postac/rig_') + name);
+  function rPart(name, x, y, deg, k, pre, plain) {
+    const P_ = RIG.parts[name], key0 = (pre || 'postac/rig_') + name, key = plain ? key0 : dressed(key0);
     ctx.save(); ctx.translate(x, y); if (deg) ctx.rotate(deg * Math.PI / 180);
     ctx.drawImage(sprite(key, k * 1.3), -P_[0], -P_[1], P_[2], P_[3]); ctx.restore();
   }
-  function drawRig(J, ox, oy, k) {
-    const hot = klima && klima.kind === 'goraco' && klimaK > 0.4, skin = hot ? '#f59d84' : '#f0b98f';
-    const sh = shirtNow(), shirt = sh ? SHIRTS[sh][0] : '#f7f6f0', hip = J.hip, rot = J.rot;
+  function drawRig(J, ox, oy, k, C) {
+    const hot = !C && klima && klima.kind === 'goraco' && klimaK > 0.4, skin = hot ? '#f59d84' : '#f0b98f';
+    const sh = C ? 0 : shirtNow(), shirt = C ? C.shirt : sh ? SHIRTS[sh][0] : '#f7f6f0', pants = C ? C.pants : '#eceef2', hip = J.hip, rot = J.rot;
+    const plain = !!C, part = (n, x, y, d, pre) => rPart(n, x, y, d, k, pre, plain);
+    const front = pr => pr && (pr.name === 'lanca' || pr.name === 'skrzynka');      // rekwizyt pod przednią ręką
     ctx.save(); ctx.translate(ox, oy); ctx.scale(k, k);
     if (J.sleep) { ctx.translate(626, 158); ctx.rotate(-Math.PI / 2); ctx.translate(-205, -574); }   // jak spi.svg
     const pr = J.prop;
@@ -5413,29 +5454,30 @@
       for (const u of [0.35, 0.55, 0.75]) { const p = rLerp2(el, hd, u); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[0] + 4 * Math.cos(g + Math.PI / 2), p[1] + 4 * Math.sin(g + Math.PI / 2)); ctx.stroke(); }
       if (sh) rLimb([s, el, rLerp2(el, hd, 0.8)], shirt, [31, 28, 24]);      // długi rękaw bluzy
       rLimb([s, rLerp2(s, el, 0.55)], shirt, [32, 32]);                       // rękaw koszulki
-      rPart('dlon_' + A.kind, hd[0], hd[1], g * 180 / Math.PI, k);
+      part('dlon_' + A.kind, hd[0], hd[1], g * 180 / Math.PI);
     };
     const leg = L => {
       const hj = rTf(hip, rot, L.hj);
-      rLimb([hj, L.kn, L.an], '#eceef2', [42, 35, 30]);
+      rLimb([hj, L.kn, L.an], pants, [42, 35, 30]);
       const a = rAng(hj, L.kn) + Math.PI / 2, cx = L.kn[0] - 9 * Math.cos(a), cy = L.kn[1] - 9 * Math.sin(a);
       ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(cx, cy); ctx.quadraticCurveTo(cx + 4, cy + 4, cx + 9, cy + 2); ctx.stroke();   // zagniecenie na kolanie
-      rPart('klapek', L.an[0], L.an[1], L.fr, k);
+      part('klapek', L.an[0], L.an[1], L.fr);
     };
     arm(J.arms[0]); leg(J.legs[0]);
     const j = J.jig || 0;
     ctx.save(); ctx.translate(hip[0], hip[1]); ctx.rotate(rot * Math.PI / 180);
     if (j) { ctx.translate(40, -50); ctx.scale(1 + j, 1 - j * 0.6); ctx.translate(-40, 50); }      // brzuch faluje
-    rPart('tors', 0, 0, 0, k); ctx.restore();
+    part('tors', 0, 0, 0, C ? C.heads : undefined); ctx.restore();
     leg(J.legs[1]);
-    rPart('szyja', hip[0], hip[1], rot, k);
+    part('szyja', hip[0], hip[1], rot);
     const nk = rTf(hip, rot, [12, -146]), ha = J.hr * Math.PI / 180, hc = [nk[0] + 62 * Math.sin(ha), nk[1] - 62 * Math.cos(ha)];
-    rPart('glowa_' + J.mood, hc[0], hc[1], J.hr, k, female ? 'postac/k_rig_' : 'postac/rig_');
-    if (pr && pr.name === 'lanca') rPart('lanca', pr.p[0], pr.p[1], pr.ang, k);
+    part('glowa_' + J.mood, hc[0], hc[1], J.hr, C ? C.heads : female ? 'postac/k_rig_' : 'postac/rig_');
+    if (front(pr)) part(pr.name, pr.p[0], pr.p[1], pr.ang);
     arm(J.arms[1]);
-    if (pr && pr.name !== 'lanca') rPart(pr.name, pr.p[0], pr.p[1], pr.ang, k);
+    if (pr && !front(pr)) part(pr.name, pr.p[0], pr.p[1], pr.ang);
     ctx.restore();
+    if (C) return [hc[0], hc[1], J.hr];          // inne postacie: tylko głowa (czapka świąteczna)
     // punkty w świecie: usta (dym, kubek), żar papierosa, dysza lancy
     const mp = J.sleep ? (p => [52 + p[1], 363 - p[0]]) : (p => p), W_ = p => { const q = mp(p); return { x: ox + q[0] * k, y: oy + q[1] * k }; };
     R.mouthW = W_(rAdd(hc, rRot([40, 48], J.hr)));
@@ -6815,10 +6857,10 @@
       if (def.tape) { w = 64; h = def.over ? FEET_Y - OVER_GAP : 105; } else { const a = IMG['przeszkody/' + id]; w = a.w * obsK(def); h = a.h * obsK(def); }
       const y = def.tape ? (def.over ? 0 : FEET_Y - h) : def.over ? FEET_Y - OVER_GAP - def.hb[3] * h : FEET_Y - h * def.ground;
       obstacles.push({ def, x, w, h, y, bob: 0, v: 0 }); },
-    set nextObs(v) { nextObs = v; }, dbgSmoke() { smokeAt = 0; }, dbgPause(k) { startPause(k); }, set dust(v) { dust = v; }, set lensT(v) {},
+    set nextObs(v) { nextObs = v; }, dbgSmoke() { smokeAt = 0; }, dbgPause(k) { startPause(k); }, dbgCross(k) { cross = { kind: k, x: P.x + 700, t: -1, done: false, hit: false, stopped: false, hitT: -1, hitN: -1, fly: [] }; }, set dust(v) { dust = v; }, set lensT(v) {},
     get helpOpen() { return helpOpen; }, openHelp, set helpPage(v) { helpPage = v; }, set helpCat(v) { helpCat = v; helpPage = 0; }, get helpCat() { return helpCat; },
     setPause, pressBtn, startGame, get stateObj() { return { state }; },
-    dbgPause(k) { startPause(k); }, pushToast(o) { toasts.push(o); }, set menuPage(v) { menuPage = v; menuPageT = 0; }, get menuPage() { return menuPage; }, liveFake(n) { LIVE.ok = true; LIVE.who = new Map(); LIVE.fem = new Map(); for (let i = 0; i < n; i++) { LIVE.who.set('f' + i, ['ADAM', 'KASIA', 'ZBYCH', 'OLA', 'MIREK', 'EWA', 'JANEK', 'BOGDAN', 'ANIA'][i % 9]); LIVE.fem.set('f' + i, i % 2); } }, addGraf(x, v) { photos.push({ x, rot: -2, graf: true, v: v || 0, y: 440, p: 0, snd: 0 }); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get vend() { return vend; }, get buda() { return buda; }, get szl() { return szl; }, get palacz() { return palacz; }, palaczNew() { palaczNew(); }, set nextItem(v) { nextItem = v; }, set szlIn(v) { szlIn = v; }, set budaIn(v) { budaIn = v; }, spawnVend(dx) { vend = vendNew(P.x + (dx || 600)); }, get lk() { return lk; }, set lkAt(v) { lkAt = v; }, get lkAt() { return lkAt; }, get lkBad() { return lkBad; }, set lkBadAt(v) { if (lkBad) lkBad.at = v; }, startLens() { startLens(); }, lkDown(x, y, tch) { lkDown(x, y, tch, 1); }, lkMove(x, y) { lkMove(x, y, 1); }, lkUp() { lkUp(1); }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, get padRuns() { return padRuns; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
+    dbgPause(k) { startPause(k); }, dbgCross(k) { cross = { kind: k, x: P.x + 700, t: -1, done: false, hit: false, stopped: false, hitT: -1, hitN: -1, fly: [] }; }, pushToast(o) { toasts.push(o); }, set menuPage(v) { menuPage = v; menuPageT = 0; }, get menuPage() { return menuPage; }, liveFake(n) { LIVE.ok = true; LIVE.who = new Map(); LIVE.fem = new Map(); for (let i = 0; i < n; i++) { LIVE.who.set('f' + i, ['ADAM', 'KASIA', 'ZBYCH', 'OLA', 'MIREK', 'EWA', 'JANEK', 'BOGDAN', 'ANIA'][i % 9]); LIVE.fem.set('f' + i, i % 2); } }, addGraf(x, v) { photos.push({ x, rot: -2, graf: true, v: v || 0, y: 440, p: 0, snd: 0 }); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get vend() { return vend; }, get buda() { return buda; }, get szl() { return szl; }, get palacz() { return palacz; }, palaczNew() { palaczNew(); }, set nextItem(v) { nextItem = v; }, set szlIn(v) { szlIn = v; }, set budaIn(v) { budaIn = v; }, spawnVend(dx) { vend = vendNew(P.x + (dx || 600)); }, get lk() { return lk; }, set lkAt(v) { lkAt = v; }, get lkAt() { return lkAt; }, get lkBad() { return lkBad; }, set lkBadAt(v) { if (lkBad) lkBad.at = v; }, startLens() { startLens(); }, lkDown(x, y, tch) { lkDown(x, y, tch, 1); }, lkMove(x, y) { lkMove(x, y, 1); }, lkUp() { lkUp(1); }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, get padRuns() { return padRuns; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
 
   resize();
   loadAssets().then(() => {
