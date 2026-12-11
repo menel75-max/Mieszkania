@@ -283,6 +283,9 @@ def stubble_dots():
 
 def head(center, rot, mood):
     x, y = center
+    chill = mood == "chill"          # znudzona mina bez peta w ustach (papieros jest w dłoni)
+    if chill:
+        mood = "bored"
     s = f'<g transform="translate({x:.1f},{y:.1f}) rotate({rot:.1f})">'
     if FEMALE:
         # kucyk z tyłu, z gumką
@@ -384,7 +387,7 @@ def head(center, rot, mood):
               f'<path d="M 18,52 q 10,4 22,1" fill="none" stroke="{SKIN_DARK}" stroke-width="2.5" '
               f'stroke-linecap="round"/>')
         # pet w kąciku ust (operatorka bez peta - pali tylko na przerwie)
-        if not FEMALE:
+        if not FEMALE and not chill:
           s += (f'<g transform="translate(48,44) rotate(14)">'
               f'<rect x="0" y="-3.5" width="26" height="7" fill="#fff" stroke="{INK}" stroke-width="2.5"/>'
               f'<rect x="0" y="-3.5" width="8" height="7" fill="#d98b3a" stroke="{INK}" stroke-width="2.5"/>'
@@ -824,7 +827,56 @@ def pose_run_phase(ph, title):
 # (offset x, offset y, szerokość, wysokość): część narysowana w (0,0) i przesunięta o offset
 PARTS = {"tors": (60, 150, 160, 190), "szyja": (26, 160, 72, 56), "klapek": (30, 22, 100, 56),
          "dlon_fist": (22, 40, 68, 80), "dlon_open": (22, 40, 68, 80), "dlon_limp": (22, 40, 68, 80),
-         "glowa_angry": (122, 132, 244, 234), "glowa_scared": (122, 132, 244, 234), "glowa_bored": (122, 132, 244, 234)}
+         "glowa_angry": (122, 132, 244, 234), "glowa_scared": (122, 132, 244, 234), "glowa_bored": (122, 132, 244, 234),
+         "glowa_chill": (122, 132, 244, 234), "glowa_bliss": (122, 132, 244, 234),
+         "papieros": (6, 10, 62, 20), "kubek_pije": (8, 36, 58, 70), "lanca": (20, 24, 164, 64)}
+
+
+def prop_papieros():
+    """Papieros: początek układu = koniec filtra."""
+    return (f'<rect x="-2" y="-4" width="46" height="8" fill="#fff" stroke="{INK}" stroke-width="2.5"/>'
+            f'<rect x="-2" y="-4" width="13" height="8" fill="#d98b3a" stroke="{INK}" stroke-width="2.5"/>'
+            f'<rect x="40" y="-4" width="6" height="8" fill="#ff5a1f" stroke="{INK}" stroke-width="2.5"/>'
+            f'<circle cx="48" cy="0" r="3" fill="#ffd34d"/>')
+
+
+def prop_kubek():
+    """Papierowy kubek kawy (kolor #fffffd gra podmienia na kubek z szafki)."""
+    return (f'<path d="M 0,-22 L 40,-22 L 35,28 L 5,28 Z" fill="#fffffd" stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
+            f'<rect x="-3" y="-30" width="46" height="10" rx="3" fill="#6b4a33" stroke="{INK}" stroke-width="4"/>'
+            f'<rect x="3" y="-6" width="34" height="16" fill="#c9a074" stroke="{INK}" stroke-width="3"/>')
+
+
+def prop_lanca():
+    """Pistolet myjki z lancą: początek układu = chwyt."""
+    return (f'<path d="M -10,0 L 40,0 L 40,-18 L -16,-18 Z" fill="#f2c230" stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
+            f'<path d="M -6,0 L -14,34 L 4,34 L 10,0 Z" fill="#2b2b2b" stroke="{INK}" stroke-width="{W-1}" stroke-linejoin="round"/>'
+            f'<rect x="38" y="-13" width="90" height="8" fill="#9aa0a8" stroke="{INK}" stroke-width="4"/>'
+            f'<rect x="122" y="-17" width="16" height="16" fill="#2b2b2b" stroke="{INK}" stroke-width="4"/>')
+
+
+def J_treat():
+    """Przerwa (papieros / kawa): stoi; przednią rękę gra liczy na żywo."""
+    hip, rot = (190, 392), 2
+    return {"hip": list(hip), "rot": rot, "hr": 6, "mood": "chill",
+            "arms": [J_arm((-18, -116), (-4, 66), (2, 128), "limp"), J_arm((34, -112), (16, 64), (20, 128), "limp")],
+            "legs": [J_leg(hip, rot, (178, 410), (174, 482), (172, 548), 0), J_leg(hip, rot, (214, 410), (220, 482), (222, 548), 0)]}
+
+
+def J_wash():
+    """Mycie Karczerem: rozkrok; ręce do pistoletu gra liczy na żywo."""
+    hip, rot = (186, 392), -2
+    return {"hip": list(hip), "rot": rot, "hr": 4, "mood": "bored",
+            "arms": [J_arm((-18, -116), (40, 70), (106, -74), "fist"), J_arm((34, -112), (50, 56), (32, 4), "fist")],
+            "legs": [J_leg(hip, rot, (178, 410), (150, 482), (138, 548), -6), J_leg(hip, rot, (214, 410), (240, 480), (252, 548), 4)]}
+
+
+def J_sleep():
+    """Drzemka (gra obraca całość o -90 stopni, jak obrazek spi.svg)."""
+    hip, rot = (190, 392), 0
+    return {"hip": list(hip), "rot": rot, "hr": 0, "mood": "bliss",
+            "arms": [J_arm((-18, -116), (-10, 66), (-6, 128), "limp"), J_arm((34, -112), (40, 50), (20, 104), "limp")],
+            "legs": [J_leg(hip, rot, (178, 410), (174, 482), (172, 548), 0), J_leg(hip, rot, (214, 410), (224, 482), (230, 548), 0)]}
 
 
 def part_svg(name):
@@ -836,6 +888,12 @@ def part_svg(name):
         body = slipper((0, 0), 0)
     elif name.startswith("dlon_"):
         body = hand_svg((0, 0), 0, name[5:])
+    elif name == "papieros":
+        body = prop_papieros()
+    elif name == "kubek_pije":
+        body = prop_kubek()
+    elif name == "lanca":
+        body = prop_lanca()
     else:
         body = head((0, 0), 0, name[6:])
     ox, oy, w, h = PARTS[name]
@@ -858,12 +916,14 @@ def write_parts(prefix=""):
     for name in PARTS:
         if prefix and not name.startswith("glowa"):
             continue
+        _CID[0] = 0
         with open(os.path.join(OUT, f"{prefix}rig_{name}.svg"), "w", encoding="utf-8") as f:
             f.write(part_svg(name))
     if not prefix:
         import json
         data = {"parts": PARTS,
-                "poses": {"stand": J_stand(), "apex": J_apex(), "up": J_up(), "down": J_down(), "land": J_land()},
+                "poses": {"stand": J_stand(), "apex": J_apex(), "up": J_up(), "down": J_down(), "land": J_land(),
+                          "treat": J_treat(), "wash": J_wash(), "sleep": J_sleep()},
                 "run": {"foot": [[t, list(v)] for t, v in FOOT], "thigh": THIGH, "shin": SHIN, "upper": UPPER, "fore": FORE},
                 "medal": [list(q) for q in MEDAL_LOCAL]}
         with open(os.path.join(OUT, "rig.json"), "w", encoding="utf-8") as f:
@@ -889,6 +949,7 @@ def write_all(prefix="", names=None, replace=None):
     ps = poses()
     for name in (names or ps):
         _LAST[0] = None
+        _CID[0] = 0
         body = ps[name]()
         if replace:
             body = body.replace("Operator CNC", replace)

@@ -134,7 +134,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.32';
+  const VERSION = '026.12.33';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -3627,8 +3627,10 @@
   }
 
   // usta operatora w pozach "pali" i "pije" (współrzędne obrazka 420x610, stopy w 205,574)
-  const mouth = kind => kind === 'pali' ? { x: P.x + (248 - 205) * S, y: P.y - (574 - 237) * S }
+  const rigFresh = k => R.at && performance.now() - R.at < 250 && R.kind === k;
+  const mouth = kind => rigFresh(kind) && R.mouthW ? R.mouthW : kind === 'pali' ? { x: P.x + (248 - 205) * S, y: P.y - (574 - 237) * S }
     : { x: P.x + (244 - 205) * S, y: P.y - (574 - 226) * S };
+  const cigTip = () => rigFresh('pali') && R.tipW ? R.tipW : (m => ({ x: m.x + 30, y: m.y - 6 }))(mouth('pali'));
 
   // śpiący leży na materacu (obrazek 660x250: głowa po lewej, plecy ok. y=232)
   function sleepPos() {
@@ -3852,7 +3854,7 @@
   }
   // dysza lancy w pozie "myje" (obrazek 420x610, stopy w 205,574)
   const KARCHER_K = 1.35, MAT_K = 1.3, MAT_SHORT = 0.85;   // materac: o 15% krótszy niż wysoki       // Karczer i materac rysowane większe niż postacie                    // Karczer rysowany większy niż postacie
-  const nozzle = () => ({ x: P.x + (400 - 205) * S, y: P.y - (574 - 278) * S });
+  const nozzle = () => rigFresh('myje') && R.nozW ? R.nozW : ({ x: P.x + (400 - 205) * S, y: P.y - (574 - 278) * S });
 
   function updatePause(dt) {
     const el = DUR[pauseKind] - pauseT;           // ile już trwa przerwa
@@ -3895,8 +3897,8 @@
       // zaciąga się... potem wypuszcza dym z ust
       // pali przez pełne 2 s: od początku dymek z papierosa, w połowie wydech chmurą
       if (el >= 0.1 && el < SMOKE && Math.random() < 0.3) {
-        const m = mouth('pali');
-        smoke.push({ x: m.x + 30, y: m.y - 6, vx: rnd(20, 80), vy: rnd(-120, -60), r: rnd(4, 6), t: 0, life: rnd(1, 1.6) });
+        const m = cigTip();
+        smoke.push({ x: m.x, y: m.y, vx: rnd(20, 80), vy: rnd(-120, -60), r: rnd(4, 6), t: 0, life: rnd(1, 1.6) });
       }
       if (el >= 0.9 && pauseFx === 0) { pauseFx = 1; sfx.exhale(); }
       if (el >= 0.9 && el < SMOKE && Math.random() < 0.4) {
@@ -4645,7 +4647,7 @@
       // kierownik przechodzi ZA operatorem, żeby klepnąć go po plecach
       if (pauseT > 0 && pauseKind === 'medal') drawBossMedal(t, true);
       let ox, oy;
-      if (pose === 'spi') { const sl = sleepPos(); ox = sl.x; oy = sl.y + Math.sin(t * 3.7) * 2; }
+      if (pose === 'spi') { const sl = sleepPos(); ox = sl.x; oy = sl.y + (RIG_ON && rigOk() ? 0 : Math.sin(t * 3.7) * 2); }
       else { ox = P.x - 205 * S; oy = P.y - 574 * S + bobY; }
       if (slipPose) oy += 74 * S;      // poza skoku postawiona na podłodze
       // przysiad po lądowaniu / rozciągnięcie przy wybiciu (squash & stretch)
@@ -5213,6 +5215,76 @@
     const knee = k1[0] > k2[0] ? k1 : k2, g = rAng(knee, ankle);
     return [knee, [knee[0] + l2 * Math.cos(g), knee[1] + l2 * Math.sin(g)]];
   }
+  function rIkDown(a, b, l1, l2) {
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const d = Math.max(1, Math.min(Math.hypot(dx, dy), l1 + l2 - 0.5)), base = Math.atan2(dy, dx);
+    const q = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
+    const e1 = [a[0] + l1 * Math.cos(base + q), a[1] + l1 * Math.sin(base + q)], e2 = [a[0] + l1 * Math.cos(base - q), a[1] + l1 * Math.sin(base - q)];
+    const el = e1[1] > e2[1] ? e1 : e2, g = rAng(el, b);
+    return [el, [el[0] + l2 * Math.cos(g), el[1] + l2 * Math.sin(g)]];
+  }
+  const rRot = (p, deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [p[0] * c - p[1] * s, p[0] * s + p[1] * c]; };
+  const rAdd = (a, b) => [a[0] + b[0], a[1] + b[1]];
+  // dłoń w punkcie hand (układ obrazka): łokieć z dwóch kości, zgięty w dół
+  function rArmTo(J, i, hand, l1, l2) {
+    const A = J.arms[i], sh = rTf(J.hip, J.rot, A.sh), [el, hd] = rIkDown(sh, hand, l1, l2);
+    A.el = [el[0] - sh[0], el[1] - sh[1]]; A.hd = [hd[0] - sh[0], hd[1] - sh[1]];
+  }
+  function rHead(J) {
+    const nk = rTf(J.hip, J.rot, [12, -146]), ha = J.hr * Math.PI / 180;
+    return [nk[0] + 62 * Math.sin(ha), nk[1] - 62 * Math.cos(ha)];
+  }
+  const rMouth = J => rAdd(rHead(J), rRot([40, 48], J.hr));
+  const rClone = J => JSON.parse(JSON.stringify(J));
+  // pozy specjalne: el = ile sekund trwa przerwa
+  function rigSpecial(kind, el, t) {
+    const P_ = RIG.poses;
+    if (kind === 'pali') {             // podnosi papierosa, zaciąga się, opuszcza rękę, wydech, drugi machek
+      const J = rClone(P_.treat);
+      const up = rigEase(clamp01(el / 0.25)), down = rigEase(clamp01((el - 0.85) / 0.3)), up2 = rigEase(clamp01((el - 1.5) / 0.3));
+      const a = el < 1.5 ? up * (1 - down) : up2, exh = el > 0.9 && el < 1.5 ? Math.sin(clamp01((el - 0.9) / 0.6) * Math.PI) : 0;
+      J.hr = 6 + 3 * a - 8 * exh;
+      J.mood = a > 0.55 || exh > 0.2 ? 'bliss' : 'chill';
+      const sf = rTf(J.hip, J.rot, J.arms[1].sh), m = rMouth(J);
+      const hand = rLerp2([sf[0] + 40, sf[1] + 96], [m[0] + 34, m[1] + 22], a);
+      rArmTo(J, 1, hand, 80, 66);
+      const ang = -12 - 32 * (1 - a);
+      J.prop = { name: 'papieros', p: rAdd(hand, rRot([-34, -22], -32 * (1 - a))), ang };
+      J.jig = 0.03 * a * (el < 0.85 ? 1 : 0) - 0.02 * exh;          // wdech: brzuch do przodu
+      return J;
+    }
+    if (kind === 'pije') {             // kubek do ust, odchyla głowę, pije, zamach za siebie
+      const J = rClone(P_.treat);
+      const up = rigEase(clamp01(el / 0.22)), drink = rigEase(clamp01((el - 0.22) / 0.6)), thr = rigEase(clamp01((el - 0.9) / 0.15));
+      J.hr = 6 - 20 * drink * (1 - thr);
+      J.mood = up > 0.6 && thr < 0.5 ? 'bliss' : 'chill';
+      const sf = rTf(J.hip, J.rot, J.arms[1].sh), m = rMouth(J);
+      const hand = rLerp2(rLerp2([sf[0] + 40, sf[1] + 96], [m[0] + 30, m[1] + 28], up), [sf[0] - 40, sf[1] - 86], thr);
+      rArmTo(J, 1, hand, 80, 66);
+      const tilt = -34 * drink - 70 * thr;
+      J.prop = { name: 'kubek_pije', p: rAdd(hand, rRot([-24, -26], tilt)), ang: -28 + tilt };
+      return J;
+    }
+    if (kind === 'myje') {             // lanca oburącz: kołysze strumieniem, odrzut trzęsie całym operatorem
+      const J = rClone(P_.wash), lean = rigEase(clamp01(el / 0.3));
+      const jx = Math.sin(t * 57) * 1.3, jy = Math.cos(t * 49) * 1.1, sway = Math.sin(el * 2.3) * 6;
+      J.rot += -2.5 * lean + jx * 0.3; J.hr += Math.sin(t * 43) * 1;
+      const ang = -14 + sway * lean, grip = [262 - 5 * lean + jx, 318 + jy + sway * 0.7 * lean];
+      rArmTo(J, 0, rAdd(grip, rRot(rRot([30, -8], 14), ang)), 81, 95);
+      rArmTo(J, 1, rAdd(grip, rRot(rRot([4, 4], 14), ang)), 75, 45);
+      J.prop = { name: 'lanca', p: grip, ang };
+      return J;
+    }
+    if (kind === 'spi') {              // drzemka: oddech brzuchem, ręka na brzuchu, czasem drgnie stopa
+      const J = rClone(P_.sleep), br = Math.sin(t * 1.85);
+      J.jig = 0.035 * br; J.hr = 2 * Math.sin(t * 1.85 - 0.8);
+      J.arms[1].hd[0] += 4 * br; J.arms[1].el[0] += 2 * br;
+      J.legs[1].fr = 10 * Math.pow(Math.max(0, Math.sin(t * 0.9)), 12);
+      J.sleep = true;
+      return J;
+    }
+    return null;
+  }
   function rigSwing(fw) {
     const r = RIG.run, tu = (8 + 66 * fw) * Math.PI / 180, tf = tu + (80 + 18 * fw) * Math.PI / 180;
     const el = [r.upper * Math.sin(tu), r.upper * Math.cos(tu)];
@@ -5232,6 +5304,7 @@
   }
   // płynne przejście między dwiema pozami (liczby liniowo, mina i rodzaj dłoni przeskakują w połowie)
   function rigLerp(a, b, u) {
+    if (typeof a !== typeof b || a === null || b === null || typeof a === 'boolean') return u < 0.5 ? a : b;
     if (typeof a === 'number') return a + (b - a) * u;
     if (typeof a === 'string') return u < 0.5 ? a : b;
     if (Array.isArray(a)) return a.map((v, i) => rigLerp(v, b[i], u));
@@ -5241,7 +5314,7 @@
   let rigReady = null;
   function rigOk() {
     if (rigReady === null && RIG && Object.keys(RIG.parts).every(n => IMG['postac/rig_' + n])
-      && ['angry', 'scared', 'bored'].every(m => IMG['postac/k_rig_glowa_' + m])) rigReady = true;
+      && ['angry', 'scared', 'bored', 'chill', 'bliss'].every(m => IMG['postac/k_rig_glowa_' + m])) rigReady = true;
     return !!rigReady;
   }
   // poza docelowa dla klucza obrazka, który wybrała gra (null = poza specjalna, rysowana obrazkiem)
@@ -5262,11 +5335,14 @@
         kind = 'air'; const u = Math.max(-1, Math.min(1, P.vy / JUMP_V));
         J = u < 0 ? rigLerp(RIG.poses.apex, RIG.poses.up, rigEase(Math.min(1, -u * 1.4))) : rigLerp(RIG.poses.apex, RIG.poses.down, rigEase(Math.min(1, u * 1.3)));
       } else { kind = 'apex'; J = rigLerp(RIG.poses.apex, RIG.poses.apex, 0); }
+    } else if ((pose === 'pali' || pose === 'pije' || pose === 'myje' || pose === 'spi') && RIG.poses.treat) {
+      kind = pose; J = rigSpecial(pose, DUR[pauseKind] - pauseT, t);
+      if (!J) return null;
     } else return null;
     const now = performance.now() / 1000, dt = Math.min(0.05, Math.max(0, now - (R.last || now))); R.last = now;
     if (kind !== R.kind) {
       if (R.kind === 'air' && kind === 'run') R.hv += 70;          // przy lądowaniu głowa kiwa się do przodu
-      R.from = R.shown; R.kind = kind; R.b = R.from ? 0 : 1;
+      R.from = R.shown; R.b = R.from && kind !== 'spi' && R.kind !== 'spi' ? 0 : 1; R.kind = kind;   // leżenie bez przenikania
     }
     R.b = Math.min(1, R.b + dt / 0.1);
     if (R.from && R.b < 1) J = rigLerp(R.from, J, rigEase(R.b));
@@ -5276,7 +5352,7 @@
     if (R.hr === null) R.hr = target;
     R.hv += (260 * (target - R.hr) - 15 * R.hv) * dt; R.hr += R.hv * dt;
     const out = Object.assign({}, J, { hr: R.hr });
-    out.jig = kind === 'run' ? 0.018 * Math.sin(4 * Math.PI * ph + 1.2) + (state === 'play' && !P.air ? 0.035 * P.sq / 0.16 : 0)
+    out.jig = J.jig !== undefined ? J.jig : kind === 'run' ? 0.018 * Math.sin(4 * Math.PI * ph + 1.2) + (state === 'play' && !P.air ? 0.035 * P.sq / 0.16 : 0)
       : kind === 'stand' ? 0.008 * Math.sin(t * 1.9) : 0;
     R.mood = J.mood;
     return out;
@@ -5320,6 +5396,16 @@
     const hot = klima && klima.kind === 'goraco' && klimaK > 0.4, skin = hot ? '#f59d84' : '#f0b98f';
     const sh = shirtNow(), shirt = sh ? SHIRTS[sh][0] : '#f7f6f0', hip = J.hip, rot = J.rot;
     ctx.save(); ctx.translate(ox, oy); ctx.scale(k, k);
+    if (J.sleep) { ctx.translate(626, 158); ctx.rotate(-Math.PI / 2); ctx.translate(-205, -574); }   // jak spi.svg
+    const pr = J.prop;
+    if (pr && pr.name === 'lanca') {      // wąż myjki za operatorem
+      const g = rAdd(pr.p, rRot([-6, 30], pr.ang + 14));
+      ctx.lineCap = 'round';
+      for (const [c, lw] of [['#1b1714', 16], ['#2b2b2b', 8]]) {
+        ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(g[0], g[1]);
+        ctx.bezierCurveTo(230, 420, 120, 470, 120, 540); ctx.bezierCurveTo(120, 610, 60, 600, 8, 600); ctx.stroke();
+      }
+    }
     const arm = A => {
       const s = rTf(hip, rot, A.sh), el = [s[0] + A.el[0], s[1] + A.el[1]], hd = [s[0] + A.hd[0], s[1] + A.hd[1]];
       rLimb([s, el, hd], skin, [23, 20, 15]);
@@ -5346,8 +5432,22 @@
     rPart('szyja', hip[0], hip[1], rot, k);
     const nk = rTf(hip, rot, [12, -146]), ha = J.hr * Math.PI / 180, hc = [nk[0] + 62 * Math.sin(ha), nk[1] - 62 * Math.cos(ha)];
     rPart('glowa_' + J.mood, hc[0], hc[1], J.hr, k, female ? 'postac/k_rig_' : 'postac/rig_');
+    if (pr && pr.name === 'lanca') rPart('lanca', pr.p[0], pr.p[1], pr.ang, k);
     arm(J.arms[1]);
+    if (pr && pr.name !== 'lanca') rPart(pr.name, pr.p[0], pr.p[1], pr.ang, k);
     ctx.restore();
+    // punkty w świecie: usta (dym, kubek), żar papierosa, dysza lancy
+    const mp = J.sleep ? (p => [52 + p[1], 363 - p[0]]) : (p => p), W_ = p => { const q = mp(p); return { x: ox + q[0] * k, y: oy + q[1] * k }; };
+    R.mouthW = W_(rAdd(hc, rRot([40, 48], J.hr)));
+    R.tipW = pr && pr.name === 'papieros' ? W_(rAdd(pr.p, rRot([48, 0], pr.ang))) : null;
+    R.nozW = pr && pr.name === 'lanca' ? W_(rAdd(pr.p, rRot([138, -9], pr.ang))) : null;
+    R.at = performance.now();
+    if (J.sleep) {
+      const h = mp(hc);
+      HEADS.rig = [h[0], h[1], J.hr - 90];
+      MEDAL.rig = [].concat(...RIG.medal.map(q => mp(rTf(hip, rot, q))));
+      return;
+    }
     // punkty zaczepienia dla czapek, medalu i naklejki (jak w tabelach HEADS / MEDAL)
     HEADS.rig = [hc[0], hc[1], J.hr];
     MEDAL.rig = [].concat(...RIG.medal.map(q => rTf(hip, rot, q)));
@@ -5373,7 +5473,7 @@
     if (t > blinkAt + 0.12) { blinkAt = t + rnd(2.2, 5.5); if (Math.random() < 0.2) blinkHold = t + 0.32; }
     const shut = (t >= blinkAt && t < blinkAt + 0.12) || (t >= blinkHold - 0.12 && t < blinkHold);
     const mood = pose === 'rig' ? R.mood : pose === 'stoi' ? 'bored' : 'angry';
-    if (!shut || mood === 'scared' || !(pose === 'rig' || pose === 'stoi' || pose === 'laduje' || RUN.includes(pose))) return;
+    if (!shut || mood === 'scared' || mood === 'bliss' || !(pose === 'rig' || pose === 'stoi' || pose === 'laduje' || RUN.includes(pose))) return;
     const hd = HEADS[pose]; if (!hd) return;
     const hot = klima && klima.kind === 'goraco' && klimaK > 0.4;
     ctx.save(); ctx.translate(ox + hd[0] * k, oy + hd[1] * k); ctx.rotate(hd[2] * Math.PI / 180); ctx.scale(k, k);
@@ -6715,7 +6815,7 @@
       if (def.tape) { w = 64; h = def.over ? FEET_Y - OVER_GAP : 105; } else { const a = IMG['przeszkody/' + id]; w = a.w * obsK(def); h = a.h * obsK(def); }
       const y = def.tape ? (def.over ? 0 : FEET_Y - h) : def.over ? FEET_Y - OVER_GAP - def.hb[3] * h : FEET_Y - h * def.ground;
       obstacles.push({ def, x, w, h, y, bob: 0, v: 0 }); },
-    set nextObs(v) { nextObs = v; }, dbgSmoke() { smokeAt = 0; }, set dust(v) { dust = v; }, set lensT(v) {},
+    set nextObs(v) { nextObs = v; }, dbgSmoke() { smokeAt = 0; }, dbgPause(k) { startPause(k); }, set dust(v) { dust = v; }, set lensT(v) {},
     get helpOpen() { return helpOpen; }, openHelp, set helpPage(v) { helpPage = v; }, set helpCat(v) { helpCat = v; helpPage = 0; }, get helpCat() { return helpCat; },
     setPause, pressBtn, startGame, get stateObj() { return { state }; },
     dbgPause(k) { startPause(k); }, pushToast(o) { toasts.push(o); }, set menuPage(v) { menuPage = v; menuPageT = 0; }, get menuPage() { return menuPage; }, liveFake(n) { LIVE.ok = true; LIVE.who = new Map(); LIVE.fem = new Map(); for (let i = 0; i < n; i++) { LIVE.who.set('f' + i, ['ADAM', 'KASIA', 'ZBYCH', 'OLA', 'MIREK', 'EWA', 'JANEK', 'BOGDAN', 'ANIA'][i % 9]); LIVE.fem.set('f' + i, i % 2); } }, addGraf(x, v) { photos.push({ x, rot: -2, graf: true, v: v || 0, y: 440, p: 0, snd: 0 }); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get vend() { return vend; }, get buda() { return buda; }, get szl() { return szl; }, get palacz() { return palacz; }, palaczNew() { palaczNew(); }, set nextItem(v) { nextItem = v; }, set szlIn(v) { szlIn = v; }, set budaIn(v) { budaIn = v; }, spawnVend(dx) { vend = vendNew(P.x + (dx || 600)); }, get lk() { return lk; }, set lkAt(v) { lkAt = v; }, get lkAt() { return lkAt; }, get lkBad() { return lkBad; }, set lkBadAt(v) { if (lkBad) lkBad.at = v; }, startLens() { startLens(); }, lkDown(x, y, tch) { lkDown(x, y, tch, 1); }, lkMove(x, y) { lkMove(x, y, 1); }, lkUp() { lkUp(1); }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, get padRuns() { return padRuns; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
