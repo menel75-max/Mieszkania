@@ -36,15 +36,76 @@ def pts(points):
     return " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
 
 
-def limb(points, color, width, outline=W):
-    """Kończyna-wycinanka: gruba linia z obrysem (dwie warstwy stroke)."""
-    d = "M " + " L ".join(f"{x:.1f},{y:.1f}" for x, y in points)
-    return (
-        f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="{width + 2 * outline}" '
-        f'stroke-linecap="round" stroke-linejoin="round"/>'
-        f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{width}" '
-        f'stroke-linecap="round" stroke-linejoin="round"/>'
-    )
+SHADE = True           # cieniowanie (cień i blask jako półprzezroczysta czerń/biel - działa z każdym kolorem z szafki)
+_CID = [0]
+
+
+def cid():
+    _CID[0] += 1
+    return f"c{_CID[0]}"
+
+
+def _norm(a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    l = math.hypot(dx, dy) or 1.0
+    return (-dy / l, dx / l)
+
+
+def _capsules(points, widths, fill):
+    """Kończyna ze zwężaniem: kółka w stawach + trapezy między nimi (jedna ścieżka, bez obrysu)."""
+    d = ""
+    for (a, wa), (b, wb) in zip(zip(points, widths), zip(points[1:], widths[1:])):
+        n = _norm(a, b)
+        q = [(a[0] + n[0]*wa/2, a[1] + n[1]*wa/2), (b[0] + n[0]*wb/2, b[1] + n[1]*wb/2),
+             (b[0] - n[0]*wb/2, b[1] - n[1]*wb/2), (a[0] - n[0]*wa/2, a[1] - n[1]*wa/2)]
+        d += "M " + " L ".join(f"{x:.1f},{y:.1f}" for x, y in q) + " Z "
+    for (x, y), w in zip(points, widths):
+        r = w / 2
+        d += f"M {x - r:.1f},{y:.1f} a {r:.1f},{r:.1f} 0 1,0 {2*r:.1f},0 a {r:.1f},{r:.1f} 0 1,0 {-2*r:.1f},0 Z "
+    return f'<path d="{d.strip()}" fill="{fill}" fill-rule="nonzero"/>'
+
+
+def _side_line(points, widths, k, sign):
+    """Linia równoległa do kończyny po stronie cienia (sign=1) albo światła (sign=-1)."""
+    out = []
+    for i, (p, w) in enumerate(zip(points, widths)):
+        ns = []
+        if i > 0:
+            ns.append(_norm(points[i - 1], p))
+        if i < len(points) - 1:
+            ns.append(_norm(p, points[i + 1]))
+        nx, ny = sum(n[0] for n in ns) / len(ns), sum(n[1] for n in ns) / len(ns)
+        l = math.hypot(nx, ny) or 1.0
+        nx, ny = nx / l, ny / l
+        # światło z prawej-góry (lampy hali): cień po stronie lewo-dół
+        if nx * -0.45 + ny * 1.0 < 0:
+            nx, ny = -nx, -ny
+        out.append((p[0] + sign * nx * w * k, p[1] + sign * ny * w * k))
+    return out
+
+
+def limb(points, color, width, outline=W, widths=None):
+    """Kończyna-wycinanka: obrys + kolor, zwężana (widths) i z cieniem po jednej stronie."""
+    if widths is None and not SHADE:
+        d = "M " + " L ".join(f"{x:.1f},{y:.1f}" for x, y in points)
+        return (
+            f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="{width + 2 * outline}" '
+            f'stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{width}" '
+            f'stroke-linecap="round" stroke-linejoin="round"/>'
+        )
+    ws = list(widths) if widths else [width] * len(points)
+    s = _capsules(points, [w + 2 * outline for w in ws], INK) + _capsules(points, ws, color)
+    if SHADE and min(ws) >= 12:
+        sh = _side_line(points, ws, 0.27, 1)
+        hl = _side_line(points, ws, 0.27, -1)
+        d1 = "M " + " L ".join(f"{x:.1f},{y:.1f}" for x, y in sh)
+        d2 = "M " + " L ".join(f"{x:.1f},{y:.1f}" for x, y in hl)
+        s += (f'<path d="{d1}" fill="none" stroke="#000" stroke-opacity=".13" stroke-width="{min(ws)*0.38:.1f}" '
+              f'stroke-linecap="round" stroke-linejoin="round"/>'
+              f'<path d="{d2}" fill="none" stroke="#fff" stroke-opacity=".32" stroke-width="{min(ws)*0.12:.1f}" '
+              f'stroke-linecap="round" stroke-linejoin="round"/>')
+    return s
 
 
 def lerp(a, b, t):
@@ -58,7 +119,7 @@ def angle(a, b):
 # ---------------------------------------------------------------- ręce
 
 def arm(shoulder, elbow, hand, hand_kind):
-    s = limb([shoulder, elbow, hand], SKIN, 20)
+    s = limb([shoulder, elbow, hand], SKIN, 20, widths=(23, 20, 15))
     # owłosienie przedramienia - kilka kresek
     for t in (0.35, 0.55, 0.75):
         p = lerp(elbow, hand, t)
@@ -68,7 +129,7 @@ def arm(shoulder, elbow, hand, hand_kind):
     # rękaw t-shirtu
     sleeve_end = lerp(shoulder, elbow, 0.55)
     # długi rękaw bluzy (ukryty; gra odsłania go, gdy operator założy bluzę)
-    s += f'<g opacity="0" data-bluza="1">' + limb([shoulder, elbow, lerp(elbow, hand, 0.8)], "#2c3b6a", 30) + '</g>'
+    s += f'<g opacity="0" data-bluza="1">' + limb([shoulder, elbow, lerp(elbow, hand, 0.8)], "#2c3b6a", 30, widths=(31, 28, 24)) + '</g>'
     s += limb([shoulder, sleeve_end], SHIRT, 32)
     s += hand_svg(hand, angle(elbow, hand), hand_kind)
     return s
@@ -109,7 +170,7 @@ def hand_svg(p, ang, kind):
 # ---------------------------------------------------------------- nogi
 
 def leg(hip, knee, ankle, foot_rot):
-    s = limb([hip, knee, ankle], PANTS, 38)
+    s = limb([hip, knee, ankle], PANTS, 38, widths=(42, 35, 30))
     # zagniecenie na kolanie
     a = math.radians(angle(hip, knee) + 90)
     s += (f'<path d="M {knee[0]-9*math.cos(a):.1f},{knee[1]-9*math.sin(a):.1f} '
@@ -143,6 +204,25 @@ def slipper(p, rot):
 
 # ---------------------------------------------------------------- tułów
 
+SHIRT_D = ("M -34,-128 C -12,-140 30,-140 48,-124 C 66,-98 84,-60 78,-24 "
+           "C 74,2 56,10 32,10 L -36,10 C -48,-18 -52,-92 -34,-128 Z")
+SKULL_D = ("M -56,-56 C -48,-112 46,-116 60,-56 C 68,-26 70,8 64,34 "
+           "C 56,66 20,80 -10,74 C -42,68 -62,42 -64,2 C -64,-24 -62,-40 -56,-56 Z")
+
+
+def torso_shade():
+    if not SHADE:
+        return ""
+    c = cid()
+    return (f'<clipPath id="{c}"><path d="{SHIRT_D}"/></clipPath><g clip-path="url(#{c})">'
+            # plecy i dół brzucha w cieniu, pierś w świetle
+            f'<path d="M -60,-140 C -30,-120 -30,-20 -14,14 L -60,14 Z" fill="#000" opacity=".11"/>'
+            f'<path d="M -40,14 C 0,-6 50,-8 90,-30 L 90,14 Z" fill="#000" opacity=".10"/>'
+            f'<ellipse cx="44" cy="-98" rx="22" ry="11" transform="rotate(32 44 -98)" fill="#fff" opacity=".45"/>'
+            f'<path d="M 58,-112 C 72,-90 82,-62 78,-36" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".5"/>'
+            f'</g>')
+
+
 def torso(hip, rot):
     x, y = hip
     return (
@@ -152,9 +232,9 @@ def torso(hip, rot):
         f'stroke-width="{W}" stroke-linejoin="round"/>'
         f'<path d="M 30,-6 L 30,20" stroke="{INK}" stroke-width="2.5"/>'
         # t-shirt z brzuszkiem do przodu
-        f'<path d="M -34,-128 C -12,-140 30,-140 48,-124 C 66,-98 84,-60 78,-24 '
-        f'C 74,2 56,10 32,10 L -36,10 C -48,-18 -52,-92 -34,-128 Z" '
+        f'<path d="{SHIRT_D}" '
         f'fill="{SHIRT}" stroke="{INK}" stroke-width="{W}" stroke-linejoin="round"/>'
+        + torso_shade() +
         # plamy
         f'<path d="M 46,-60 c 10,-4 20,4 16,14 c -4,10 -18,8 -20,0 c -4,-6 -2,-12 4,-14 Z" fill="{STAIN}"/>'
         f'<path d="M -20,-40 c 6,-6 16,-2 14,6 c -2,8 -14,8 -16,2 Z" fill="{STAIN}"/>'
@@ -216,9 +296,15 @@ def head(center, rot, mood):
           f'C -72,14 -64,28 -52,26 L -40,-40 Z" fill="{HAIR}" stroke="{INK}" '
           f'stroke-width="{W-1}" stroke-linejoin="round"/>')
     # czaszka - jajowata, duża
-    s += (f'<path d="M -56,-56 C -48,-112 46,-116 60,-56 C 68,-26 70,8 64,34 '
-          f'C 56,66 20,80 -10,74 C -42,68 -62,42 -64,2 C -64,-24 -62,-40 -56,-56 Z" '
+    s += (f'<path d="{SKULL_D}" '
           f'fill="{SKIN}" stroke="{INK}" stroke-width="{W}" stroke-linejoin="round"/>')
+    if SHADE:
+        c = cid()
+        s += (f'<clipPath id="{c}"><path d="{SKULL_D}"/></clipPath><g clip-path="url(#{c})">'
+              f'<path d="M -70,-70 C -40,-40 -40,40 0,80 L -70,80 Z" fill="#000" opacity=".10"/>'
+              f'<path d="M -64,60 C -20,56 30,58 70,40 L 70,90 L -64,90 Z" fill="#000" opacity=".08"/>'
+              f'<ellipse cx="18" cy="-92" rx="26" ry="9" transform="rotate(-8 18 -92)" fill="#fff" opacity=".42"/>'
+              f'</g>')
     # zarost - cień + kropki
     if not FEMALE:
       s += (f'<path d="M -46,18 C -20,32 26,30 66,14 L 64,34 C 56,66 20,80 -10,74 '
@@ -386,6 +472,7 @@ def svg(body, title):
 def pose_stand():
     hip, rot, hr = (190, 392), 4, 8
     SB, SF = tf(hip, rot, (-18, -116)), tf(hip, rot, (34, -112))
+    anchor(hip, rot, hr)
     b = shadow(205, 80)
     b += arm(SB, (SB[0]-4, SB[1]+66), (SB[0]+2, SB[1]+128), "limp")
     b += leg((178, 410), (174, 482), (172, 548), 0)
@@ -497,7 +584,8 @@ def pose_run4():
 def pose_jump():
     hip, rot, hr = (200, 340), -4, -6
     SB, SF = tf(hip, rot, (-20, -116)), tf(hip, rot, (32, -114))
-    b = jump_ticks() + shadow(210, 60)
+    anchor(hip, rot, hr)
+    b = shadow(210, 60)
     b += arm(SB, (SB[0]-72, SB[1]-40), (SB[0]-96, SB[1]-112), "open")
     b += leg((186, 356), (176, 430), (128, 470), -20)
     b += torso(hip, rot)
@@ -582,10 +670,181 @@ def pose_carry(frame):
     return svg(b, "Kolega niesie skrzynkę z soczewkami")
 
 
+# ---------------------------------------------------------------- bieg i skok (klatki liczone z trajektorii stopy)
+
+ANCH = {}              # punkty zaczepienia dla gry: głowa (czapki z szafki) i pierś (medal, naklejka)
+_LAST = [None]
+MEDAL_LOCAL = ((-5.6, -138.0), (30.4, -138.5), (14.3, -84.2))
+THIGH, SHIN = 76, 80
+UPPER, FORE = 78, 62
+GROUND = 548           # kostka stopy stojącej na podłodze
+
+
+def anchor(hip, rot, hr):
+    hc = head_on_neck(hip, rot, hr)
+    m = [tf(hip, rot, q) for q in MEDAL_LOCAL]
+    _LAST[0] = {"head": [round(hc[0], 1), round(hc[1], 1), round(hr, 1)],
+                "medal": [round(v) for q in m for v in q]}
+    return hc
+
+
+def ik(hip, ankle, l1=THIGH, l2=SHIN, forward=1):
+    """Kolano dla biodra i kostki (dwie kości); kolano wypchnięte do przodu (w prawo)."""
+    dx, dy = ankle[0] - hip[0], ankle[1] - hip[1]
+    d = min(math.hypot(dx, dy), l1 + l2 - 0.5)
+    base = math.atan2(dy, dx)
+    a = math.acos(max(-1, min(1, (l1*l1 + d*d - l2*l2) / (2*l1*d))))
+    k1 = (hip[0] + l1*math.cos(base + a), hip[1] + l1*math.sin(base + a))
+    k2 = (hip[0] + l1*math.cos(base - a), hip[1] + l1*math.sin(base - a))
+    knee = k1 if (k1[0] - k2[0]) * forward > 0 else k2
+    # kostka dokładnie na końcu goleni
+    ang = math.atan2(ankle[1] - knee[1], ankle[0] - knee[0])
+    return knee, (knee[0] + l2*math.cos(ang), knee[1] + l2*math.sin(ang))
+
+
+def catmull(keys, p):
+    """Gładka, zapętlona interpolacja klatek kluczowych [(faza, (x, y, obrót)), ...]."""
+    n = len(keys)
+    p %= 1.0
+    for i in range(n):
+        t0, t1 = keys[i][0], keys[(i + 1) % n][0] + (1.0 if i == n - 1 else 0.0)
+        if t0 <= p < t1 or (i == n - 1 and (p >= t0 or p < keys[0][0])):
+            pp = p if p >= t0 else p + 1.0
+            u = (pp - t0) / (t1 - t0)
+            P0, P1, P2, P3 = (keys[(i + j) % n][1] for j in (-1, 0, 1, 2))
+            return tuple(0.5 * ((2*b) + (-a + c)*u + (2*a - 5*b + 4*c - d)*u*u + (-a + 3*b - 3*c + d)*u*u*u)
+                         for a, b, c, d in zip(P0, P1, P2, P3))
+    return keys[0][1]
+
+
+# stopa względem stawu biodrowego (x) i podłogi (y): 0 = pięta dotyka z przodu, 0-0.38 podpór, potem wymach
+FOOT = [(0.00, (74, GROUND - 4, -14)), (0.10, (46, GROUND, 0)), (0.24, (-4, GROUND, 0)),
+        (0.38, (-58, GROUND - 10, 26)), (0.50, (-104, 492, 58)), (0.62, (-96, 440, 74)),
+        (0.74, (-34, 436, 36)), (0.86, (44, 462, -4)), (0.94, (80, 516, -18))]
+
+
+def run_leg(hipj, p):
+    x, y, r = catmull(FOOT, p)
+    knee, ankle = ik(hipj, (hipj[0] + x, y))
+    return leg(hipj, knee, ankle, r)
+
+
+def swing_arm(shoulder, fw):
+    """Ręka w biegu: fw = 1 wymach do przodu, -1 do tyłu; łokieć zgięty jak u biegacza."""
+    tu = math.radians(8 + 66 * fw)
+    tf_ = tu + math.radians(80 + 18 * fw)
+    el = (shoulder[0] + UPPER*math.sin(tu), shoulder[1] + UPPER*math.cos(tu))
+    hd = (el[0] + FORE*math.sin(tf_), el[1] + FORE*math.cos(tf_))
+    return arm(shoulder, el, hd, "fist")
+
+
+def pose_run_phase(ph, title):
+    """Klatka biegu w fazie ph (0..1). Dalsza noga w fazie ph, bliższa przesunięta o pół kroku."""
+    bob = math.cos(4 * math.pi * (ph - 0.25))           # 1 = najniżej (środek podporu), -1 = lot
+    hip = (196, 392 + 5 * bob)
+    rot = 15 + 2.2 * bob
+    hr = 13 - 3 * bob
+    SB, SF = tf(hip, rot, (-14, -114)), tf(hip, rot, (30, -110))
+    hb, hf = tf(hip, rot, (-14, 18)), tf(hip, rot, (20, 16))
+    fw_far = math.cos(2 * math.pi * (ph - 0.90))         # jak daleko z przodu jest stopa dalszej nogi
+    hc = anchor(hip, rot, hr)
+    b = shadow(220, 100)
+    b += swing_arm(SB, fw_far)                           # dalsza ręka w fazie bliższej nogi (przeciwnie do dalszej)
+    b += run_leg(hb, ph)
+    b += torso(hip, rot)
+    b += run_leg(hf, ph + 0.5)
+    b += neck_collar(hip, rot)
+    b += head(hc, hr, "angry")
+    b += swing_arm(SF, -fw_far)
+    return svg(b, title)
+
+
+def pose_jump_up():
+    """Wybicie / wznoszenie: ręce wyrzucone w górę, bliższe kolano wysoko, dalsza noga wyprostowana w dół."""
+    hip, rot, hr = (198, 346), 8, 2
+    SB, SF = tf(hip, rot, (-20, -116)), tf(hip, rot, (32, -114))
+    hc = anchor(hip, rot, hr)
+    b = shadow(210, 60)
+    b += arm(SB, (SB[0] - 52, SB[1] - 46), (SB[0] - 72, SB[1] - 112), "fist")
+    hb = tf(hip, rot, (-14, 18)); kn, an = ik(hb, (hb[0] - 50, hb[1] + 150), forward=1)
+    b += leg(hb, kn, an, 34)
+    b += torso(hip, rot)
+    hf = tf(hip, rot, (20, 16)); kn, an = ik(hf, (hf[0] + 30, hf[1] + 96))
+    b += leg(hf, kn, an, -10)
+    b += neck_collar(hip, rot)
+    b += head(hc, hr, "angry")
+    b += arm(SF, (SF[0] + 56, SF[1] - 50), (SF[0] + 86, SF[1] - 104), "fist")
+    return svg(b, "Operator CNC - wybicie")
+
+
+def pose_jump_down():
+    """Opadanie: ręce machają nad głową, nogi wyciągnięte w dół do lądowania, przerażona mina."""
+    hip, rot, hr = (200, 352), -6, -10
+    SB, SF = tf(hip, rot, (-20, -116)), tf(hip, rot, (32, -114))
+    hc = anchor(hip, rot, hr)
+    b = shadow(210, 70)
+    b += arm(SB, (SB[0] - 66, SB[1] - 20), (SB[0] - 108, SB[1] - 76), "open")
+    hb = tf(hip, rot, (-14, 18)); kn, an = ik(hb, (hb[0] - 22, hb[1] + 146))
+    b += leg(hb, kn, an, 14)
+    b += torso(hip, rot)
+    hf = tf(hip, rot, (20, 16)); kn, an = ik(hf, (hf[0] + 40, hf[1] + 140))
+    b += leg(hf, kn, an, -14)
+    b += neck_collar(hip, rot)
+    b += head(hc, hr, "scared")
+    b += arm(SF, (SF[0] + 76, SF[1] - 8), (SF[0] + 126, SF[1] - 58), "open")
+    return svg(b, "Operator CNC - opada")
+
+
+def pose_land():
+    """Lądowanie: przysiad, kolana do przodu, ręce do przodu dla równowagi."""
+    hip, rot, hr = (194, 436), 24, 20
+    SB, SF = tf(hip, rot, (-14, -114)), tf(hip, rot, (30, -110))
+    hc = anchor(hip, rot, hr)
+    b = shadow(215, 110)
+    b += arm(SB, (SB[0] + 58, SB[1] + 40), (SB[0] + 112, SB[1] + 34), "fist")
+    hb = tf(hip, rot, (-14, 18)); kn, an = ik(hb, (hb[0] - 30, GROUND))
+    b += leg(hb, kn, an, 0)
+    b += torso(hip, rot)
+    hf = tf(hip, rot, (20, 16)); kn, an = ik(hf, (hf[0] + 40, GROUND))
+    b += leg(hf, kn, an, 0)
+    b += neck_collar(hip, rot)
+    b += head(hc, hr, "angry")
+    b += arm(SF, (SF[0] + 66, SF[1] + 26), (SF[0] + 120, SF[1] + 6), "fist")
+    return svg(b, "Operator CNC - ląduje")
+
+
+RUN_N = 8
+RUN_NAMES = ["biegnie"] + [f"biegnie{i}" for i in range(2, RUN_N + 1)]
+
+
+def poses():
+    """Wszystkie pozy operatora: nazwa -> funkcja."""
+    out = {"stoi": pose_stand}
+    for i, n in enumerate(RUN_NAMES):
+        out[n] = (lambda i=i: pose_run_phase(i / RUN_N, f"Operator CNC - biegnie (klatka {i + 1})"))
+    out.update({"skacze": pose_jump, "skacze_w": pose_jump_up, "skacze_o": pose_jump_down, "laduje": pose_land,
+                "pali": lambda: pose_treat("pali"), "pije": lambda: pose_treat("pije"),
+                "myje": pose_wash, "spi": pose_sleep})
+    return out
+
+
+def write_all(prefix="", names=None, replace=None):
+    ps = poses()
+    for name in (names or ps):
+        _LAST[0] = None
+        body = ps[name]()
+        if replace:
+            body = body.replace("Operator CNC", replace)
+        with open(os.path.join(OUT, f"{prefix}{name}.svg"), "w", encoding="utf-8") as f:
+            f.write(body)
+        if _LAST[0] and not prefix:
+            ANCH[name] = _LAST[0]
+    if not prefix:
+        import json
+        with open(os.path.join(OUT, "kotwice.json"), "w", encoding="utf-8") as f:
+            json.dump(ANCH, f, indent=1)
+
+
 if __name__ == "__main__":
-    for name, fn in (("stoi", pose_stand), ("biegnie", pose_run), ("biegnie2", pose_run2), ("biegnie3", pose_run3), ("biegnie4", pose_run4), ("skacze", pose_jump),
-                     ("pali", lambda: pose_treat("pali")), ("pije", lambda: pose_treat("pije")),
-                     ("myje", pose_wash), ("spi", pose_sleep)):
-        with open(os.path.join(OUT, f"{name}.svg"), "w", encoding="utf-8") as f:
-            f.write(fn())
-        print("zapisano", name + ".svg")
+    write_all()
+    print("zapisano pozy operatora i kotwice.json")

@@ -39,16 +39,21 @@
   const NICE_TEXTS = ['ŁADNIE DZIŚ WYGLĄDASZ!', 'WZOROWY OPERATOR!', 'OKULARY SĄ? BRAWO!', 'UWAŻAJ NA SIEBIE, ZŁOTKO!',
     'TAK TRZYMAĆ!', 'PRZYNIOSŁAM CI DROŻDZÓWKĘ!', 'ALE TU CZYSTO!'];
   // punkty medalu na obrazkach operatora: [lewa wstążka x,y, prawa x,y, medal x,y]
-  const MEDAL = { stoi: [194, 254, 230, 256, 210, 309], biegnie: [228, 262, 263, 272, 233, 319],
-    biegnie2: [224, 249, 258, 257, 230, 306],
-    biegnie3: [228, 262, 263, 272, 233, 319], biegnie4: [224, 249, 258, 257, 230, 306], skacze: [184, 203, 220, 200, 208, 255], pali: [189, 254, 225, 255, 207, 309],
-    pije: [189, 254, 225, 255, 207, 309], myje: [175, 254, 211, 253, 197, 308], spi: [306, 179, 306, 143, 360, 159] };
+  // generowane z postac/kotwice.json (python3 postac/generuj.py)
+  const MEDAL = {
+    stoi: [194, 254, 230, 256, 210, 309], biegnie: [221, 251, 256, 259, 229, 308], biegnie2: [226, 257, 261, 266, 232, 314],
+    biegnie3: [231, 264, 266, 274, 235, 321], biegnie4: [226, 257, 261, 266, 232, 314], biegnie5: [221, 251, 256, 259, 229, 308],
+    biegnie6: [226, 257, 261, 266, 232, 314], biegnie7: [231, 264, 266, 274, 235, 321], biegnie8: [226, 257, 261, 266, 232, 314],
+    skacze: [185, 203, 221, 200, 208, 255], skacze_w: [212, 209, 247, 213, 224, 265], skacze_o: [180, 215, 216, 211, 205, 267],
+    laduje: [245, 308, 278, 322, 241, 365], pali: [189, 254, 225, 255, 207, 309], pije: [189, 254, 225, 255, 207, 309],
+    myje: [175, 254, 211, 253, 197, 308], spi: [306, 179, 306, 143, 360, 159] };
   const ITEM_S = 0.6, ITEM_Y = 372;         // skala i górna krawędź fant do złapania (tylko w skoku)
   const PHOTO_S = 0.55;
   const GLOW_PAD = 22;           // poświata przeszkód
   const BOSS_TIME = 2.6;         // ile sekund kierownik wystaje zza maszyny
   const LIVES = 3;
-  const RUN = ['biegnie', 'biegnie2', 'biegnie3', 'biegnie4'];   // 4 klatki biegu
+  const RUN = ['biegnie', 'biegnie2', 'biegnie3', 'biegnie4', 'biegnie5', 'biegnie6', 'biegnie7', 'biegnie8'];   // 8 klatek biegu
+  const runKey = a => RUN[Math.floor(a * 24) % RUN.length];          // ten sam rytm kroku co dawniej, 2x więcej klatek
   const PLAYER_X = 380;
   const COMBO = [[25, 3, 'MASZYNA LUDZKA!'], [10, 2, 'ROZPĘDZONY!']];   // od ilu pod rząd: mnożnik, okrzyk
   const DJ_TIME = 8;
@@ -60,9 +65,11 @@
   const SHIFT_LEN = 50;                     // zmiana = 8 h = 50 maszyn (9,6 min na maszynę)
   const SHIFT_MUL = 1.05;                   // każda kolejna zmiana o 5% szybsza
   // głowa operatora na obrazkach postaci (x, y, obrót) - do nakryć głowy z szafki
-  const HEADS = { stoi: [220.8, 185.8, 8], biegnie: [264.9, 199.4, 16], biegnie2: [258.0, 185.1, 14],
-    biegnie3: [264.9, 199.4, 16], biegnie4: [258.0, 185.1, 14], skacze: [195.3, 131.9, -6],
-    pali: [213.6, 184.8, 6], pije: [196.3, 185.4, -10], myje: [197.2, 183.8, 4], spi: [236.0, 161.0, -90] };
+  const HEADS = {
+    stoi: [220.8, 185.8, 8], biegnie: [257.1, 187.7, 16], biegnie2: [259.3, 193.7, 13], biegnie3: [261.4, 200, 10],
+    biegnie4: [259.3, 193.7, 13], biegnie5: [257.1, 187.7, 16], biegnie6: [259.3, 193.7, 13], biegnie7: [261.4, 200, 10],
+    biegnie8: [259.3, 193.7, 13], skacze: [195.3, 131.9, -6], skacze_w: [232.4, 141.1, 2], skacze_o: [185.9, 144.5, -10],
+    laduje: [285.6, 249.2, 20], pali: [213.6, 184.8, 6], pije: [196.3, 185.4, -10], myje: [197.2, 183.8, 4], spi: [236, 161, -90] };
   // szafka: [klucz grafiki, nazwa, warunek, sprawdzenie na najlepszych wynikach]
   const HATS = [['', 'BEZ CZAPKI', '', () => true],
     ['ui/glowa_czapka', 'CZAPKA CNC', 'wynik 30', b => b.score >= 30],
@@ -127,7 +134,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.30';
+  const VERSION = '026.12.31';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -1051,7 +1058,16 @@
     floorX = (floorX - dx) % W;
 
     // gracz
-    if (!stopNow) P.anim += dt * speed / 480;
+    if (!stopNow) {
+      const f0 = Math.floor(P.anim * 24);
+      P.anim += dt * speed / 480;
+      const f1 = Math.floor(P.anim * 24);
+      // pięta dotyka podłogi w klatce 1 (dalsza noga) i 5 (bliższa): mały obłoczek kurzu
+      if (f1 !== f0 && !P.air && state === 'play' && pauseT <= 0 && P.slide <= 0 && (f1 % 8 === 0 || f1 % 8 === 4)) {
+        const fx = P.x + ((f1 % 8 === 0) ? 52 : 86) * S;
+        for (let i = 0; i < 3; i++) particles.push({ x: fx + rnd(-8, 8), y: FEET_Y - 4, vx: rnd(-160, -60) - speed * 0.15, vy: rnd(-90, -30), r: rnd(2.5, 4.5), c: i % 2 ? '#d8d1c4' : '#e9e4da', life: rnd(0.22, 0.32), t: 0 });
+      }
+    }
     if (P.air) {
       P.vy += GRAV * dt; P.y += P.vy * dt;
       if (P.y >= FEET_Y) {
@@ -4572,10 +4588,10 @@
     }
     // Mietek z drugiej zmiany
     if (mietek) {
-      const M = mietek, mk = M.air ? 'postac/kolega_skacze' : 'postac/kolega_' + RUN[Math.floor(M.anim * 12) % 4];
+      const M = mietek, mk = M.air ? 'postac/kolega_skacze' : 'postac/kolega_' + runKey(M.anim);
       const lf = Math.min(1, (FEET_Y - M.y) / 260);
       ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.beginPath(); ctx.ellipse(M.x + 20, FEET_Y + 4, 62 * (1 - lf * 0.5), 10 * (1 - lf * 0.5), 0, 0, Math.PI * 2); ctx.fill();
-      const mox = M.x - 205 * S, moy = M.y - 574 * S + (M.air ? 0 : Math.abs(Math.sin(M.anim * 11)) * -5);
+      const mox = M.x - 205 * S, moy = M.y - 574 * S;
       draw(mk, mox, moy, S);
       if (MIETEK_HAT) { const hd = HEADS[mk.replace('postac/kolega_', '')] || HEADS.stoi;
         ctx.save(); ctx.translate(mox + hd[0] * S, moy + hd[1] * S); ctx.rotate(hd[2] * Math.PI / 180);
@@ -4613,10 +4629,11 @@
     else if (pauseT > 0 && (pauseKind === 'foto' || pauseKind === 'medal' || pauseKind === 'fajrant' || pauseKind === 'oplatek' || pauseKind === 'rsp' || pauseKind === 'automat')) key = 'stoi';
     else if (pauseT > 0) key = pauseKind === 'myje' ? 'myje' : pauseKind === 'spi' ? 'spi'
       : (pauseKind === 'kawa' && PAUSE - pauseT > 1.05) ? 'stoi' : pauseKind === 'kawa' ? 'pije' : 'pali';
-    else if (P.air) key = 'skacze';
+    else if (P.air) key = P.vy < -JUMP_V * 0.35 ? 'skacze_w' : P.vy > JUMP_V * 0.35 ? 'skacze_o' : 'skacze';   // wybicie, szczyt, opadanie
     else if (P.doze > 0) key = 'stoi';
     else if (state === 'play' && ((holdStop && crossHoldMode()) || bumpT > 0)) key = 'stoi';
-    else key = RUN[Math.floor(P.anim * 12) % 4];
+    else if (state === 'play' && P.sq > 0.04) key = 'laduje';         // przysiad po lądowaniu
+    else key = runKey(P.anim);
     const slipPose = state === 'play' && !P.air && pauseT <= 0 && P.slide <= 0 && P.doze <= 0 && (P.slipA > 0 || P.skid > 60);
     if (slipPose) key = 'skacze';     // poślizg: ręce w górę, przerażona mina
     const sliding = state === 'play' && P.slide > 0 && !P.air && pauseT <= 0;
@@ -4624,7 +4641,7 @@
     const pose = key; key = dressed(PK() + key);
     const blink = P.inv > 0 && pauseT <= 0 && Math.floor(P.inv * 12) % 2 === 0;
     if (!blink || state !== 'play') {
-      const bobY = (!P.air && state === 'play' && pauseT <= 0 && !slipPose) ? Math.abs(Math.sin(P.anim * 6 * Math.PI)) * -6 : 0;
+      const bobY = 0;      // podskok biodra jest już w klatkach biegu
       // kierownik przechodzi ZA operatorem, żeby klepnąć go po plecach
       if (pauseT > 0 && pauseKind === 'medal') drawBossMedal(t, true);
       let ox, oy;
@@ -4634,8 +4651,8 @@
       // przysiad po lądowaniu / rozciągnięcie przy wybiciu (squash & stretch)
       let sqy = 1;
       if (state === 'play' && pauseT <= 0 && pose !== 'spi') {
-        if (P.sq > 0 && !P.air) sqy = 1 - 0.17 * (P.sq / 0.16);
-        else if (P.air) sqy = 1 + Math.max(0.12 * (P.st / 0.16), Math.min(0.07, Math.abs(P.vy) / JUMP_V * 0.07));
+        if (P.sq > 0 && !P.air) sqy = 1 - 0.06 * (P.sq / 0.16);
+        else if (P.air) sqy = 1 + Math.max(0.07 * (P.st / 0.16), Math.min(0.04, Math.abs(P.vy) / JUMP_V * 0.04));
       }
       const squash = Math.abs(sqy - 1) > 0.003;
       if (squash) { ctx.save(); ctx.translate(P.x, P.y); ctx.scale(2 - sqy, sqy); ctx.translate(-P.x, -P.y); }
@@ -4652,7 +4669,9 @@
         const k = Math.min(1, (SLIDE_TIME - P.slide) / 0.08, P.slide / 0.08);
         ctx.save(); ctx.translate(P.x + 30, P.y - 30 * k); ctx.rotate(-1.2 * k); ctx.translate(-(P.x + 30), -P.y); oy -= bobY;
       }
+      if (state === 'play' && pauseT <= 0 && RUN.includes(pose) && !sliding) drawSpeedLines(ox, oy, t);
       draw(key, ox, oy, S);
+      drawBlink(pose, ox, oy, S, t);
       drawHat(pose, ox, oy, S);
       if (nvgT > 0) drawHeadItem('ui/glowa_nvg', pose, ox, oy, S);
       drawChest(pose, ox, oy, S);
@@ -5164,6 +5183,39 @@
     ctx.moveTo(W / 2, H / 2 - 40); ctx.lineTo(W / 2, H / 2 - 12); ctx.moveTo(W / 2, H / 2 + 12); ctx.lineTo(W / 2, H / 2 + 40); ctx.stroke();
     ctx.restore();
   }
+  // kreski prędkości za biegnącym operatorem (dawniej wklejone w obrazek) - im szybciej, tym wyraźniejsze
+  const SPEED_LINES = [[40, 250, 110], [20, 300, 120], [50, 360, 90], [10, 420, 110], [60, 470, 70]];
+  function drawSpeedLines(ox, oy, t) {
+    const k = Math.max(0.55, Math.min(1, (speed - 420) / 520));
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 4 * S;
+    SPEED_LINES.forEach(([x, y, l], i) => {
+      const ph = (t * (2.2 + k * 2.5) + i * 0.37) % 1;
+      ctx.strokeStyle = `rgba(27,23,20,${(0.75 * k * (1 - ph)).toFixed(3)})`;
+      const x0 = ox + (x + 30 - ph * 70) * S, len = l * (0.6 + 0.5 * k) * S;
+      ctx.beginPath(); ctx.moveTo(x0, oy + y * S); ctx.lineTo(x0 + len, oy + y * S); ctx.stroke();
+    });
+    ctx.restore();
+  }
+  // mruganie: powieki rysowane na obrazku postaci (co kilka sekund, na 0,12 s)
+  let blinkAt = 2.5, blinkHold = 0;
+  const BLINK_EYES = [[16, -18, 13, 14], [44, -16, 11, 13]];
+  function drawBlink(pose, ox, oy, k, t) {
+    if (t > blinkAt + 0.12) { blinkAt = t + rnd(2.2, 5.5); if (Math.random() < 0.2) blinkHold = t + 0.32; }
+    const shut = (t >= blinkAt && t < blinkAt + 0.12) || (t >= blinkHold - 0.12 && t < blinkHold);
+    if (!shut || !(pose === 'stoi' || pose === 'laduje' || RUN.includes(pose))) return;
+    const hd = HEADS[pose]; if (!hd) return;
+    const hot = klima && klima.kind === 'goraco' && klimaK > 0.4;
+    ctx.save(); ctx.translate(ox + hd[0] * k, oy + hd[1] * k); ctx.rotate(hd[2] * Math.PI / 180); ctx.scale(k, k);
+    ctx.fillStyle = hot ? '#f59d84' : '#f0b98f';
+    for (const [x, y, rx, ry] of BLINK_EYES) { ctx.beginPath(); ctx.ellipse(x, y, rx + 2, ry + 2, 0, 0, Math.PI * 2); ctx.fill(); }
+    ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
+    for (const [x, y, rx] of BLINK_EYES) { ctx.beginPath(); ctx.moveTo(x - rx, y + 1); ctx.quadraticCurveTo(x, y + 8, x + rx, y + 1); ctx.stroke(); }
+    if (pose !== 'stoi') {     // brwi wracają na wierzch (zła mina w biegu)
+      ctx.strokeStyle = female ? '#b8902e' : '#3e3127'; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(0, -36); ctx.lineTo(30, -22); ctx.moveTo(34, -22); ctx.lineTo(60, -36); ctx.stroke();
+    }
+    ctx.restore();
+  }
   function drawHat(pose, ox, oy, k, idx) {
     const i = idx === undefined ? hat : idx;
     if (!i || !hatOk(i)) return;
@@ -5422,7 +5474,7 @@
       const ph = (t * 0.8) % 1, air = ph < 0.55, h = air ? Math.sin(ph / 0.55 * Math.PI) * 58 : 0;
       floor(70, 220);
       ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(-30, 72, 34 - h * 0.25, 6, 0, 0, Math.PI * 2); ctx.fill();
-      fig(air ? 'postac/skacze' : 'postac/' + RUN[Math.floor(t * 10) % 4], -30, 70 - h, 0.24);
+      fig(air ? 'postac/skacze' : 'postac/' + runKey(t * 0.84), -30, 70 - h, 0.24);
       const tp = (t * 0.8 + 0.45) % 1;
       ctx.strokeStyle = `rgba(255,255,255,${1 - tp})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(78, -30, 10 + tp * 34, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = '#f0b98f'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 3;
@@ -5612,7 +5664,7 @@
     ctx.save(); rrect(x + 244, y + 4, w - 250, h - 8, 18); ctx.clip();
     for (const f of liveFig) {
       const pre = f.k ? 'postac/k_' : 'postac/', k = 0.165;
-      const key = f.walk ? pre + RUN[Math.floor(f.t * 12) % 4] : pre + 'stoi';
+      const key = f.walk ? pre + runKey(f.t) : pre + 'stoi';
       const a = IMG[key], bob = f.walk ? 0 : Math.abs(Math.sin(t * 2.2 + f.x * 0.05)) * -3;
       ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(f.x, floorY, 22, 5, 0, 0, Math.PI * 2); ctx.fill();
       ctx.save(); ctx.translate(f.x, floorY + bob); if (f.walk && f.tx < f.x) ctx.scale(-1, 1);

@@ -433,23 +433,17 @@ if __name__ == "__main__":
         f.write(zasluzony())
     print("zapisano ../tlo/zasluzony.svg")
 
-    POSES = {"stoi": g.pose_stand, "biegnie": g.pose_run, "biegnie2": g.pose_run2, "biegnie3": g.pose_run3, "biegnie4": g.pose_run4, "skacze": g.pose_jump,
-             "pali": lambda: g.pose_treat("pali"), "pije": lambda: g.pose_treat("pije"),
-             "myje": g.pose_wash, "spi": g.pose_sleep}
+    POSES = g.poses()
     # operatorka: blond kucyk, bez zarostu i bez czerwonego nochala
     g.FEMALE, g.HAIR = True, "#b8902e"
-    for name, fn in POSES.items():
-        with open(os.path.join(OUT, f"k_{name}.svg"), "w", encoding="utf-8") as f:
-            f.write(fn().replace("Operator CNC", "Operatorka CNC"))
+    g.write_all("k_", replace="Operatorka CNC")
     with open(os.path.join(OUT, "..", "tlo", "zasluzona.svg"), "w", encoding="utf-8") as f:
         f.write(zasluzony("k_stoi.svg").replace("ZASŁUŻONY", "ZASŁUŻONA"))
     print("zapisano k_*.svg i ../tlo/zasluzona.svg")
     # kolega z drugiej zmiany: rudy, z wąsem, w niebieskim kombinezonie
     g.FEMALE, g.MUSTACHE, g.HAIR = False, True, "#a8582c"
     g.SHIRT, g.PANTS, g.NOSE = "#5b8fd6", "#3a5f9e", "#e88a70"
-    for name in ("biegnie", "biegnie2", "biegnie3", "biegnie4", "skacze"):
-        with open(os.path.join(OUT, f"kolega_{name}.svg"), "w", encoding="utf-8") as f:
-            f.write(POSES[name]().replace("Operator CNC", "Kolega z drugiej zmiany"))
+    g.write_all("kolega_", names=g.RUN_NAMES + ["skacze"], replace="Kolega z drugiej zmiany")
     for fr in (0, 1):
         with open(os.path.join(OUT, f"kolega_niesie{fr + 1}.svg"), "w", encoding="utf-8") as f:
             f.write(g.pose_carry(fr))
