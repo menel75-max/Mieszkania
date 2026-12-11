@@ -134,7 +134,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.12.34';
+  const VERSION = '026.12.35';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -1626,12 +1626,14 @@
     if (sa.x < -320) { santa = null; santaNext = rnd(8, 13); }
   }
   function drawSanta() {
-    const sa = santa, k = S * 0.9, fy = MACH_BASE_Y + 34, a = IMG['postac/kierownik_lewo'], bob = pauseT > 0 ? 0 : Math.abs(Math.sin(sa.t * 8)) * -5;
+    const sa = santa, k = S * 0.9, fy = MACH_BASE_Y + 34, a = IMG['postac/kierownik_lewo'], rig = npcData('kierownik'), sph = sa.t * 8 / (2 * Math.PI);
+    const bob = pauseT > 0 ? 0 : rig ? 3 * Math.cos(4 * Math.PI * sph) * k : Math.abs(Math.sin(sa.t * 8)) * -5;
     const ox = sa.x - 235 * k, oy = fy - 590 * k + bob;
     ctx.fillStyle = '#9a6a35'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 5;            // worek na plecach
     ctx.beginPath(); ctx.ellipse(ox + 330 * k, oy + 300 * k, 78 * k, 96 * k, 0.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(ox + 300 * k, oy + 212 * k); ctx.lineTo(ox + 360 * k, oy + 222 * k); ctx.stroke();
-    ctx.drawImage(sprite('postac/kierownik_lewo', k), ox, oy, a.w * k, a.h * k);
+    if (rig) drawNpc('kierownik', sa.x, fy, k, true, sph, pauseT > 0 ? 0 : 1);
+    else ctx.drawImage(sprite('postac/kierownik_lewo', k), ox, oy, a.w * k, a.h * k);
     ctx.save(); ctx.translate(ox + 226 * k, oy + 172 * k); ctx.rotate(-0.12);
     ctx.drawImage(sprite('ui/glowa_mikolaj', k), -130 * k, -190 * k, 260 * k, 260 * k); ctx.restore();
     if (sa.t < 2.5 || Math.floor(sa.t / 1.6) % 3 === 0) outlined(sa.t < 2.5 ? 'MIKOŁAJ!' : 'HO HO HO!', sa.x, fy - 380, 28, '#ff6b5e');
@@ -3772,6 +3774,9 @@
       if (n.k === 'postac/kolega_niesie' && RIG_ON && kolegaOk() && RIG.walk) {
         ctx.translate(0, -bob);          // chód ma własne kołysanie
         drawRig(rigWalk(walk ? (c.t / 0.8 + n.d) % 1 : 0.15), -205 * k, -574 * k, k, RIG_KOLEGA);
+      } else if (fy === 590 && npcData(n.k.slice(7))) {
+        ctx.translate(0, -bob);
+        drawNpc(n.k.slice(7), 0, 0, k, false, (c.t * 7 + n.d) / (2 * Math.PI), walk ? 1 : 0);
       } else ctx.drawImage(sprite(key, k), -205 * k, -fy * k, a.w * k, a.h * k);
       ctx.restore();
       if (hitMe && ht < 2.2) {                      // gwiazdki krążące nad głową
@@ -4297,9 +4302,63 @@
     c.fillStyle = '#fff3b0'; c.beginPath(); c.arc(x - r * 0.3, y - r * 0.3, r * 0.3, 0, Math.PI * 2); c.fill();
     c.strokeStyle = '#b8860b'; c.lineWidth = Math.max(2, r * 0.15); c.beginPath(); c.arc(x, y, r * 0.6, 0, Math.PI * 2); c.stroke();
   }
-  // postać: stopy w (205,590) obrazka, flip = patrzy w lewo
-  function drawFigure(key, fx, fy, flip, bob) {
-    const a = IMG[key];
+  // ------------------------------------------------------------ szkielet postaci pobocznych (postac/npc_rig.py)
+  // tułów to obrazek bez nóg; nogi (udo, łydka, but) i tylna ręka liczone w locie - chód zamiast podskakującej wycinanki
+  const NPC = window.RIG_NPC || null;
+  function npcData(name) {
+    const d = NPC && RIG_ON && NPC.npc[name], pre = 'postac/npc_' + name + '_';
+    return d && IMG[pre + 'gora'] && IMG[pre + 'but0'] && IMG[pre + 'but1'] && (!d.back || IMG[pre + 'tyl']) ? d : null;
+  }
+  // stopa w fazie u (0..1): 60% podporu (sunie do tyłu), potem wymach z uniesieniem
+  function npcFoot(u) {
+    u = ((u % 1) + 1) % 1;
+    if (u < 0.6) return [1 - 2 * u / 0.6, 0, 0];
+    const v = (u - 0.6) / 0.4;
+    return [-Math.cos(Math.PI * v), -Math.sin(Math.PI * v), -12 * Math.sin(Math.PI * v) + 8 * Math.sin(2 * Math.PI * v)];
+  }
+  // ph: faza chodu (0..1 = dwa kroki), amp: 0 = stoi jak na obrazku, 1 = pełny krok
+  function drawNpc(name, fx, fy, k, flip, ph, amp) {
+    const d = NPC.npc[name], B = NPC.but, pre = 'postac/npc_' + name + '_', L = d.legs;
+    const piv = [(L[0].pts[0][0] + L[1].pts[0][0]) / 2, L[0].pts[0][1]];
+    const bob = amp * 3 * Math.cos(4 * Math.PI * ph), rot = amp * 1.2 * Math.sin(2 * Math.PI * ph) * Math.PI / 180;
+    const body = p => {           // punkt tułowia po kołysaniu (obrót wokół miednicy, przysiad)
+      const x = p[0] - piv[0], y = p[1] - piv[1], c = Math.cos(rot), sn = Math.sin(rot);
+      return [piv[0] + x * c - y * sn, piv[1] + x * sn + y * c + bob];
+    };
+    const lean = (L[0].pts[2][0] - L[0].pts[0][0] + L[1].pts[2][0] - L[1].pts[0][0]) / 2;
+    ctx.save(); ctx.translate(fx, fy); if (flip) ctx.scale(-1, 1); ctx.scale(k, k); ctx.translate(-205, -590);
+    L.forEach((Lg, i) => {
+      const [h0, k0, a0] = Lg.pts;
+      let pts, fr = 0;
+      if (amp <= 0) pts = [h0, k0, a0];
+      else {
+        const [sx, sy, r] = npcFoot(ph + i * 0.5), hip = body(h0);
+        const an = [a0[0] + (h0[0] + lean + sx * 24 - a0[0]) * amp, a0[1] + sy * 15 * amp];
+        const [kn, ak] = rIk(hip, an, Math.hypot(k0[0] - h0[0], k0[1] - h0[1]), Math.hypot(a0[0] - k0[0], a0[1] - k0[1]));
+        pts = [hip, kn, ak]; fr = r * amp;
+      }
+      rLimb(pts, Lg.col, Lg.ws);
+      if (Lg.crease) {
+        const a = rAng(pts[0], pts[1]) + Math.PI / 2, cx = pts[1][0] - 9 * Math.cos(a), cy = pts[1][1] - 9 * Math.sin(a);
+        ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.quadraticCurveTo(cx + 4, cy + 4, cx + 9, cy + 2); ctx.stroke();
+      }
+      ctx.save(); ctx.translate(pts[2][0], pts[2][1]); if (fr) ctx.rotate(fr * Math.PI / 180);
+      ctx.drawImage(sprite(pre + 'but' + i, k * 1.3), -B[0], -B[1], B[2], B[3]); ctx.restore();
+    });
+    ctx.translate(piv[0], piv[1] + bob); ctx.rotate(rot); ctx.translate(-piv[0], -piv[1]);
+    if (d.back) {                 // tylna ręka (z teczką) kołysze się do kroku przedniej nogi
+      const sh = d.back, an = -amp * 12 * Math.cos(2 * Math.PI * (ph - 0.5)) * Math.PI / 180;
+      ctx.save(); ctx.translate(sh[0], sh[1]); ctx.rotate(an); ctx.translate(-sh[0], -sh[1]);
+      ctx.drawImage(sprite(pre + 'tyl', k), 0, 0, 440, 600); ctx.restore();
+    }
+    ctx.drawImage(sprite(pre + 'gora', k), 0, 0, 440, 600);
+    ctx.restore();
+  }
+  // postać: stopy w (205,590) obrazka, flip = patrzy w lewo; ph = faza chodu (bez niej stoi)
+  function drawFigure(key, fx, fy, flip, bob, ph) {
+    const a = IMG[key], nm = key.slice(7);
+    if (npcData(nm)) { drawNpc(nm, fx, fy + (ph === undefined ? bob || 0 : 0), S, flip, ph || 0, ph === undefined ? 0 : 1); return; }
     ctx.save(); ctx.translate(fx, fy + (bob || 0)); if (flip) ctx.scale(-1, 1);
     ctx.drawImage(sprite(key, S), -205 * S, -590 * S, a.w * S, a.h * S);
     ctx.restore();
@@ -4317,7 +4376,7 @@
     else { x = lerpN(back, -300, (el - 3.8) / 1.2); flip = true; bob = walk; phase = 'out'; }
     const isBehind = phase === 'pass' || phase === 'pat' || phase === 'out';
     if (isBehind !== behind) return;
-    drawFigure('postac/kierownik_dobry', x, FEET_Y, flip, bob);
+    drawFigure('postac/kierownik_dobry', x, FEET_Y, flip, bob, phase === 'in' || phase === 'pass' || phase === 'out' ? el / 0.7 : undefined);
     // medal w dłoni, potem leci na pierś operatora
     const hx = x + (flip ? -1 : 1) * (352 - 205) * S, hy = FEET_Y + bob + (288 - 590) * S;
     if (phase === 'in') medalDisc(hx, hy + 6, 13);
@@ -4331,11 +4390,11 @@
   function drawPhotographer(t) {
     const el = DUR.foto - pauseT, walk = Math.abs(Math.sin(el * 9)) * -8;
     const stand = P.x + 380;
-    let x, flip = true, bob = 0;
-    if (el < 1.2) { x = lerpN(W + 160, stand, el / 1.2); bob = walk; }
+    let x, flip = true, bob = 0, ph;
+    if (el < 1.2) { x = lerpN(W + 160, stand, el / 1.2); bob = walk; ph = el / 0.7; }
     else if (el < 4.2) x = stand;
-    else { x = lerpN(stand, W + 200, (el - 4.2) / 0.8); flip = false; bob = walk; }
-    drawFigure('postac/fotograf', x, FEET_Y, flip, bob);
+    else { x = lerpN(stand, W + 200, (el - 4.2) / 0.8); flip = false; bob = walk; ph = el / 0.7; }
+    drawFigure('postac/fotograf', x, FEET_Y, flip, bob, ph);
   }
   // portret pokazany na chwilę na środku, potem leci na ścianę
   function drawFotoShow() {
@@ -4617,7 +4676,7 @@
       let ax = spot, flip = false;
       if (el < 1.2) ax = lerpN(-220, spot, el / 1.2);
       else if (el > AUDIT_TIME) { ax = lerpN(spot, -260, (el - AUDIT_TIME) / 1.2); flip = true; }
-      drawFigure('postac/audytor', ax, FEET_Y, flip, pauseT > 0 ? 0 : walk);
+      drawFigure('postac/audytor', ax, FEET_Y, flip, pauseT > 0 ? 0 : walk, pauseT > 0 ? undefined : el / 0.7);
       if (el > 1.2 && el < AUDIT_TIME && Math.floor(el * 1.5) % 4 === 0) outlined('*notuje*', ax + 40, FEET_Y - 345, 24, '#d8d4cc');
     }
 
@@ -4764,8 +4823,9 @@
     const base = lerpN(-700, P.x + 140, enter) + leave * 1500;
     const crew = [['postac/audytor', -330], ['postac/kierownik', -170], ['postac/prezes', 0]];
     for (const [key, off] of crew) {
-      const a = IMG[key], bob = pauseT > 0 ? 0 : Math.abs(Math.sin(el * 8 + off)) * -5;
-      ctx.drawImage(sprite(key, k), base + off - 205 * k, fy - 590 * k + bob, a.w * k, a.h * k);
+      const a = IMG[key], bob = pauseT > 0 ? 0 : Math.abs(Math.sin(el * 8 + off)) * -5, nm = key.slice(7);
+      if (npcData(nm)) drawNpc(nm, base + off, fy, k, false, (el * 8 + off) / (2 * Math.PI), pauseT > 0 || (enter >= 1 && !leave) ? 0 : 1);
+      else ctx.drawImage(sprite(key, k), base + off - 205 * k, fy - 590 * k + bob, a.w * k, a.h * k);
     }
     if (el > 2 && el < PREZ_TIME && Math.floor(el / 2.5) % 2 === 1)
       outlined(prez.bad ? '*marszczy brwi*' : '*kiwa głową*', base + 30, fy - 330, 24, prez.bad ? '#ff9a8a' : '#d8d4cc');
@@ -4941,7 +5001,7 @@
   function drawOplatek(t) {
     const el = DUR.oplatek - pauseT, enter = easeOut(el / 1.2), leave = Math.max(0, (0.9 - pauseT) / 0.9);
     const x = lerpN(W + 220, P.x + 270, enter) + leave * 1300, walk = (el < 1.2 || leave > 0) ? Math.abs(Math.sin(el * 9)) * -6 : 0;
-    drawFigure('postac/prezes', x, FEET_Y, true, walk);
+    drawFigure('postac/prezes', x, FEET_Y, true, walk, walk ? el / 0.7 : undefined);
     const wafer = (cx, cy, w, h, rot) => {
       ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot);
       ctx.fillStyle = '#fbf6e6'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 3; ctx.fillRect(-w / 2, -h / 2, w, h); ctx.strokeRect(-w / 2, -h / 2, w, h);

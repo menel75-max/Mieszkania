@@ -36,14 +36,16 @@ def svg(body, title, w=440, h=600):
 
 
 # ---------------------------------------------------------------- Grażyna
-def g_leg(hip, knee, ankle):
-    s = g.limb([hip, knee, ankle], TROUSERS, 36)
-    x, y = ankle
+def g_shoe(x, y):
     # czarne czółenka na małym obcasie
-    s += (f'<path d="M {x-18},{y+4} C {x-18},{y-10} {x+26},{y-10} {x+40},{y+8} L {x+38},{y+18} L {x-16},{y+18} Z" '
-          f'fill="{INK}" stroke="{INK}" stroke-width="{W-2}" stroke-linejoin="round"/>'
-          f'<path d="M {x-16},{y+18} L {x-14},{y+30} L {x-6},{y+30} L {x-4},{y+18} Z" fill="{INK}"/>')
-    return s
+    return (f'<path d="M {x-18},{y+4} C {x-18},{y-10} {x+26},{y-10} {x+40},{y+8} L {x+38},{y+18} L {x-16},{y+18} Z" '
+            f'fill="{INK}" stroke="{INK}" stroke-width="{W-2}" stroke-linejoin="round"/>'
+            f'<path d="M {x-16},{y+18} L {x-14},{y+30} L {x-6},{y+30} L {x-4},{y+18} Z" fill="{INK}"/>')
+
+
+def g_leg(hip, knee, ankle):
+    s = g.limb([hip, knee, ankle], TROUSERS, 36) + g_shoe(*ankle)
+    return g.npc_leg(s, [hip, knee, ankle], TROUSERS, [36] * 3, g_shoe(0, 0))
 
 
 def g_arm(shoulder, elbow, hand, kind):
@@ -151,8 +153,8 @@ def grazyna(mood):
 def fotograf():
     VEST = "#8f8a5a"
     b = ""
-    b += g.leg((178, 410), (170, 492), (166, 560), 0).replace(g.PANTS, "#3b4f75")
-    b += g.leg((218, 410), (232, 492), (240, 560), 0).replace(g.PANTS, "#3b4f75")
+    b += g.npc_leg(g.leg((178, 410), (170, 492), (166, 560), 0), [(178, 410), (170, 492), (166, 560)], g.PANTS, [42, 35, 30], g.slipper((0, 0), 0), True).replace(g.PANTS, "#3b4f75")
+    b += g.npc_leg(g.leg((218, 410), (232, 492), (240, 560), 0), [(218, 410), (232, 492), (240, 560)], g.PANTS, [42, 35, 30], g.slipper((0, 0), 0), True).replace(g.PANTS, "#3b4f75")
     # tułów: koszula + kamizelka z kieszeniami
     b += path_("M 150,262 C 176,248 236,248 258,262 C 266,320 262,380 256,420 L 150,420 C 144,380 142,320 150,262 Z", "#e9e2d0")
     b += path_("M 150,262 L 182,256 L 196,420 L 150,420 C 144,380 142,320 150,262 Z", VEST)
@@ -217,13 +219,14 @@ def audytor():
     b = ""
     def shoe(x, y):
         return path_(f"M {x-18},{y+2} C {x-18},{y-12} {x+30},{y-10} {x+44},{y+6} L {x+44},{y+18} L {x-18},{y+18} Z", "#1c1c1c", W - 1)
-    b += g.limb([(176, 410), (168, 488), (164, 552)], SUIT_D, 36) + shoe(164, 552)
-    b += g.limb([(220, 410), (236, 488), (244, 552)], SUIT, 36) + shoe(244, 552)
+    b += g.npc_leg(g.limb([(176, 410), (168, 488), (164, 552)], SUIT_D, 36) + shoe(164, 552), [(176, 410), (168, 488), (164, 552)], SUIT_D, [36] * 3, shoe(0, 0))
+    b += g.npc_leg(g.limb([(220, 410), (236, 488), (244, 552)], SUIT, 36) + shoe(244, 552), [(220, 410), (236, 488), (244, 552)], SUIT, [36] * 3, shoe(0, 0))
     # teczka w tylnej ręce
-    b += path_("M 108,388 L 176,388 L 176,440 L 108,440 Z", "#6b3e1f")
-    b += path_("M 128,388 C 128,370 156,370 156,388", "none", 5)
-    b += f'<rect x="138" y="404" width="10" height="8" fill="#d8a92c" stroke="{INK}" stroke-width="2"/>'
-    b += g.arm((160, 272), (150, 330), (150, 382), "fist").replace(g.SHIRT, SUIT_D)
+    t = path_("M 108,388 L 176,388 L 176,440 L 108,440 Z", "#6b3e1f")
+    t += path_("M 128,388 C 128,370 156,370 156,388", "none", 5)
+    t += f'<rect x="138" y="404" width="10" height="8" fill="#d8a92c" stroke="{INK}" stroke-width="2"/>'
+    t += g.arm((160, 272), (150, 330), (150, 382), "fist").replace(g.SHIRT, SUIT_D)
+    b += g.npc_back(t, (160, 272))
     # marynarka, koszula, krawat
     b += path_("M 148,262 C 172,248 236,248 258,262 C 268,320 264,384 260,424 L 146,424 C 140,384 140,320 148,262 Z", SUIT)
     b += path_("M 186,254 L 206,300 L 226,254 Z", SHIRT, W - 1)
@@ -266,9 +269,9 @@ def prezes():
     b = ""
     def shoe(x, y):
         return path_(f"M {x-18},{y+2} C {x-18},{y-12} {x+30},{y-10} {x+44},{y+6} L {x+44},{y+18} L {x-18},{y+18} Z", "#3a2416", W - 1)
-    b += g.limb([(172, 410), (166, 488), (164, 552)], SUIT_D, 40) + shoe(164, 552)
-    b += g.limb([(224, 410), (238, 488), (244, 552)], SUIT, 40) + shoe(244, 552)
-    b += g.arm((152, 272), (136, 334), (150, 388), "fist").replace(g.SHIRT, SUIT_D)
+    b += g.npc_leg(g.limb([(172, 410), (166, 488), (164, 552)], SUIT_D, 40) + shoe(164, 552), [(172, 410), (166, 488), (164, 552)], SUIT_D, [40] * 3, shoe(0, 0))
+    b += g.npc_leg(g.limb([(224, 410), (238, 488), (244, 552)], SUIT, 40) + shoe(244, 552), [(224, 410), (238, 488), (244, 552)], SUIT, [40] * 3, shoe(0, 0))
+    b += g.npc_back(g.arm((152, 272), (136, 334), (150, 388), "fist").replace(g.SHIRT, SUIT_D), (152, 272))
     # marynarka na wielkim brzuchu
     b += path_("M 146,258 C 176,246 236,246 262,258 C 300,300 306,380 268,428 L 142,428 C 128,380 132,300 146,258 Z", SUIT)
     b += path_("M 186,252 L 208,306 L 230,252 Z", SHIRT, W - 1)

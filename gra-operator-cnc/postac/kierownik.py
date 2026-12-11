@@ -55,14 +55,16 @@ def sleeve_arm(shoulder, elbow, hand, kind):
     return s
 
 
+def shoe(x, y):
+    return (f'<path d="M {x-24},{y+2} C {x-24},{y-14} {x+20},{y-16} {x+46},{y+4} C {x+56},{y+12} '
+            f'{x+50},{y+22} {x+36},{y+22} L {x-20},{y+22} C {x-28},{y+22} {x-28},{y+10} {x-24},{y+2} Z" '
+            f'fill="{SHOE}" stroke="{INK}" stroke-width="{W}" stroke-linejoin="round"/>'
+            f'<path d="M {x+6},{y-6} q 8,6 18,4" fill="none" stroke="#8a6040" stroke-width="3"/>')
+
+
 def leg(hip, knee, ankle):
-    s = limb([hip, knee, ankle], TROUSERS, 40)
-    x, y = ankle
-    s += (f'<path d="M {x-24},{y+2} C {x-24},{y-14} {x+20},{y-16} {x+46},{y+4} C {x+56},{y+12} '
-          f'{x+50},{y+22} {x+36},{y+22} L {x-20},{y+22} C {x-28},{y+22} {x-28},{y+10} {x-24},{y+2} Z" '
-          f'fill="{SHOE}" stroke="{INK}" stroke-width="{W}" stroke-linejoin="round"/>'
-          f'<path d="M {x+6},{y-6} q 8,6 18,4" fill="none" stroke="#8a6040" stroke-width="3"/>')
-    return s
+    s = limb([hip, knee, ankle], TROUSERS, 40) + shoe(*ankle)
+    return g.npc_leg(s, [hip, knee, ankle], TROUSERS, [40] * 3, shoe(0, 0))
 
 
 def torso(hip):

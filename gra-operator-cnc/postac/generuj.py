@@ -36,6 +36,7 @@ def pts(points):
     return " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
 
 
+MARK = False           # True: npc_rig.py wycina nogi i tylną rękę postaci pobocznych (znaczniki w komentarzach)
 SHADE = True           # cieniowanie (cień i blask jako półprzezroczysta czerń/biel - działa z każdym kolorem z szafki)
 _CID = [0]
 
@@ -106,6 +107,20 @@ def limb(points, color, width, outline=W, widths=None):
               f'<path d="{d2}" fill="none" stroke="#fff" stroke-opacity=".32" stroke-width="{min(ws)*0.12:.1f}" '
               f'stroke-linecap="round" stroke-linejoin="round"/>')
     return s
+
+
+def npc_leg(s, pts, color, ws, shoe0, crease=False):
+    """Noga postaci pobocznej. s: gotowy SVG nogi (bez zmian, gdy MARK wyłączone), shoe0: but w punkcie (0,0) = kostka."""
+    if not MARK:
+        return s
+    import json
+    spec = json.dumps({"pts": [list(p) for p in pts], "col": color, "ws": list(ws), "crease": crease})
+    return f"<!--noga {spec}-->{s}<!--but-->{shoe0}<!--/noga-->"
+
+
+def npc_back(s, sh):
+    """Tylna ręka postaci pobocznej (kołysze się przy chodzie wokół barku sh)."""
+    return f'<!--tyl {{"sh": [{sh[0]}, {sh[1]}]}}-->{s}<!--/tyl-->' if MARK else s
 
 
 def lerp(a, b, t):

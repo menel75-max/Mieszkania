@@ -41,4 +41,7 @@ with open(out, "w", encoding="utf-8") as f:
     # pozy i części animacji szkieletowej (z postac/generuj.py)
     with open(os.path.join(ROOT, "postac", "rig.json"), encoding="utf-8") as r:
         f.write("window.RIG_DANE = " + r.read().strip() + ";\n")
+    # szkielet postaci pobocznych (z postac/npc_rig.py)
+    with open(os.path.join(ROOT, "postac", "npc.json"), encoding="utf-8") as r:
+        f.write("window.RIG_NPC = " + r.read().strip() + ";\n")
 print(f"zapisano zasoby.js ({len(assets)} grafik, {os.path.getsize(out)//1024} KB)")
