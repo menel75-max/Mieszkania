@@ -134,7 +134,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.13.1';
+  const VERSION = '026.13.2';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -4178,8 +4178,8 @@
   const MIR_RUN = 18;                 // ile trwa bieg w lustrzanym odbiciu
   const shown = () => MIR ? Math.max(0, Math.ceil(MIRROR_AT * (1 - mirT / MIR_RUN))) : score;
   const outfitOf = v => OUTFIT_AT.filter(a => v >= a).length;
-  const OUTFIT_UP = ['', 'RĘKAWICE I GOGLE!', 'CZEPEK!', 'BIAŁY FARTUCH!', 'AWANS! MARYNARKA!', 'SPODNIE OD GARNITURU!'];
-  const OUTFIT_DOWN = ['', 'ODDAJE RĘKAWICE I GOGLE', 'ODDAJE CZEPEK', 'ZDEJMUJE FARTUCH', 'Z POWROTEM FARTUCH', 'ODDAJE SPODNIE OD GARNITURU'];
+  const OUTFIT_UP = ['', 'OKULARY OCHRONNE!', 'RĘKAWICE!', 'BIAŁY FARTUCH!', 'AWANS! MARYNARKA!', 'SPODNIE OD GARNITURU!'];
+  const OUTFIT_DOWN = ['', 'ODDAJE OKULARY', 'ODDAJE RĘKAWICE', 'ZDEJMUJE FARTUCH', 'Z POWROTEM FARTUCH', 'ODDAJE SPODNIE OD GARNITURU'];
   function setOutfit(lv) {
     const from = outfit, up = lv > from;
     if (lv === from) return;
@@ -5058,7 +5058,7 @@
       const rj = rigPose(pose, t, sliding), rp = rj ? 'rig' : pose;     // animacja szkieletowa (albo obrazek pozy specjalnej)
       if (rj) { drawRig(rj, ox, oy, S); R.lastJ = rj; R.lastO = [ox, oy]; } else { draw(key, ox, oy, S); R.lastJ = null; }
       drawBlink(rp, ox, oy, S, t);
-      if (!(rj && outfit >= 2 && outfit <= 3)) drawHat(rp, ox, oy, S);       // czepek zamiast czapki
+      drawHat(rp, ox, oy, S);
       if (nvgT > 0) drawHeadItem('ui/glowa_nvg', rp, ox, oy, S);
       drawChest(rp, ox, oy, S);
       if (hasMedal) drawMedal(MEDAL[rp] || MEDAL.stoi, ox, oy);
@@ -5814,19 +5814,10 @@
     ctx.save(); ctx.translate(x, y); if (deg) ctx.rotate(deg * Math.PI / 180);
     ctx.drawImage(sprite(key, k * 1.3), -P_[0], -P_[1], P_[2], P_[3]); ctx.restore();
   }
-  // czepek i gogle ochronne (układ głowy: oczy ok. (16,-18) i (44,-16))
-  function rGear(hc, hr, ov) {
+  // okulary ochronne (układ głowy: oczy ok. (16,-18) i (44,-16))
+  function rGear(hc, hr) {
     ctx.save(); ctx.translate(hc[0], hc[1]); ctx.rotate(hr * Math.PI / 180);
     ctx.strokeStyle = '#1b1714'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    if (ov >= 2) {
-      ctx.fillStyle = '#dcefff'; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.moveTo(-70, -12); ctx.bezierCurveTo(-82, -120, 58, -150, 74, -52);
-      for (let i = 0; i <= 8; i++) { const u = i / 8, x = 74 - u * 144, y = -52 + u * 40; ctx.quadraticCurveTo(x + 9, y + 12, x - 9 * (i < 8), y + (i < 8 ? 5 : 0)); }
-      ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(27,23,20,0.35)';
-      for (const [a, b] of [[-30, -96], [8, -108], [42, -96]]) { ctx.beginPath(); ctx.arc(a, b, 10, 0.3, 2.6); ctx.stroke(); }
-      ctx.strokeStyle = '#1b1714';
-    }
     ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(-60, -26); ctx.lineTo(-4, -22); ctx.stroke();           // gumka gogli
     ctx.strokeStyle = '#2e8b3a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-60, -26); ctx.lineTo(-4, -22); ctx.stroke();
     ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 4.5; ctx.fillStyle = 'rgba(190,232,255,0.55)';
@@ -5836,7 +5827,7 @@
   }
   function drawRig(J, ox, oy, k, C) {
     const hot = !C && klima && klima.kind === 'goraco' && klimaK > 0.4, skin = hot ? '#f59d84' : '#f0b98f';
-    const ov = C ? 0 : outfit;          // kariera: 1 rękawice+gogle, 2 czepek, 3 fartuch, 4 marynarka, 5 spodnie od garnituru
+    const ov = C ? 0 : outfit;          // kariera: 1 okulary ochronne, 2 rękawice, 3 fartuch, 4 marynarka, 5 spodnie od garnituru
     const sh = C ? 0 : shirtNow(), shirt = C ? C.shirt : sh ? SHIRTS[sh][0] : '#f7f6f0', pants = C ? C.pants : ov >= 5 ? '#26324a' : '#eceef2', hip = J.hip, rot = J.rot;
     const plain = !!C, part = (n, x, y, d, pre) => rPart(n, x, y, d, k, pre, plain);
     const front = pr => pr && (pr.name === 'lanca' || pr.name === 'skrzynka');      // rekwizyt pod przednią ręką
@@ -5861,7 +5852,7 @@
       if (ov === 3) rLimb([s, el, rLerp2(el, hd, 0.78)], '#fbfbf8', [34, 31, 28]);          // rękaw fartucha
       if (ov >= 4) { rLimb([s, el, rLerp2(el, hd, 0.76)], '#26324a', [35, 32, 28]);         // rękaw marynarki + mankiet koszuli
         rLimb([rLerp2(el, hd, 0.76), rLerp2(el, hd, 0.84)], '#fbfbf8', [24, 24]); }
-      const glove = ov >= 1 && ov <= 3 && RIG.parts['rek_' + A.kind];
+      const glove = ov >= 2 && ov <= 3 && RIG.parts['rek_' + A.kind];
       part((glove ? 'rek_' : 'dlon_') + A.kind, hd[0], hd[1], g * 180 / Math.PI);
     };
     const leg = L => {
@@ -5882,7 +5873,7 @@
     part('szyja', hip[0], hip[1], rot);
     const nk = rTf(hip, rot, [12, -146]), ha = J.hr * Math.PI / 180, hc = [nk[0] + 62 * Math.sin(ha), nk[1] - 62 * Math.cos(ha)];
     part('glowa_' + J.mood, hc[0], hc[1], J.hr, C ? C.heads : female ? 'postac/k_rig_' : 'postac/rig_');
-    if (ov >= 1 && ov <= 3) rGear(hc, J.hr, ov);
+    if (ov >= 1 && ov <= 3) rGear(hc, J.hr);
     if (front(pr)) part(pr.name, pr.p[0], pr.p[1], pr.ang);
     arm(J.arms[1]);
     if (pr && !front(pr)) part(pr.name, pr.p[0], pr.p[1], pr.ang);
