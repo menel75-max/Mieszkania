@@ -71,6 +71,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const cities = args.includes('--all') || !args.length ? [...CITIES, ...AREAS].map((c) => cityBySlug(c.slug)) : args.map(cityBySlug).filter(Boolean);
   for (const c of cities) {
     const r = await ingestCity(c);
-    console.log(`[${c.slug}] ${r.offers} ofert → ${r.listings} unikalnych mieszkań`);
+    console.log(`[${c.slug}] ${r.offers} ofert → ${r.listings} unikalnych nieruchomości`);
   }
 }
