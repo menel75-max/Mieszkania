@@ -29,7 +29,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(14px + 
 .citybtn small{display:block;font-size:13px;color:var(--mut)}
 .citybtn b{font-size:32px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
 .citybtn b::after{content:" ▾";font-size:18px;color:var(--acc)}
-.total{font-size:13px;color:var(--mut);text-align:right;padding-bottom:6px}
+.total{font-size:13px;color:var(--mut);text-align:right;padding-bottom:6px;white-space:nowrap}
 .sorts{display:flex;gap:6px;overflow-x:auto;padding:10px 0 12px;scrollbar-width:none}
 .sorts button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:20px;padding:0 14px;height:38px;font-size:14px;cursor:pointer;white-space:nowrap}
 .sorts button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--onacc);font-weight:600}
@@ -119,10 +119,10 @@ h3{font-size:18px;margin:0 0 10px}
 .stab td{padding:10px 4px;border-bottom:1px solid var(--line);vertical-align:top}
 .stab td:nth-child(2){text-align:right;white-space:nowrap}
 .err{color:#c2410c;font-size:13px;overflow-wrap:anywhere}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--line);border-radius:12px;padding:4px;margin-top:10px}
-.tabs button{border:0;background:none;border-radius:9px;min-height:40px;font-size:15px;font-weight:600;color:var(--mut);cursor:pointer}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--line);border-radius:12px;padding:4px;margin-top:10px}
+.tabs button{border:0;background:none;border-radius:9px;min-height:40px;font-size:14px;padding:0 2px;white-space:nowrap;font-weight:600;color:var(--mut);cursor:pointer}
 .tabs button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
-.tabs .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:var(--acc);color:var(--onacc);font-size:12px;line-height:20px}
+.tabs .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:10px;background:var(--acc);color:var(--onacc);font-size:12px;line-height:20px}
 .tabs .cnt[hidden]{display:none}
 .card{position:relative}
 .fav{position:absolute;top:8px;right:8px;z-index:2;width:44px;height:44px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;background:color-mix(in srgb,var(--card) 92%,transparent);color:var(--ink);box-shadow:0 2px 8px #0003}
@@ -138,6 +138,9 @@ body.favtab .favhead{display:flex}
 .gone{display:inline-block;background:var(--line);color:var(--mut);font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;margin-right:6px;vertical-align:2px}
 .card.old .ob{opacity:.6}
 .cityl{font-weight:600;color:var(--ink)}
+.kmb{white-space:nowrap}
+.fsec[hidden]{display:none}
+@media(max-width:370px){.tabs button{font-size:13px}.tabs .cnt{min-width:18px;padding:0 4px;margin-left:3px}}
 .empty{text-align:center;color:var(--mut);padding:48px 24px}
 .empty svg{width:48px;height:48px;fill:none;stroke:var(--acc);stroke-width:1.6;stroke-linejoin:round;margin-bottom:8px}
 </style>
@@ -150,7 +153,7 @@ body.favtab .favhead{display:flex}
       <div class="favhead">Ulubione</div>
       <div class="hbtns"><button class="fbtn" id="fBtn">Filtry</button><div class="total" id="total">Wczytywanie…</div></div>
     </div>
-    <div class="tabs" role="tablist"><button role="tab" id="tabAll" aria-selected="true">Oferty</button><button role="tab" id="tabFav" aria-selected="false">Ulubione<span class="cnt" id="favCnt" hidden></span></button></div>
+    <div class="tabs" role="tablist"><button role="tab" data-tab="mieszkanie" aria-selected="true">Mieszkania</button><button role="tab" data-tab="dom" aria-selected="false">Domy</button><button role="tab" data-tab="dzialka" aria-selected="false">Działki</button><button role="tab" data-tab="fav" id="tabFav" aria-selected="false">Ulubione<span class="cnt" id="favCnt" hidden></span></button></div>
     <div class="sorts" id="sorts" role="group" aria-label="Sortowanie"></div>
   </header>
   <div class="status"><span id="upd">Wczytywanie…</span><span><a class="fb" href="https://www.facebook.com/share/g/18RKpgqKVT/" target="_blank" rel="noopener">Grupa FB ↗</a><button id="reload" aria-label="Odśwież dane">↻ Odśwież</button><button id="stBtn">Status</button></span></div>
@@ -166,9 +169,10 @@ body.favtab .favhead{display:flex}
     <h3>Cena (zł)</h3>
     <div class="prow"><input id="pMin" inputmode="numeric" placeholder="od" aria-label="Cena od"><span>–</span><input id="pMax" inputmode="numeric" placeholder="do" aria-label="Cena do"></div>
     <p class="hint">Szybko: cena do</p><div class="chips" id="cPrice"></div>
-    <h3>Liczba pokoi</h3><div class="chips" id="cRooms"></div>
-    <h3>Piętro</h3><div class="chips" id="cFloors"></div>
-    <p class="hint">Oferty bez podanego piętra są ukrywane, gdy ten filtr jest włączony.</p>
+    <div class="fsec" id="secKm"><h3>Odległość od środka</h3><div class="chips" id="cKm"></div></div>
+    <div class="fsec" id="secRooms"><h3>Liczba pokoi</h3><div class="chips" id="cRooms"></div></div>
+    <div class="fsec" id="secFloors"><h3>Piętro</h3><div class="chips" id="cFloors"></div>
+    <p class="hint">Oferty bez podanego piętra są ukrywane, gdy ten filtr jest włączony.</p></div>
     <h3>Dodane</h3><div class="chips" id="cDays"></div>
   </div>
   <button class="apply" id="fApply">Pokaż oferty</button>
@@ -198,7 +202,9 @@ body.favtab .favhead{display:flex}
 <script>
 {
 const SORTS=[['newest','Najnowsze'],['price_asc','Cena ↑'],['price_desc','Cena ↓'],['ppm_asc','Cena/m² ↑'],['ppm_desc','Cena/m² ↓'],['area_desc','Metraż ↓'],['area_asc','Metraż ↑']];
-const CMP={newest:(a,b)=>b.at.localeCompare(a.at),price_asc:(a,b)=>a.p-b.p,price_desc:(a,b)=>b.p-a.p,ppm_asc:(a,b)=>a.ppm-b.ppm,ppm_desc:(a,b)=>b.ppm-a.ppm,area_asc:(a,b)=>a.a-b.a,area_desc:(a,b)=>b.a-a.a};
+const SORTS_AREA=[['newest','Najnowsze'],['dist_asc','Najbliżej'],['price_asc','Cena ↑'],['price_desc','Cena ↓'],['ppm_asc','Cena/m² ↑'],['area_desc','Pow. ↓'],['area_asc','Pow. ↑']];
+const KLABEL={mieszkanie:'Mieszkanie',dom:'Dom',dzialka:'Działka'};
+const CMP={dist_asc:(a,b)=>(a.km??99)-(b.km??99),newest:(a,b)=>b.at.localeCompare(a.at),price_asc:(a,b)=>a.p-b.p,price_desc:(a,b)=>b.p-a.p,ppm_asc:(a,b)=>a.ppm-b.ppm,ppm_desc:(a,b)=>b.ppm-a.ppm,area_asc:(a,b)=>a.a-b.a,area_desc:(a,b)=>b.a-a.a};
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=new Intl.NumberFormat('pl-PL',{maximumFractionDigits:0});
@@ -213,8 +219,10 @@ const plural=(n,one,few,many)=>n===1?one:(n%10>=2&&n%10<=4&&(n%100<12||n%100>14)
 const fold=s=>s.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[̀-ͯ]/g,'');
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 
-const EMPTY={min:'',max:'',rooms:[],floors:[],days:null};
-const ROOMS=[[1,'1'],[2,'2'],[3,'3'],[4,'4+']],FLOORS=[[0,'Parter'],[1,'1'],[2,'2'],[3,'3'],[4,'4'],[5,'5+']],DAYS=[[null,'Dowolnie'],[1,'24 h'],[3,'3 dni'],[7,'7 dni'],[30,'30 dni']],PRICES=[400000,600000,800000,1000000,1500000];
+const EMPTY={min:'',max:'',rooms:[],floors:[],days:null,km:null};
+const KMS=[[null,'Dowolnie'],[3,'do 3 km'],[5,'do 5 km'],[7,'do 7 km']];
+const PRICES_BY={mieszkanie:[400000,600000,800000,1000000,1500000],dom:[300000,500000,700000,1000000,1500000],dzialka:[50000,100000,150000,250000,400000]};
+const ROOMS=[[1,'1'],[2,'2'],[3,'3'],[4,'4+']],FLOORS=[[0,'Parter'],[1,'1'],[2,'2'],[3,'3'],[4,'4'],[5,'5+']],DAYS=[[null,'Dowolnie'],[1,'24 h'],[3,'3 dni'],[7,'7 dni'],[30,'30 dni']];
 const cache={};let META=null,CITY_LIST=[];
 const lastVisit={};try{Object.assign(lastVisit,JSON.parse(store.get('visits')||'{}'))}catch{}
 const prevVisit={};
@@ -224,7 +232,7 @@ const THUMB='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v11H3.5a1
 let FAV={};try{FAV=JSON.parse(store.get('favs')||'{}')||{}}catch{FAV={}}
 const saveFav=()=>store.set('favs',JSON.stringify(FAV));
 const isFav=id=>!!FAV[id];
-let tab='all';
+let tab='mieszkanie';
 function favBtn(id,cls='fav'){const on=isFav(id);return `<button class="${cls}" data-fav="${esc(id)}" aria-pressed="${on}" aria-label="${on?'Usuń z ulubionych':'Dodaj do ulubionych'}">${THUMB}</button>`}
 function toggleFav(id){
   if(FAV[id]){delete FAV[id]}else{const l=findListing(id);if(!l)return;FAV[id]={l,c:l.c||city,at:new Date().toISOString(),p0:l.p}}
@@ -248,49 +256,72 @@ async function loadFavCities(){
 }
 function findListing(id){
   if(tab==='fav'){const f=favList().find(x=>x.id===id);if(f)return f}
-  const d=DATA?.find(x=>x.id===id);if(d)return {...d,c:city};
+  const d=tab!=='fav'&&DATA?.find(x=>x.id===id);if(d)return {...d,c:city};
   return favList().find(x=>x.id===id)||null;
 }
-let DATA=null,city=store.get('city')||'warszawa',sort=store.get('sort')||'newest',view=[],shown=0,cmp=[];
-let F;try{F={...EMPTY,...JSON.parse(store.get('filters')||'{}')}}catch{F={...EMPTY}}
+let kind=store.get('kind')||'mieszkanie';if(!KLABEL[kind])kind='mieszkanie';tab=kind;
+const cityKey=k=>k==='mieszkanie'?'city':'city:'+k, filtKey=k=>k==='mieszkanie'?'filters':'filters:'+k;
+let DATA=null,city=store.get(cityKey(kind))||'',sort=store.get('sort')||'newest',view=[],shown=0,cmp=[];
+const loadF=k=>{try{return {...EMPTY,...JSON.parse(store.get(filtKey(k))||'{}')}}catch{return {...EMPTY}}};
+let F=loadF(kind);
 let draft={...F};
 const digits=v=>String(v||'').replace(/\D/g,'');
 const group=v=>digits(v).replace(/\B(?=(\d{3})+(?!\d))/g,'\u00a0');
-const nF=f=>(f.min||f.max?1:0)+(f.rooms.length?1:0)+(f.floors.length?1:0)+(f.days?1:0);
+const nF=f=>(f.min||f.max?1:0)+(f.rooms.length?1:0)+(f.floors.length?1:0)+(f.days?1:0)+(f.km?1:0);
+const PRICES=()=>PRICES_BY[kind];
+const fmtArea=a=>a>=10000?`${String(Math.round(a/1000)/10).replace('.',',')} ha`:a>=1000?fmt.format(a)+'\u00a0m²':m2(a);
 const multi=(sel,v,plus)=>!sel.length||(v!=null&&(sel.includes(v)||(sel.includes(plus)&&v>plus)));
 function pass(l){
   const mn=+digits(F.min),mx=+digits(F.max);
   if(mn&&l.p<mn)return false; if(mx&&l.p>mx)return false;
   if(!multi(F.rooms,l.r,4)||!multi(F.floors,l.f,5))return false;
   if(F.days&&(Date.now()-new Date(l.at))/864e5>F.days)return false;
+  if(F.km&&kind!=='mieszkanie'&&(l.km==null||l.km>F.km))return false;
   return true;
 }
 
-function facade(id,h){
+function facade(id,h,k){
   let s=0;for(const ch of id)s=(s*31+ch.charCodeAt(0))>>>0;
+  if(k==='dom'||k==='dzialka'){
+    // Zastępczy obrazek: domek na działce albo sama działka z palikami granicznymi.
+    const hue=[95,105,80,120][s%4],w=360,gy=h*.62,cls=h>180?'dpic':'pic';
+    const sky=`<rect width="${w}" height="${h}" fill="hsl(200 60% ${86-(s%3)*4}%)"/><circle cx="${290-(s%5)*30}" cy="${h*.22}" r="16" fill="#ffe7a8"/>`;
+    const field=`<path d="M0 ${gy} Q${w/2} ${gy-18-(s%3)*6} ${w} ${gy} V${h} H0Z" fill="hsl(${hue} 38% 58%)"/><path d="M0 ${gy+18} Q${w/2} ${gy+4} ${w} ${gy+20} V${h} H0Z" fill="hsl(${hue} 40% 50%)"/>`;
+    let fig='';
+    if(k==='dom'){const x=110+(s%4)*20,y=gy-58,c=`hsl(${[18,32,200,355][s%4]} 35% 88%)`;
+      fig=`<rect x="${x+6}" y="${y+6}" width="120" height="62" fill="#000" opacity=".12"/><rect x="${x}" y="${y}" width="120" height="62" fill="${c}"/><path d="M${x-10} ${y} L${x+60} ${y-40} L${x+130} ${y}Z" fill="hsl(${[8,20,210,350][s%4]} 45% 40%)"/><rect x="${x+50}" y="${y+28}" width="20" height="34" fill="hsl(25 40% 35%)"/><rect x="${x+14}" y="${y+16}" width="24" height="18" rx="2" fill="#24404a" opacity=".7"/><rect x="${x+82}" y="${y+16}" width="24" height="18" rx="2" fill="#ffe7a8"/>`;}
+    else{for(let i=0;i<4;i++){const x=[70,290,250,110][i],y=[gy+10,gy+12,h-22,h-18][i];fig+=`<rect x="${x-2}" y="${y-18}" width="5" height="20" fill="hsl(30 45% 35%)"/><rect x="${x-3}" y="${y-20}" width="7" height="5" fill="#c2410c"/>`}
+      fig+=`<path d="M70 ${gy-6} L290 ${gy-6} L250 ${h-40} L110 ${h-36}Z" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="6 5" opacity=".75"/>`;}
+    return `<svg class="${cls}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${sky}${field}${fig}</svg>`;
+  }
   const hue=[18,32,190,200,140,355,45][s%7],fl=3+s%5,cols=4+(s>>3)%3,w=360,bw=200,bx=80,fh=(h-40)/fl;
   let win='';for(let y=0;y<fl;y++)for(let x=0;x<cols;x++){const lit=((s>>(x+y))&3)===0;win+=`<rect x="${bx+14+x*(bw-28)/cols}" y="${30+y*fh+fh*.25}" width="${(bw-28)/cols-10}" height="${fh*.5}" rx="2" fill="${lit?'#ffe7a8':'#24404a'}" opacity="${lit?.95:.55}"/>`}
   return `<svg class="${h>180?'dpic':'pic'}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g${s}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${hue} 55% 82%)"/><stop offset="1" stop-color="hsl(${hue} 45% 68%)"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#g${s})"/><rect x="${bx+8}" y="22" width="${bw}" height="${h}" fill="#000" opacity=".12"/><rect x="${bx}" y="16" width="${bw}" height="${h}" fill="hsl(${hue} 25% 94%)"/><rect x="${bx}" y="16" width="${bw}" height="8" fill="hsl(${hue} 30% 40%)"/>${win}<rect x="0" y="${h-14}" width="${w}" height="14" fill="hsl(${hue} 25% 35%)" opacity=".5"/></svg>`;
 }
 
-function pic(l,h){return l.img?`<img class="${h>180?'dphoto':'photo'}" src="${esc(l.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML=this.dataset.f" data-f="${esc(facade(l.id,h))}">`:facade(l.id,h)}
+function pic(l,h){return l.img?`<img class="${h>180?'dphoto':'photo'}" src="${esc(l.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML=this.dataset.f" data-f="${esc(facade(l.id,h,l.k))}">`:facade(l.id,h,l.k)}
 function linksHtml(l){return l.src.map(s=>`<a href="${esc(s[2])}" target="_blank" rel="noopener">${esc(s[0])} ↗</a>`).join('')}
 function card(l){
-  const meta=[m2(l.a),rooms(l.r),floor(l.f)].filter(Boolean).join(' · ');
-  const place=[l.ds,l.s].filter(Boolean).join(', ');
+  const k=l.k||'mieszkanie';
+  const meta=(k==='dzialka'?[fmtArea(l.a)]:k==='dom'?[m2(l.a),rooms(l.r),l.pl?'działka '+fmtArea(l.pl):'']:[m2(l.a),rooms(l.r),floor(l.f)]).filter(Boolean).join(' · ');
+  const place=k==='mieszkanie'?[l.ds,l.s].filter(Boolean).join(', '):[l.loc,l.s].filter(Boolean).join(', ');
+  const kmHtml=k!=='mieszkanie'&&l.km!=null?` · <span class="kmb">${String(l.km).replace('.',',')} km</span>`:'';
   const sel=cmp.includes(l.id);
   const inFav=tab==='fav';
-  const cname=inFav?(CITY_LIST.find(c=>c.slug===l.c)?.name||''):'';
+  const cname=inFav?`${KLABEL[k]} · ${CITY_LIST.find(c=>c.slug===l.c)?.name||''}`:'';
   const diff=inFav&&l.p0&&l.p!==l.p0?l.p-l.p0:0;
   const badge=inFav&&l.gone?'<span class="gone">NIEAKTUALNA</span>':(!inFav&&isNew(l)?'<span class="new">NOWE</span>':'');
-  return `<article class="card${sel?' sel':''}${l.gone?' old':''}" data-id="${esc(l.id)}">${favBtn(l.id)}<button class="ob" aria-label="Szczegóły: ${esc(l.t)}">${pic(l,150)}<div class="body"><div class="row"><span class="price">${badge}${zl(l.p)}</span><span class="ppm">${zl(l.ppm)}/m²</span></div>${diff?`<div class="chg ${diff<0?'down':'up'}">${diff<0?'↓':'↑'} ${zl(Math.abs(diff))} od dodania do ulubionych</div>`:''}<div class="meta">${esc(meta)}</div>${place||cname?`<div class="place">${cname?`<span class="cityl">${esc(cname)}</span>${place?', ':''}`:''}${esc(place)}</div>`:''}<div class="ttl">${esc(l.t)}</div></div></button><div class="links">${linksHtml(l)}</div><div class="cfoot"><button class="cmp" aria-pressed="${sel}">${sel?'✓ Do porównania':'+ Porównaj'}</button><span class="date">${ago(l.at)}</span></div></article>`;
+  return `<article class="card${sel?' sel':''}${l.gone?' old':''}" data-id="${esc(l.id)}">${favBtn(l.id)}<button class="ob" aria-label="Szczegóły: ${esc(l.t)}">${pic(l,150)}<div class="body"><div class="row"><span class="price">${badge}${zl(l.p)}</span><span class="ppm">${zl(l.ppm)}/m²</span></div>${diff?`<div class="chg ${diff<0?'down':'up'}">${diff<0?'↓':'↑'} ${zl(Math.abs(diff))} od dodania do ulubionych</div>`:''}<div class="meta">${esc(meta)}</div>${place||cname||kmHtml?`<div class="place">${cname?`<span class="cityl">${esc(cname)}</span>${place?', ':''}`:''}${esc(place)}${kmHtml}</div>`:''}<div class="ttl">${esc(l.t)}</div></div></button><div class="links">${linksHtml(l)}</div><div class="cfoot"><button class="cmp" aria-pressed="${sel}">${sel?'✓ Do porównania':'+ Porównaj'}</button><span class="date">${ago(l.at)}</span></div></article>`;
 }
 
-function renderSorts(){$('sorts').innerHTML=SORTS.map(([k,v])=>`<button data-sort="${k}" aria-pressed="${k===sort}">${v}</button>`).join('')}
+function sortList(){return kind==='mieszkanie'&&tab!=='fav'?SORTS:SORTS_AREA}
+function renderSorts(){const L=sortList();if(!L.some(([k])=>k===sort))sort='newest';$('sorts').innerHTML=L.map(([k,v])=>`<button data-sort="${k}" aria-pressed="${k===sort}">${v}</button>`).join('')}
+const kindList=()=>CITY_LIST.filter(c=>(c.kind||'mieszkanie')===kind);
 
 async function load(force){
   if(!CITY_LIST.length)return;
-  const c=CITY_LIST.find(x=>x.slug===city)||CITY_LIST[0];city=c.slug;$('cityName').textContent=c.name;
+  const L=kindList();if(!L.length){DATA=[];refresh();return}
+  const c=L.find(x=>x.slug===city)||L[0];city=c.slug;$('cityName').textContent=c.name;
   if(force||!cache[city]){
     $('total').textContent='Wczytywanie…';
     try{const r=await fetch(`data/${city}.json`,{cache:'no-cache'});cache[city]=await r.json()}
@@ -303,7 +334,7 @@ async function load(force){
 }
 function refresh(){
   document.body.classList.toggle('favtab',tab==='fav');
-  $('tabAll').setAttribute('aria-selected',tab==='all');$('tabFav').setAttribute('aria-selected',tab==='fav');
+  for(const b of document.querySelectorAll('.tabs [data-tab]'))b.setAttribute('aria-selected',b.dataset.tab===tab);
   if(tab==='fav'){
     view=favList().sort((a,b)=>CMP[sort](a,b)||a.id.localeCompare(b.id));
     const n=view.length,gone=view.filter(l=>l.gone).length;
@@ -315,29 +346,32 @@ function refresh(){
   }
   if(!DATA)return;
   const c=CITY_LIST.find(x=>x.slug===city);
-  $('cityName').textContent=c.name;
+  $('cityName').textContent=c?c.name:'—';
+  document.querySelector('.citybtn small').textContent=kind==='mieszkanie'?'Miasto':`${KLABEL[kind]==='Dom'?'Domy':'Działki'} do ${c?.radius||10} km od`;
   const n=nF(F);$('fBtn').textContent=n?`Filtry (${n})`:'Filtry';$('fBtn').classList.toggle('on',n>0);
   view=DATA.filter(pass).sort((a,b)=>CMP[sort](a,b)||a.id.localeCompare(b.id));
   const raw=view.reduce((n,l)=>n+l.src.length,0);
   const nNew=view.filter(isNew).length;
-  $('total').innerHTML=`<b>${view.length}</b> ${plural(view.length,'mieszkanie','mieszkania','mieszkań')}<br>${nNew?`<span style="color:#c2410c;font-weight:600">${nNew} ${plural(nNew,'nowe','nowe','nowych')}</span>`:`z ${raw} ${plural(raw,'ogłoszenia','ogłoszeń','ogłoszeń')}`}`;
+  const NOUN={mieszkanie:['mieszkanie','mieszkania','mieszkań'],dom:['dom','domy','domów'],dzialka:['działka','działki','działek']}[kind];
+  $('total').innerHTML=`<b>${view.length}</b> ${plural(view.length,...NOUN)}<br>${nNew?`<span style="color:#c2410c;font-weight:600">${nNew} ${plural(nNew,'nowe','nowe','nowych')}</span>`:`z ${raw} ${plural(raw,'ogłoszenia','ogłoszeń','ogłoszeń')}`}`;
   shown=0;$('list').innerHTML='';more();window.scrollTo(0,0);
 }
 function more(){
   const next=view.slice(shown,shown+20);shown+=next.length;
   $('list').insertAdjacentHTML('beforeend',next.map(card).join(''));
-  $('more').textContent=shown<view.length?'Przewiń, by zobaczyć więcej…':tab==='fav'?'':view.length?'To wszystkie oferty.':nF(F)?'Brak ofert spełniających filtry.':'Brak ofert w tym mieście.';
+  $('more').textContent=shown<view.length?'Przewiń, by zobaczyć więcej…':tab==='fav'?'':view.length?'To wszystkie oferty.':nF(F)?'Brak ofert spełniających filtry.':kind==='mieszkanie'?'Brak ofert w tym mieście.':'Brak ofert w tej okolicy.';
 }
 
 function renderCities(){
   const q=fold($('q').value),counts=Object.fromEntries(CITY_LIST.map(c=>[c.slug,c.count]));
-  $('cities').innerHTML=CITY_LIST.filter(c=>fold(c.name).includes(q)).map(c=>`<button data-city="${c.slug}" aria-current="${c.slug===city}"><span>${esc(c.name)}</span><span>${counts[c.slug]||0} ofert</span></button>`).join('')||'<p class="note" style="padding:16px">Nie znaleziono miasta.</p>';
+  $('cities').innerHTML=kindList().filter(c=>fold(c.name).includes(q)).map(c=>`<button data-city="${c.slug}" aria-current="${c.slug===city}"><span>${esc(c.name)}${c.radius?` <small class="place">+ ${c.radius} km</small>`:''}</span><span>${counts[c.slug]||0} ofert</span></button>`).join('')||'<p class="note" style="padding:16px">Nie znaleziono miasta.</p>';
 }
 
 function openDetail(id){
   const l=findListing(id);if(!l)return;
   const db=$('dFav');db.dataset.fav=l.id;db.innerHTML=THUMB;db.setAttribute('aria-pressed',isFav(l.id));db.setAttribute('aria-label',isFav(l.id)?'Usuń z ulubionych':'Dodaj do ulubionych');
-  const facts=[['Metraż',m2(l.a)],['Pokoje',rooms(l.r)],['Piętro',floor(l.f)],['Cena za m²',zl(l.ppm)],['Dzielnica',l.ds],['Ulica',l.s],['Dodano',ago(l.at)]].filter(f=>f[1]);
+  const k=l.k||'mieszkanie';
+  const facts=[[k==='dzialka'?'Powierzchnia działki':k==='dom'?'Powierzchnia domu':'Metraż',k==='dzialka'?fmtArea(l.a):m2(l.a)],['Działka',l.pl?fmtArea(l.pl):''],['Pokoje',rooms(l.r)],['Piętro',floor(l.f)],['Cena za m²',zl(l.ppm)],['Miejscowość',l.loc],['Odległość',l.km!=null?String(l.km).replace('.',',')+' km':''],['Dzielnica',l.ds],['Ulica',l.s],['Dodano',ago(l.at)]].filter(f=>f[1]);
   const n=l.src.length;
   $('detail').innerHTML=pic(l,220)+`<div class="sec"><div class="big">${zl(l.p)}</div>${l.pm!==l.p?`<div class="place">W innych serwisach do ${zl(l.pm)}</div>`:''}<p style="margin:8px 0 0">${esc(l.t)}</p></div>
   <div class="facts">${facts.map(f=>`<div><small>${f[0]}</small><b>${esc(f[1])}</b></div>`).join('')}</div>
@@ -350,7 +384,7 @@ $('sorts').addEventListener('click',e=>{const b=e.target.closest('[data-sort]');
 $('cityBtn').addEventListener('click',()=>{$('q').value='';renderCities();$('picker').classList.add('open');$('q').focus()});
 $('closePicker').addEventListener('click',()=>$('picker').classList.remove('open'));
 $('q').addEventListener('input',renderCities);
-$('cities').addEventListener('click',e=>{const b=e.target.closest('[data-city]');if(!b)return;city=b.dataset.city;store.set('city',city);cmp=[];renderBar();$('picker').classList.remove('open');load()});
+$('cities').addEventListener('click',e=>{const b=e.target.closest('[data-city]');if(!b)return;city=b.dataset.city;store.set(cityKey(kind),city);cmp=[];renderBar();$('picker').classList.remove('open');load()});
 $('list').addEventListener('click',e=>{
   const c=e.target.closest('.card');if(!c)return;const id=c.dataset.id;
   if(e.target.closest('.fav')){toggleFav(id);return}
@@ -371,7 +405,8 @@ $('barGo').addEventListener('click',openCompare);
 $('cmpBack').addEventListener('click',()=>$('cmpSheet').classList.remove('open'));
 function openCompare(){
   const [a,b]=cmp.map(findListing);if(!a||!b)return;
-  const rows=[['Cena',l=>l.p,zl,'low'],['Cena za m²',l=>l.ppm,zl,'low'],['Metraż',l=>l.a,m2,'high'],['Pokoje',l=>l.r,rooms,'high'],['Piętro',l=>l.f,floor,null],['Dzielnica',l=>l.ds,v=>v,null],['Ulica',l=>l.s,v=>v,null],['Dodano',l=>l.at,ago,null],['Serwisy',l=>l.src.length,String,null]];
+  const rows=[['Rodzaj',l=>KLABEL[l.k||'mieszkanie'],v=>v,null],['Cena',l=>l.p,zl,'low'],['Cena za m²',l=>l.ppm,zl,'low'],['Powierzchnia',l=>l.a,fmtArea,'high'],['Działka',l=>l.pl,fmtArea,'high'],['Pokoje',l=>l.r,rooms,'high'],['Piętro',l=>l.f,floor,null],['Miejscowość',l=>l.loc,v=>v,null],['Odległość',l=>l.km,v=>String(v).replace('.',',')+' km','low'],['Dzielnica',l=>l.ds,v=>v,null],['Ulica',l=>l.s,v=>v,null],['Dodano',l=>l.at,ago,null],['Serwisy',l=>l.src.length,String,null]]
+    .filter(([,g])=>g(a)!=null&&g(a)!==''||g(b)!=null&&g(b)!=='');
   const d=a.p-b.p;
   const sum=d?`Oferta ${d<0?'A':'B'} jest tańsza o ${zl(Math.abs(d))} (różnica ${zl(Math.abs(a.ppm-b.ppm))}/m²).`:'Obie oferty mają tę samą cenę.';
   const tr=rows.map(([k,g,f,better])=>{const va=g(a),vb=g(b);const win=better&&va!=null&&vb!=null&&va!==vb?((better==='low')===(va<vb)?0:1):-1;
@@ -386,9 +421,11 @@ function openCompare(){
 function chips(id,opts,sel,multiSel){
   $(id).innerHTML=opts.map(([v,lab])=>`<button data-v="${v}" aria-pressed="${multiSel?sel.includes(v):sel===v}">${lab}</button>`).join('');
 }
+const priceChips=()=>PRICES().map(v=>[v,v>=1e6?String(v/1e6).replace('.',',')+' mln':v/1000+' tys.']);
 function renderFilters(){
   $('pMin').value=group(draft.min);$('pMax').value=group(draft.max);
-  chips('cPrice',PRICES.map(v=>[v,v>=1e6?String(v/1e6).replace('.',',')+' mln':v/1000+' tys.']),+digits(draft.max),false);
+  $('secKm').hidden=kind==='mieszkanie';$('secRooms').hidden=kind==='dzialka';$('secFloors').hidden=kind!=='mieszkanie';
+  chips('cPrice',priceChips(),+digits(draft.max),false);chips('cKm',KMS,draft.km,false);
   chips('cRooms',ROOMS,draft.rooms,true);chips('cFloors',FLOORS,draft.floors,true);chips('cDays',DAYS,draft.days,false);
 }
 const tog=(arr,v)=>arr.includes(v)?arr.filter(x=>x!==v):[...arr,v].sort((a,b)=>a-b);
@@ -396,17 +433,22 @@ $('fBtn').addEventListener('click',()=>{draft={...F,rooms:[...F.rooms],floors:[.
 $('fCancel').addEventListener('click',()=>$('filters').classList.remove('open'));
 $('fClear').addEventListener('click',()=>{draft={...EMPTY,rooms:[],floors:[]};renderFilters()});
 $('pMin').addEventListener('input',e=>{draft.min=digits(e.target.value)});
-$('pMax').addEventListener('input',e=>{draft.max=digits(e.target.value);chips('cPrice',PRICES.map(v=>[v,v>=1e6?String(v/1e6).replace('.',',')+' mln':v/1000+' tys.']),+draft.max,false)});
+$('pMax').addEventListener('input',e=>{draft.max=digits(e.target.value);chips('cPrice',priceChips(),+draft.max,false)});
 for(const el of [$('pMin'),$('pMax')])el.addEventListener('blur',()=>{el.value=group(el.value)});
 $('cPrice').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;draft.max=+digits(draft.max)===+b.dataset.v?'':b.dataset.v;renderFilters()});
 $('cRooms').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){draft.rooms=tog(draft.rooms,+b.dataset.v);renderFilters()}});
 $('cFloors').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){draft.floors=tog(draft.floors,+b.dataset.v);renderFilters()}});
 $('cDays').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){draft.days=b.dataset.v==='null'?null:+b.dataset.v;renderFilters()}});
-$('fApply').addEventListener('click',()=>{F={...draft};store.set('filters',JSON.stringify(F));$('filters').classList.remove('open');refresh()});
+$('cKm').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){draft.km=b.dataset.v==='null'?null:+b.dataset.v;renderFilters()}});
+$('fApply').addEventListener('click',()=>{F={...draft};store.set(filtKey(kind),JSON.stringify(F));$('filters').classList.remove('open');refresh()});
 $('back').addEventListener('click',()=>$('detailSheet').classList.remove('open'));
 $('dFav').addEventListener('click',e=>toggleFav(e.currentTarget.dataset.fav));
-$('tabAll').addEventListener('click',()=>{if(tab==='all')return;tab='all';cmp=[];renderBar();refresh()});
-$('tabFav').addEventListener('click',async()=>{if(tab==='fav')return;tab='fav';cmp=[];renderBar();refresh();await loadFavCities();if(tab==='fav')refresh()});
+document.querySelector('.tabs').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-tab]');if(!b||b.dataset.tab===tab)return;
+  tab=b.dataset.tab;cmp=[];renderBar();
+  if(tab==='fav'){renderSorts();refresh();await loadFavCities();if(tab==='fav')refresh();return}
+  kind=tab;store.set('kind',kind);F=loadF(kind);city=store.get(cityKey(kind))||'';renderSorts();load();
+});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){for(const id of ['picker','detailSheet','filters','cmpSheet','stSheet'])$(id).classList.remove('open')}});
 const io=new IntersectionObserver(es=>{if(es[0].isIntersecting&&DATA&&shown<view.length)more()},{rootMargin:'400px'});io.observe($('more'));
 

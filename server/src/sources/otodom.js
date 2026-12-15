@@ -42,7 +42,9 @@ export const otodom = {
           image: it.images?.[0]?.medium || it.images?.[0]?.large,
           createdAt: it.dateCreated,
           agency: it.agency?.name,
-          locality: it.location?.address?.city?.name,
+          locality: it.location?.address?.city?.name
+            || it.location?.reverseGeocoding?.locations?.find((l) => /city|village|town|district/i.test(l.locationLevel))?.name
+            || it.location?.reverseGeocoding?.locations?.at?.(-1)?.name,
           plot: it.terrainAreaInSquareMeters ?? it.plotArea ?? null,
           _withinRadius: !!city.center, // Otodom sam ograniczył wyniki do promienia
         };

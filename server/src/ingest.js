@@ -23,9 +23,18 @@ export async function ingestCity(city, { sources = CONFIG.sources, maxPages = CO
           if (pos) {
             if (pos.dist > city.radiusKm + 0.5) { outside++; continue; }
             extra = { dist: pos.dist, loc: pos.loc };
-          } else if (!raw._withinRadius) { unknown++; continue; }
+          } else if (!raw._withinRadius) {
+            if (unknown++ < 3) log(`   [${city.slug}] ${src.label}: nieznane położenie: "${raw.locality ?? ''}" | ${String(raw.title || '').slice(0, 60)}`);
+            continue;
+          }
         }
         const offer = makeOffer(raw._source || src.name, { ...raw, ...extra, city: city.slug, kind: city.kind });
+        if (city.center) {
+          // Obszary mogą się nakładać (np. Kąkolewnica jest i przy Międzyrzecu, i przy Szóstce),
+          // więc każda oferta ma osobny rekord w każdym obszarze.
+          offer.id = `${city.slug}/${offer.id}`;
+          if (offer.externalRef) offer.externalRef = `${city.slug}/${offer.externalRef}`;
+        }
         if (offer.price && offer.area && offer.url) batch.push(offer);
       }
       anyOk = anyOk || batch.length > 0;
