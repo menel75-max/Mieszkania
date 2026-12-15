@@ -119,6 +119,27 @@ h3{font-size:18px;margin:0 0 10px}
 .stab td{padding:10px 4px;border-bottom:1px solid var(--line);vertical-align:top}
 .stab td:nth-child(2){text-align:right;white-space:nowrap}
 .err{color:#c2410c;font-size:13px;overflow-wrap:anywhere}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--line);border-radius:12px;padding:4px;margin-top:10px}
+.tabs button{border:0;background:none;border-radius:9px;min-height:40px;font-size:15px;font-weight:600;color:var(--mut);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
+.tabs .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:var(--acc);color:var(--onacc);font-size:12px;line-height:20px}
+.tabs .cnt[hidden]{display:none}
+.card{position:relative}
+.fav{position:absolute;top:8px;right:8px;z-index:2;width:44px;height:44px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;background:color-mix(in srgb,var(--card) 92%,transparent);color:var(--ink);box-shadow:0 2px 8px #0003}
+.fav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.fav[aria-pressed=true]{background:var(--acc);color:var(--onacc)}
+.fav[aria-pressed=true] svg{fill:currentColor}
+@media (prefers-reduced-motion:no-preference){.fav.pop{animation:pop .3s ease-out}@keyframes pop{50%{transform:scale(1.18)}}}
+.shead .fav{position:static;box-shadow:none;border:1px solid var(--line)}
+body.favtab .citybtn,body.favtab #fBtn,body.favtab .status{display:none}
+.favhead{display:none;font-size:32px;line-height:1.05;font-weight:800;letter-spacing:-.02em;min-height:44px;align-items:flex-end}
+body.favtab .favhead{display:flex}
+.chg{font-size:13px;font-weight:600;margin-top:2px}.chg.down{color:#15803d}.chg.up{color:#c2410c}
+.gone{display:inline-block;background:var(--line);color:var(--mut);font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;margin-right:6px;vertical-align:2px}
+.card.old .ob{opacity:.6}
+.cityl{font-weight:600;color:var(--ink)}
+.empty{text-align:center;color:var(--mut);padding:48px 24px}
+.empty svg{width:48px;height:48px;fill:none;stroke:var(--acc);stroke-width:1.6;stroke-linejoin:round;margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -126,8 +147,10 @@ h3{font-size:18px;margin:0 0 10px}
   <header>
     <div class="top">
       <button class="citybtn" id="cityBtn" aria-label="Zmień miasto"><small>Miasto</small><b id="cityName">Warszawa</b></button>
+      <div class="favhead">Ulubione</div>
       <div class="hbtns"><button class="fbtn" id="fBtn">Filtry</button><div class="total" id="total">Wczytywanie…</div></div>
     </div>
+    <div class="tabs" role="tablist"><button role="tab" id="tabAll" aria-selected="true">Oferty</button><button role="tab" id="tabFav" aria-selected="false">Ulubione<span class="cnt" id="favCnt" hidden></span></button></div>
     <div class="sorts" id="sorts" role="group" aria-label="Sortowanie"></div>
   </header>
   <div class="status"><span id="upd">Wczytywanie…</span><span><a class="fb" href="https://www.facebook.com/share/g/18RKpgqKVT/" target="_blank" rel="noopener">Grupa FB ↗</a><button id="reload" aria-label="Odśwież dane">↻ Odśwież</button><button id="stBtn">Status</button></span></div>
@@ -168,7 +191,7 @@ h3{font-size:18px;margin:0 0 10px}
 </section>
 
 <section class="sheet" id="detailSheet" aria-label="Szczegóły oferty">
-  <div class="shead"><button class="link" id="back">‹ Wróć</button></div>
+  <div class="shead"><button class="link" id="back">‹ Wróć</button><button class="fav" id="dFav" aria-pressed="false"></button></div>
   <div class="detail" id="detail"></div>
 </section>
 
@@ -195,6 +218,39 @@ const ROOMS=[[1,'1'],[2,'2'],[3,'3'],[4,'4+']],FLOORS=[[0,'Parter'],[1,'1'],[2,'
 const cache={};let META=null,CITY_LIST=[];
 const lastVisit={};try{Object.assign(lastVisit,JSON.parse(store.get('visits')||'{}'))}catch{}
 const prevVisit={};
+// Ulubione: zapisane w telefonie (localStorage) razem z kopią oferty, żeby były widoczne
+// także gdy oferta zniknie z serwisów albo pochodzi z innego miasta.
+const THUMB='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v11H3.5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zM7 10l4.2-7.4a1.6 1.6 0 0 1 2.9 1.2L13 9h6.3a2 2 0 0 1 2 2.4l-1.6 8A2 2 0 0 1 17.7 21H7"/></svg>';
+let FAV={};try{FAV=JSON.parse(store.get('favs')||'{}')||{}}catch{FAV={}}
+const saveFav=()=>store.set('favs',JSON.stringify(FAV));
+const isFav=id=>!!FAV[id];
+let tab='all';
+function favBtn(id,cls='fav'){const on=isFav(id);return `<button class="${cls}" data-fav="${esc(id)}" aria-pressed="${on}" aria-label="${on?'Usuń z ulubionych':'Dodaj do ulubionych'}">${THUMB}</button>`}
+function toggleFav(id){
+  if(FAV[id]){delete FAV[id]}else{const l=findListing(id);if(!l)return;FAV[id]={l,c:l.c||city,at:new Date().toISOString(),p0:l.p}}
+  saveFav();renderFavCount();
+  for(const b of document.querySelectorAll(`[data-fav="${CSS.escape(id)}"]`)){const on=isFav(id);b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'Usuń z ulubionych':'Dodaj do ulubionych');b.classList.remove('pop');void b.offsetWidth;if(on)b.classList.add('pop')}
+  if(tab==='fav'&&!isFav(id))refresh();
+}
+function renderFavCount(){const n=Object.keys(FAV).length;$('favCnt').hidden=!n;$('favCnt').textContent=n}
+// Aktualna wersja ulubionej oferty: po id, a gdy grupa duplikatów dostała nowe id — po wspólnym linku.
+function liveFav(f){
+  const items=cache[f.c]?.items;if(!items)return null;
+  const urls=new Set(f.l.src.map(s=>s[2]));
+  return items.find(x=>x.id===f.l.id)||items.find(x=>x.src.some(s=>urls.has(s[2])))||null;
+}
+function favList(){
+  return Object.values(FAV).map(f=>{const live=liveFav(f);const known=!!cache[f.c];return {...(live||f.l),id:f.l.id,c:f.c,p0:f.p0,gone:known&&!live}});
+}
+async function loadFavCities(){
+  const need=[...new Set(Object.values(FAV).map(f=>f.c))].filter(c=>!cache[c]);
+  await Promise.all(need.map(c=>fetch(`data/${c}.json`,{cache:'no-cache'}).then(r=>r.json()).then(d=>{cache[c]=d}).catch(()=>{})));
+}
+function findListing(id){
+  if(tab==='fav'){const f=favList().find(x=>x.id===id);if(f)return f}
+  const d=DATA?.find(x=>x.id===id);if(d)return {...d,c:city};
+  return favList().find(x=>x.id===id)||null;
+}
 let DATA=null,city=store.get('city')||'warszawa',sort=store.get('sort')||'newest',view=[],shown=0,cmp=[];
 let F;try{F={...EMPTY,...JSON.parse(store.get('filters')||'{}')}}catch{F={...EMPTY}}
 let draft={...F};
@@ -223,7 +279,11 @@ function card(l){
   const meta=[m2(l.a),rooms(l.r),floor(l.f)].filter(Boolean).join(' · ');
   const place=[l.ds,l.s].filter(Boolean).join(', ');
   const sel=cmp.includes(l.id);
-  return `<article class="card${sel?' sel':''}" data-id="${esc(l.id)}"><button class="ob" aria-label="Szczegóły: ${esc(l.t)}">${pic(l,150)}<div class="body"><div class="row"><span class="price">${isNew(l)?'<span class="new">NOWE</span>':''}${zl(l.p)}</span><span class="ppm">${zl(l.ppm)}/m²</span></div><div class="meta">${esc(meta)}</div>${place?`<div class="place">${esc(place)}</div>`:''}<div class="ttl">${esc(l.t)}</div></div></button><div class="links">${linksHtml(l)}</div><div class="cfoot"><button class="cmp" aria-pressed="${sel}">${sel?'✓ Do porównania':'+ Porównaj'}</button><span class="date">${ago(l.at)}</span></div></article>`;
+  const inFav=tab==='fav';
+  const cname=inFav?(CITY_LIST.find(c=>c.slug===l.c)?.name||''):'';
+  const diff=inFav&&l.p0&&l.p!==l.p0?l.p-l.p0:0;
+  const badge=inFav&&l.gone?'<span class="gone">NIEAKTUALNA</span>':(!inFav&&isNew(l)?'<span class="new">NOWE</span>':'');
+  return `<article class="card${sel?' sel':''}${l.gone?' old':''}" data-id="${esc(l.id)}">${favBtn(l.id)}<button class="ob" aria-label="Szczegóły: ${esc(l.t)}">${pic(l,150)}<div class="body"><div class="row"><span class="price">${badge}${zl(l.p)}</span><span class="ppm">${zl(l.ppm)}/m²</span></div>${diff?`<div class="chg ${diff<0?'down':'up'}">${diff<0?'↓':'↑'} ${zl(Math.abs(diff))} od dodania do ulubionych</div>`:''}<div class="meta">${esc(meta)}</div>${place||cname?`<div class="place">${cname?`<span class="cityl">${esc(cname)}</span>${place?', ':''}`:''}${esc(place)}</div>`:''}<div class="ttl">${esc(l.t)}</div></div></button><div class="links">${linksHtml(l)}</div><div class="cfoot"><button class="cmp" aria-pressed="${sel}">${sel?'✓ Do porównania':'+ Porównaj'}</button><span class="date">${ago(l.at)}</span></div></article>`;
 }
 
 function renderSorts(){$('sorts').innerHTML=SORTS.map(([k,v])=>`<button data-sort="${k}" aria-pressed="${k===sort}">${v}</button>`).join('')}
@@ -242,6 +302,17 @@ async function load(force){
   refresh();
 }
 function refresh(){
+  document.body.classList.toggle('favtab',tab==='fav');
+  $('tabAll').setAttribute('aria-selected',tab==='all');$('tabFav').setAttribute('aria-selected',tab==='fav');
+  if(tab==='fav'){
+    view=favList().sort((a,b)=>CMP[sort](a,b)||a.id.localeCompare(b.id));
+    const n=view.length,gone=view.filter(l=>l.gone).length;
+    $('total').innerHTML=`<b>${n}</b> ${plural(n,'ulubione','ulubione','ulubionych')}${gone?`<br>${gone} ${plural(gone,'nieaktualna','nieaktualne','nieaktualnych')}`:''}`;
+    shown=0;$('list').innerHTML='';
+    if(!n){$('list').innerHTML=`<div class="empty">${THUMB}<p><b>Nie masz jeszcze ulubionych.</b><br>Stuknij kciuk przy ofercie, a zapisze się tutaj — także z innych miast.</p></div>`;$('more').textContent='';}
+    else more();
+    window.scrollTo(0,0);return;
+  }
   if(!DATA)return;
   const c=CITY_LIST.find(x=>x.slug===city);
   $('cityName').textContent=c.name;
@@ -255,7 +326,7 @@ function refresh(){
 function more(){
   const next=view.slice(shown,shown+20);shown+=next.length;
   $('list').insertAdjacentHTML('beforeend',next.map(card).join(''));
-  $('more').textContent=shown<view.length?'Przewiń, by zobaczyć więcej…':view.length?'To wszystkie oferty.':nF(F)?'Brak ofert spełniających filtry.':'Brak ofert w tym mieście.';
+  $('more').textContent=shown<view.length?'Przewiń, by zobaczyć więcej…':tab==='fav'?'':view.length?'To wszystkie oferty.':nF(F)?'Brak ofert spełniających filtry.':'Brak ofert w tym mieście.';
 }
 
 function renderCities(){
@@ -264,7 +335,8 @@ function renderCities(){
 }
 
 function openDetail(id){
-  const l=DATA.find(x=>x.id===id);if(!l)return;
+  const l=findListing(id);if(!l)return;
+  const db=$('dFav');db.dataset.fav=l.id;db.innerHTML=THUMB;db.setAttribute('aria-pressed',isFav(l.id));db.setAttribute('aria-label',isFav(l.id)?'Usuń z ulubionych':'Dodaj do ulubionych');
   const facts=[['Metraż',m2(l.a)],['Pokoje',rooms(l.r)],['Piętro',floor(l.f)],['Cena za m²',zl(l.ppm)],['Dzielnica',l.ds],['Ulica',l.s],['Dodano',ago(l.at)]].filter(f=>f[1]);
   const n=l.src.length;
   $('detail').innerHTML=pic(l,220)+`<div class="sec"><div class="big">${zl(l.p)}</div>${l.pm!==l.p?`<div class="place">W innych serwisach do ${zl(l.pm)}</div>`:''}<p style="margin:8px 0 0">${esc(l.t)}</p></div>
@@ -281,6 +353,7 @@ $('q').addEventListener('input',renderCities);
 $('cities').addEventListener('click',e=>{const b=e.target.closest('[data-city]');if(!b)return;city=b.dataset.city;store.set('city',city);cmp=[];renderBar();$('picker').classList.remove('open');load()});
 $('list').addEventListener('click',e=>{
   const c=e.target.closest('.card');if(!c)return;const id=c.dataset.id;
+  if(e.target.closest('.fav')){toggleFav(id);return}
   if(e.target.closest('.cmp')){
     cmp=cmp.includes(id)?cmp.filter(x=>x!==id):[...cmp,id].slice(-2);
     for(const el of document.querySelectorAll('.card')){const on=cmp.includes(el.dataset.id);el.classList.toggle('sel',on);const b=el.querySelector('.cmp');b.setAttribute('aria-pressed',on);b.textContent=on?'✓ Do porównania':'+ Porównaj'}
@@ -297,7 +370,7 @@ $('barClear').addEventListener('click',()=>{cmp=[];refresh();renderBar()});
 $('barGo').addEventListener('click',openCompare);
 $('cmpBack').addEventListener('click',()=>$('cmpSheet').classList.remove('open'));
 function openCompare(){
-  const [a,b]=cmp.map(id=>DATA.find(x=>x.id===id));if(!a||!b)return;
+  const [a,b]=cmp.map(findListing);if(!a||!b)return;
   const rows=[['Cena',l=>l.p,zl,'low'],['Cena za m²',l=>l.ppm,zl,'low'],['Metraż',l=>l.a,m2,'high'],['Pokoje',l=>l.r,rooms,'high'],['Piętro',l=>l.f,floor,null],['Dzielnica',l=>l.ds,v=>v,null],['Ulica',l=>l.s,v=>v,null],['Dodano',l=>l.at,ago,null],['Serwisy',l=>l.src.length,String,null]];
   const d=a.p-b.p;
   const sum=d?`Oferta ${d<0?'A':'B'} jest tańsza o ${zl(Math.abs(d))} (różnica ${zl(Math.abs(a.ppm-b.ppm))}/m²).`:'Obie oferty mają tę samą cenę.';
@@ -331,6 +404,9 @@ $('cFloors').addEventListener('click',e=>{const b=e.target.closest('[data-v]');i
 $('cDays').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){draft.days=b.dataset.v==='null'?null:+b.dataset.v;renderFilters()}});
 $('fApply').addEventListener('click',()=>{F={...draft};store.set('filters',JSON.stringify(F));$('filters').classList.remove('open');refresh()});
 $('back').addEventListener('click',()=>$('detailSheet').classList.remove('open'));
+$('dFav').addEventListener('click',e=>toggleFav(e.currentTarget.dataset.fav));
+$('tabAll').addEventListener('click',()=>{if(tab==='all')return;tab='all';cmp=[];renderBar();refresh()});
+$('tabFav').addEventListener('click',async()=>{if(tab==='fav')return;tab='fav';cmp=[];renderBar();refresh();await loadFavCities();if(tab==='fav')refresh()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){for(const id of ['picker','detailSheet','filters','cmpSheet','stSheet'])$(id).classList.remove('open')}});
 const io=new IntersectionObserver(es=>{if(es[0].isIntersecting&&DATA&&shown<view.length)more()},{rootMargin:'400px'});io.observe($('more'));
 
@@ -342,7 +418,7 @@ async function boot(force){
     await load(force);
   }catch{$('total').textContent='Brak połączenia';$('upd').textContent='Nie udało się wczytać danych.'}
 }
-$('reload').addEventListener('click',()=>{for(const k in cache)delete cache[k];boot(true)});
+$('reload').addEventListener('click',async()=>{for(const k in cache)delete cache[k];await boot(true);if(tab==='fav'){await loadFavCities();refresh()}});
 $('stBtn').addEventListener('click',()=>{
   const rows=(META?.sources||[]).map(s=>`<tr><td><b>${esc(s.source)}</b>${s.errors?`<div class="err">${esc(s.errors)}</div>`:''}</td><td>${esc(s.fetched)} ogł.<br><small class="place">${s.at?agoH(s.at):''}</small></td></tr>`).join('');
   $('stBody').innerHTML=`<div class="sec" style="padding-top:0"><div class="big">Status danych</div><p class="place">Ostatni eksport: ${META?esc(agoH(META.updatedAt)):'brak'}. Liczba ogłoszeń pobranych z każdego serwisu w ostatnim imporcie (suma dla wszystkich miast). 0 oznacza, że serwis zablokował pobieranie albo zmienił budowę strony.</p></div><table class="stab">${rows||'<tr><td>Brak informacji</td></tr>'}</table>`;
@@ -352,6 +428,7 @@ $('stBack').addEventListener('click',()=>$('stSheet').classList.remove('open'));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cache[city]&&Date.now()-new Date(cache[city].updatedAt)>3*36e5)$('reload').click()});
 
 renderSorts();
+renderFavCount();
 boot();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
