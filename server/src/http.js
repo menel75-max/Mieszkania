@@ -6,8 +6,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const UA = process.env.USER_AGENT ||
   'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
 
-/** fetch z limitem częstotliwości per host i ponowieniami. */
-export async function politeFetch(url, { json = false, retries = 2 } = {}) {
+// Pamięć stron w ramach jednego importu: obszary (np. Międzyrzec i Szóstka) korzystają z tych samych
+// stron powiatu, więc pobieramy je tylko raz.
+const pageCache = new Map();
+
+/** fetch z limitem częstotliwości per host, ponowieniami i pamięcią stron. */
+export async function politeFetch(url, opts = {}) {
+  const key = `${opts.json ? 'j' : 'h'}:${url}`;
+  if (!pageCache.has(key)) pageCache.set(key, rawFetch(url, opts).catch((e) => { pageCache.delete(key); throw e; }));
+  return pageCache.get(key);
+}
+
+async function rawFetch(url, { json = false, retries = 2 } = {}) {
   const host = new URL(url).host;
   const wait = (lastHit.get(host) || 0) + CONFIG.minDelayMs - Date.now();
   if (wait > 0) await sleep(wait);

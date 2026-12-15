@@ -32,12 +32,15 @@ export const lento = {
   label: 'Lento',
   async *fetchCity(city, { maxPages }) {
     const seen = new Set();
-    for (let page = 1; page <= maxPages; page++) {
-      const html = await politeFetch(`https://${city.slug}.lento.pl/nieruchomosci/mieszkania/sprzedaz.html${page > 1 ? `?page=${page}` : ''}`);
-      if (!html) return;
-      const items = parseLentoList(html, city.slug).filter((o) => !seen.has(o.sourceId));
-      if (!items.length) return;
-      for (const o of items) { seen.add(o.sourceId); yield o; }
+    const path = { mieszkanie: 'mieszkania/sprzedaz', dom: 'domy/sprzedaz', dzialka: 'dzialki' }[city.kind || 'mieszkanie'];
+    // Domy/działki: lista obejmuje też okoliczne miejscowości (subdomena ogłoszenia = miejscowość).
+    const subs = city.center ? city.anchors : [city.slug];
+    for (const sub of subs) for (let page = 1; page <= maxPages; page++) {
+      const html = await politeFetch(`https://${sub}.lento.pl/nieruchomosci/${path}.html${page > 1 ? `?page=${page}` : ''}`);
+      if (!html) break;
+      const items = parseLentoList(html, city.center ? null : city.slug).filter((o) => !seen.has(o.sourceId));
+      if (!items.length) break;
+      for (const o of items) { seen.add(o.sourceId); yield { ...o, locality: o.sub }; }
     }
   },
 };

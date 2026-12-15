@@ -1,8 +1,9 @@
-import { CITIES, CONFIG, cityBySlug } from './config.js';
+import { CITIES, AREAS, CONFIG, cityBySlug } from './config.js';
 import { SOURCES } from './sources/index.js';
 import { makeOffer } from './normalize.js';
 import { upsertOffers, deactivateStale, activeOffers, replaceListings, logIngest } from './db.js';
 import { clusterOffers, mergeCluster } from './dedup.js';
+import { locate } from './geo.js';
 
 /** Pobiera oferty danego miasta ze wszystkich włączonych źródeł. */
 export async function ingestCity(city, { sources = CONFIG.sources, maxPages = CONFIG.maxPages, log = console.log } = {}) {
@@ -12,10 +13,19 @@ export async function ingestCity(city, { sources = CONFIG.sources, maxPages = CO
     if (!src) { log(`[pomijam] nieznane źródło: ${name}`); continue; }
     const startedAt = new Date().toISOString();
     const batch = [];
-    let error;
+    let error, outside = 0, unknown = 0;
     try {
       for await (const raw of src.fetchCity(city, { maxPages })) {
-        const offer = makeOffer(raw._source || src.name, { ...raw, city: city.slug });
+        let extra = {};
+        if (city.center) {
+          // Domy/działki: tylko oferty w promieniu od środka obszaru.
+          const pos = locate(raw, city.center);
+          if (pos) {
+            if (pos.dist > city.radiusKm + 0.5) { outside++; continue; }
+            extra = { dist: pos.dist, loc: pos.loc };
+          } else if (!raw._withinRadius) { unknown++; continue; }
+        }
+        const offer = makeOffer(raw._source || src.name, { ...raw, ...extra, city: city.slug, kind: city.kind });
         if (offer.price && offer.area && offer.url) batch.push(offer);
       }
       anyOk = anyOk || batch.length > 0;
@@ -25,7 +35,7 @@ export async function ingestCity(city, { sources = CONFIG.sources, maxPages = CO
     // Zapisujemy to, co udało się pobrać, nawet jeśli dalsze strony zawiodły.
     if (batch.length) upsertOffers(batch);
     logIngest({ city: city.slug, source: name, startedAt, finishedAt: new Date().toISOString(), fetched: batch.length, error });
-    log(`[${city.slug}] ${src.label}: ${batch.length} ofert${error ? ` (błąd: ${error})` : ''}`);
+    log(`[${city.slug}] ${src.label}: ${batch.length} ofert${city.center ? ` (poza promieniem: ${outside}, nieznane położenie: ${unknown})` : ''}${error ? ` (błąd: ${error})` : ''}`);
   }
   if (anyOk) deactivateStale(city.slug, CONFIG.staleAfterHours);
   return rebuildListings(city.slug);
@@ -49,7 +59,7 @@ export function rebuildListings(citySlug) {
 // Uruchomienie z linii poleceń: node src/ingest.js warszawa krakow | --all
 if (import.meta.url === `file://${process.argv[1]}`) {
   const args = process.argv.slice(2);
-  const cities = args.includes('--all') || !args.length ? CITIES : args.map(cityBySlug).filter(Boolean);
+  const cities = args.includes('--all') || !args.length ? [...CITIES, ...AREAS].map((c) => cityBySlug(c.slug)) : args.map(cityBySlug).filter(Boolean);
   for (const c of cities) {
     const r = await ingestCity(c);
     console.log(`[${c.slug}] ${r.offers} ofert → ${r.listings} unikalnych mieszkań`);

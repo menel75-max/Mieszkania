@@ -29,13 +29,16 @@ export const sprzedajemy = {
   name: 'sprzedajemy',
   label: 'Sprzedajemy',
   async *fetchCity(city, { maxPages }) {
-    for (let page = 1; page <= maxPages; page++) {
-      const html = await politeFetch(`https://sprzedajemy.pl/${city.slug}/nieruchomosci${page > 1 ? `?offset=${(page - 1) * 30}` : ''}`);
-      if (!html) return;
+    const seg = { mieszkanie: 'mieszkania', dom: 'domy', dzialka: 'dzialki' }[city.kind || 'mieszkanie'];
+    const towns = city.center ? city.anchorCities : [city];
+    for (const town of towns) for (let page = 1; page <= maxPages; page++) {
+      const html = await politeFetch(`https://sprzedajemy.pl/${town.slug}/nieruchomosci${page > 1 ? `?offset=${(page - 1) * 30}` : ''}`);
+      if (!html) break;
       const all = parseSprzedajemyList(html);
-      if (!all.length) return;
-      yield* all.filter((o) => /\/nieruchomosci\/mieszkania\/sprzedaz/.test(o.category) && o.category.includes(`/${city.slug}/`));
-      if (all.length < 30) return;
+      if (!all.length) break;
+      yield* all.filter((o) => new RegExp(`/nieruchomosci/${seg}/sprzedaz`).test(o.category) && o.category.includes(`/${town.slug}/`))
+        .map((o) => ({ ...o, locality: town.name }));
+      if (all.length < 30) break;
     }
   },
 };

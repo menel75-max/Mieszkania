@@ -53,14 +53,18 @@ function makeSource({ name, label, base, url, refTo }) {
     label,
     async *fetchCity(city, { maxPages }) {
       const seen = new Set();
-      for (let page = 1; page <= maxPages; page++) {
-        const html = await politeFetch(url(city, page));
-        if (!html) return;
-        const items = parseMorizonFamily(html, base).filter((o) => !seen.has(o.sourceId) && sameCity(o.locality, city.name));
-        if (!items.length) return;
+      // Domy/działki: lista całego powiatu (filtr odległości robi ingest). Gratka ma te same ogłoszenia co Morizon.
+      if (city.center && refTo) return;
+      const seg = { dom: 'domy', dzialka: 'dzialki' }[city.kind];
+      const pages = city.center ? city.powiats.map((p) => (n) => `${base}/${seg}/${p}/${n > 1 ? `?page=${n}` : ''}`) : [(n) => url(city, n)];
+      for (const pageUrl of pages) for (let page = 1; page <= maxPages; page++) {
+        const html = await politeFetch(pageUrl(page));
+        if (!html) break;
+        const items = parseMorizonFamily(html, base).filter((o) => !seen.has(o.sourceId) && (city.center || sameCity(o.locality, city.name)));
+        if (!items.length) break;
         for (const o of items) {
           seen.add(o.sourceId);
-          yield { ...o, externalRef: refTo ? `${refTo}:${o.sourceId}` : null };
+          yield { ...o, locality: city.center ? (o.locality.split(', ').slice(2).join(', ') || o.locality) : o.locality, externalRef: refTo ? `${refTo}:${o.sourceId}` : null };
         }
       }
     },

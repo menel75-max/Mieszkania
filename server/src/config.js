@@ -33,7 +33,32 @@ export const CITIES = [
   },
 ];
 
-export const cityBySlug = (slug) => CITIES.find((c) => c.slug === slug);
+// Domy i działki: obszary „miejscowość + promień". `anchors` to miasta, dla których serwisy mają strony
+// wyników; `powiats` — powiaty dla serwisów, które listują cały powiat. Odległość liczy ingest (src/geo.js).
+const MIEDZYRZEC = { lat: 51.98532, lng: 22.78425 };
+const RADZYN = { lat: 51.78273, lng: 22.62088 };
+const SZOSTKA = { lat: 51.88052, lng: 22.78298 };
+const AREA_BASE = [
+  { key: 'miedzyrzec', name: 'Międzyrzec Podlaski', center: MIEDZYRZEC, anchors: ['miedzyrzec-podlaski'], powiats: ['bialski'], olxDist: 10 },
+  { key: 'radzyn', name: 'Radzyń Podlaski', center: RADZYN, anchors: ['radzyn-podlaski'], powiats: ['radzynski'], olxDist: 10 },
+  {
+    key: 'szostka', name: 'Szóstka (gm. Drelów)', center: SZOSTKA, anchors: ['miedzyrzec-podlaski', 'radzyn-podlaski'],
+    powiats: ['bialski', 'radzynski'], olxAnchor: 'miedzyrzec-podlaski', olxDist: 30,
+    otodomPath: 'lubelskie/bialski/drelow/szostka', adresowo: 'szostka',
+  },
+];
+export const KINDS = { mieszkanie: 'Mieszkania', dom: 'Domy', dzialka: 'Działki' };
+export const AREAS = ['dom', 'dzialka'].flatMap((kind) => AREA_BASE.map((a) => ({
+  ...a, kind, slug: `${kind}-${a.key}`, radiusKm: 10,
+})));
+
+export const cityBySlug = (slug) => {
+  const c = CITIES.find((x) => x.slug === slug);
+  if (c) return { kind: 'mieszkanie', ...c };
+  const a = AREAS.find((x) => x.slug === slug);
+  return a ? { ...a, anchorCities: a.anchors.map((s) => CITIES.find((x) => x.slug === s)) } : undefined;
+};
+export const isArea = (t) => !!t?.center;
 
 export const CONFIG = {
   port: Number(process.env.PORT || 3000),

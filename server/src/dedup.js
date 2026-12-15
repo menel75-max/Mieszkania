@@ -21,11 +21,15 @@ export function pairScore(a, b, cache = new Map()) {
 
   let score = 0;
 
-  // Metraż — portale często zaokrąglają (54.3 vs 54), stąd tolerancja.
+  // Domy i działki: różne miejscowości = różne nieruchomości.
+  if (a.loc && b.loc && a.loc !== b.loc) return 0;
+
+  // Metraż — portale często zaokrąglają (54.3 vs 54), stąd tolerancja; dla dużych działek względna.
   const dArea = Math.abs(a.area - b.area);
-  if (dArea <= 0.3) score += 3;
-  else if (dArea <= 1.0) score += 2;
-  else if (dArea <= 2.0) score += 0.5;
+  const rel = dArea / Math.max(a.area, b.area);
+  if (dArea <= 0.3 || rel <= 0.002) score += 3;
+  else if (dArea <= 1.0 || rel <= 0.01) score += 2;
+  else if (dArea <= 2.0 || rel <= 0.02) score += 0.5;
   else return 0;
 
   // Cena — różne biura potrafią wystawić z inną ceną; aktualizacje cen też się zdarzają.
@@ -88,11 +92,13 @@ export function clusterOffers(offers) {
   const uf = new UnionFind(offers.map((o) => o.id));
   const cache = new Map();
 
-  // Blokowanie po metrażu: kubełki co 1 m², porównujemy z kubełkiem sąsiednim.
+  // Blokowanie po metrażu: kubełki logarytmiczne (~2% szerokości: ~1 m² dla mieszkań,
+  // ~20 m² dla działki 1000 m²), porównujemy z kubełkiem sąsiednim.
+  const bucketOf = (area) => Math.floor(Math.log(area) * 50);
   const buckets = new Map();
   for (const o of offers) {
     if (!o.area) continue;
-    const k = `${o.city}|${Math.floor(o.area)}`;
+    const k = `${o.city}|${bucketOf(o.area)}`;
     if (!buckets.has(k)) buckets.set(k, []);
     buckets.get(k).push(o);
   }
@@ -135,6 +141,10 @@ export function mergeCluster(clusterId, members) {
   return {
     id: clusterId,
     city: sorted[0].city,
+    kind: sorted[0].kind || 'mieszkanie',
+    loc: pick('loc') || pick('locality'),
+    dist: members.map((m) => m.dist).filter((d) => d != null).sort((x, y) => x - y)[0] ?? null,
+    plot: pick('plot'),
     title: pick('title'),
     description: pick('description'),
     price,

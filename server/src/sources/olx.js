@@ -9,8 +9,11 @@ export const olx = {
   name: 'olx',
   label: 'OLX',
   async *fetchCity(city, { maxPages }) {
+    const seg = { mieszkanie: 'mieszkania', dom: 'domy', dzialka: 'dzialki' }[city.kind || 'mieszkanie'];
+    const slug = city.center ? (city.olxAnchor || city.anchors[0]) : city.slug;
+    const dist = city.center ? `&search%5Bdist%5D=${city.olxDist || 10}` : '';
     for (let page = 1; page <= maxPages; page++) {
-      const url = `https://www.olx.pl/nieruchomosci/mieszkania/sprzedaz/${city.slug}/?page=${page}&search%5Border%5D=created_at:desc`;
+      const url = `https://www.olx.pl/nieruchomosci/${seg}/sprzedaz/${slug}/?page=${page}&search%5Border%5D=created_at:desc${dist}`;
       const html = await politeFetch(url);
       if (!html) return;
       const state = windowState(html, 'window.__PRERENDERED_STATE__');
@@ -31,7 +34,9 @@ export const olx = {
           title: ad.title,
           description: ad.description,
           price: ad.price?.regularPrice?.value,
-          area: param('m')?.normalizedValue ?? param('m')?.value,
+          area: (param('m') ?? param('area') ?? param('powierzchnia'))?.normalizedValue ?? param('m')?.value,
+          plot: (param('area_plot') ?? param('dzialka') ?? param('plot_area'))?.normalizedValue ?? null,
+          locality: ad.location?.cityName,
           rooms: param('rooms')?.normalizedValue,
           floor: param('floor_select')?.normalizedValue?.replace('floor_', ''),
           district: ad.location?.districtName,

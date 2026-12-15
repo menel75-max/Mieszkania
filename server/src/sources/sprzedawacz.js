@@ -35,15 +35,17 @@ export const sprzedawacz = {
   label: 'Sprzedawacz',
   async *fetchCity(city, { maxPages }) {
     const seen = new Set();
-    for (let page = 1; page <= maxPages; page++) {
-      const html = await politeFetch(`https://sprzedawacz.pl/nieruchomosci/mieszkania/sprzedaz/?q=${encodeURIComponent(city.name)}${page > 1 ? `&page=${page}` : ''}`);
-      if (!html) return;
+    const seg = { mieszkanie: 'mieszkania', dom: 'domy', dzialka: 'dzialki' }[city.kind || 'mieszkanie'];
+    const names = city.center ? city.anchorCities.map((c) => c.name) : [city.name];
+    for (const name of names) for (let page = 1; page <= maxPages; page++) {
+      const html = await politeFetch(`https://sprzedawacz.pl/nieruchomosci/${seg}/sprzedaz/?q=${encodeURIComponent(name)}${page > 1 ? `&page=${page}` : ''}`);
+      if (!html) break;
       const imgs = imagesByTitle(html);
       const items = parseSprzedawaczList(html).filter((o) => !seen.has(o.sourceId));
-      if (!items.length) return;
+      if (!items.length) break;
       for (const o of items) {
         seen.add(o.sourceId);
-        if (!sameCity(o.locality || o.title, city.name)) continue;
+        if (!city.center && !sameCity(o.locality || o.title, city.name)) continue;
         const img = [...imgs].find(([t]) => o.title.startsWith(t))?.[1];
         yield { ...o, image: img || null };
       }

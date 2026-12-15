@@ -34,13 +34,16 @@ export const nieruchomosciOnline = {
   label: 'Nieruchomości-online',
   async *fetchCity(city, { maxPages }) {
     const seen = new Set();
-    for (let page = 1; page <= maxPages; page++) {
-      const html = await politeFetch(`https://${city.slug}.nieruchomosci-online.pl/mieszkania,sprzedaz/${page > 1 ? `?p=${page}` : ''}`);
-      if (!html) return;
+    const seg = { mieszkanie: 'mieszkania', dom: 'domy', dzialka: 'dzialki' }[city.kind || 'mieszkanie'];
+    // Strona miasta obejmuje też okolice — dla domów/działek bierzemy wszystko (filtr odległości w ingest).
+    const subs = city.center ? city.anchors : [city.slug];
+    for (const sub of subs) for (let page = 1; page <= maxPages; page++) {
+      const html = await politeFetch(`https://${sub}.nieruchomosci-online.pl/${seg},sprzedaz/${page > 1 ? `?p=${page}` : ''}`);
+      if (!html) break;
       const all = parseNolList(html).filter((o) => !seen.has(o.sourceId));
-      if (!all.length) return;
+      if (!all.length) break;
       all.forEach((o) => seen.add(o.sourceId));
-      yield* all.filter((o) => sameCity(o.locality, city.name));
+      yield* city.center ? all : all.filter((o) => sameCity(o.locality, city.name));
     }
   },
 };

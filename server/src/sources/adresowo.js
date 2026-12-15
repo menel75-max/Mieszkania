@@ -1,5 +1,6 @@
 import { politeFetch } from '../http.js';
 import { htmlText, sameCity } from '../extract.js';
+import { resolveLocality, km } from '../geo.js';
 
 // Adresowo: karty ofert w HTML (<div data-offer-card data-id="…">). Strona wyników dokłada
 // oferty z okolicznych miejscowości, więc zostawiamy tylko te z wybranego miasta.
@@ -58,12 +59,18 @@ export const adresowo = {
   async *fetchCity(city, { maxPages }) {
     const seen = new Set();
     let details = 0;
-    for (let page = 1; page <= maxPages; page++) {
-      const html = await politeFetch(`${BASE}/mieszkania/${city.adresowo || city.slug}/${page > 1 ? `_l${page}` : ''}`);
-      if (!html) return;
+    const seg = { mieszkanie: 'mieszkania', dom: 'domy', dzialka: 'dzialki' }[city.kind || 'mieszkanie'];
+    // Strona miasta/wsi zawiera też „oferty z najbliższej okolicy" — dla domów/działek to zaleta.
+    const slugs = city.center ? (city.adresowo ? [city.adresowo] : city.anchorCities.map((c) => c.adresowo || c.slug)) : [city.adresowo || city.slug];
+    for (const slug of slugs) for (let page = 1; page <= maxPages; page++) {
+      const html = await politeFetch(`${BASE}/${seg}/${slug}/${page > 1 ? `_l${page}` : ''}`);
+      if (!html) break;
       const all = parseAdresowoList(html).filter((o) => !seen.has(o.sourceId));
       all.forEach((o) => seen.add(o.sourceId));
-      const local = all.filter((o) => sameCity(o.locality, city.name));
+      // Mieszkania: tylko z miasta. Domy/działki: odrzucamy to, co na pewno jest za daleko (reszta po szczegółach).
+      const local = city.center
+        ? all.filter((o) => { const g = resolveLocality(o.locality, city.center); return !g || km(g, city.center) <= city.radiusKm + 3; })
+        : all.filter((o) => sameCity(o.locality, city.name));
       for (const o of local) {
         let extra = {};
         if (details < MAX_DETAILS) {
@@ -73,7 +80,7 @@ export const adresowo = {
         yield { ...o, ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v != null && v !== '')) };
       }
       // Koniec, gdy na stronie nie ma już ofert z tego miasta (dalej są tylko okoliczne).
-      if (!local.length || all.length < 20) return;
+      if (!local.length || all.length < 20) break;
     }
   },
 };

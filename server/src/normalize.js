@@ -21,9 +21,11 @@ export function normalizePrice(v) {
   return n && n > 1000 ? Math.round(n) : null;
 }
 
-export function normalizeArea(v) {
-  const n = toNumber(v);
-  return n && n > 5 && n < 2000 ? Math.round(n * 100) / 100 : null;
+export function normalizeArea(v, kind = 'mieszkanie') {
+  let n = toNumber(v);
+  if (typeof v === 'string' && /\bha\b/i.test(v)) n = n * 10000; // „1,5 ha"
+  const max = kind === 'dzialka' ? 5e6 : 3000;
+  return n && n > 5 && n < max ? Math.round(n * 100) / 100 : null;
 }
 
 const WORD_NUMBERS = {
@@ -100,9 +102,15 @@ export function haversineMeters(lat1, lng1, lat2, lng2) {
 
 /** Ujednolicona oferta. Każde źródło zwraca obiekty w tym kształcie. */
 export function makeOffer(source, raw) {
+  const kind = raw.kind || 'mieszkanie';
   const price = normalizePrice(raw.price);
-  const area = normalizeArea(raw.area);
+  const area = normalizeArea(raw.area, kind);
   return {
+    kind,
+    locality: raw.locality ? String(raw.locality).trim().slice(0, 120) : null,
+    loc: raw.loc || null,
+    dist: raw.dist != null ? Math.round(raw.dist * 10) / 10 : null,
+    plot: kind === 'dom' ? normalizeArea(raw.plot, 'dzialka') : null,
     id: `${source}:${raw.sourceId}`,
     source,
     sourceId: String(raw.sourceId),
@@ -112,8 +120,8 @@ export function makeOffer(source, raw) {
     description: (raw.description || '').slice(0, 5000),
     price,
     area,
-    rooms: normalizeRooms(raw.rooms),
-    floor: normalizeFloor(raw.floor),
+    rooms: kind === 'dzialka' ? null : normalizeRooms(raw.rooms),
+    floor: kind === 'mieszkanie' ? normalizeFloor(raw.floor) : null,
     street: raw.street ? String(raw.street).trim() : null, // do wyświetlenia; porównanie przez normalizeStreet()
     district: raw.district ? String(raw.district).trim() : null,
     lat: toNumber(raw.lat),

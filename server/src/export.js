@@ -2,7 +2,7 @@
 // Użycie: node src/export.js [katalog]   (domyślnie ../web/data)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { CITIES } from './config.js';
+import { CITIES, AREAS } from './config.js';
 import { getDb } from './db.js';
 import { SOURCE_LABELS } from './sources/index.js';
 
@@ -12,9 +12,11 @@ export function exportStatic(outDir = resolve(import.meta.dirname, '../../web/da
   const updatedAt = new Date().toISOString();
   const cities = [];
 
-  for (const c of CITIES) {
+  const targets = [...CITIES.map((c) => ({ ...c, kind: 'mieszkanie' })), ...AREAS];
+  for (const c of targets) {
     const rows = db.prepare('SELECT * FROM listings WHERE city = ?').all(c.slug);
-    if (!rows.length) continue;
+    // Miasta z mieszkaniami pokazujemy tylko z ofertami; obszary domów/działek zawsze (nawet puste).
+    if (!rows.length && !c.center) continue;
     const items = rows.map((r) => ({
       id: r.id,
       t: r.title,
@@ -30,10 +32,14 @@ export function exportStatic(outDir = resolve(import.meta.dirname, '../../web/da
       at: r.created_at || r.first_seen,
       n: r.first_seen,
       img: r.image,
+      k: r.kind || 'mieszkanie',
+      loc: r.loc || null,
+      km: r.dist != null ? Math.round(r.dist * 10) / 10 : null,
+      pl: r.plot || null,
       src: JSON.parse(r.sources_json).map((s) => [SOURCE_LABELS[s.source] || s.source, s.price, s.url]),
     }));
     writeFileSync(join(outDir, `${c.slug}.json`), JSON.stringify({ city: c.slug, updatedAt, items }));
-    cities.push({ slug: c.slug, name: c.name, count: items.length });
+    cities.push({ slug: c.slug, name: c.name, count: items.length, kind: c.kind, ...(c.center ? { radius: c.radiusKm } : {}) });
   }
 
   // Stan ostatniego importu z każdego serwisu — strona pokazuje go w „Status danych".

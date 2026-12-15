@@ -6,9 +6,13 @@ export const otodom = {
   name: 'otodom',
   label: 'Otodom',
   async *fetchCity(city, { maxPages }) {
+    // Domy/działki: wyszukiwanie Otodom w promieniu od miejscowości (distanceRadius).
+    const anchor = city.center ? city.anchorCities[0] : city;
+    const path = city.otodomPath || anchor.otodomPath || `${anchor.voiv}/${anchor.slug}/${anchor.slug}/${anchor.slug}`;
+    const seg = { mieszkanie: 'mieszkanie', dom: 'dom', dzialka: 'dzialka' }[city.kind || 'mieszkanie'];
+    const radius = city.center ? `&distanceRadius=${city.radiusKm}` : '';
     for (let page = 1; page <= maxPages; page++) {
-      const path = city.otodomPath || `${city.voiv}/${city.slug}/${city.slug}/${city.slug}`;
-      const url = `https://www.otodom.pl/pl/wyniki/sprzedaz/mieszkanie/${path}?limit=72&page=${page}&by=LATEST&direction=DESC`;
+      const url = `https://www.otodom.pl/pl/wyniki/sprzedaz/${seg}/${path}?limit=72&page=${page}&by=LATEST&direction=DESC${radius}`;
       const html = await politeFetch(url);
       if (!html) return;
       const data = nextData(html);
@@ -38,6 +42,9 @@ export const otodom = {
           image: it.images?.[0]?.medium || it.images?.[0]?.large,
           createdAt: it.dateCreated,
           agency: it.agency?.name,
+          locality: it.location?.address?.city?.name,
+          plot: it.terrainAreaInSquareMeters ?? it.plotArea ?? null,
+          _withinRadius: !!city.center, // Otodom sam ograniczył wyniki do promienia
         };
       }
       if (search.pagination && page >= search.pagination.totalPages) return;

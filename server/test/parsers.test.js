@@ -187,3 +187,22 @@ test('Gethome: oferty ze stanu strony', () => {
   assert.equal(n.floor, 0);
   assert.equal(n.street, 'Brzeska');
 });
+
+import { resolveLocality, locate } from '../src/geo.js';
+import { cityBySlug, AREAS } from '../src/config.js';
+
+test('Słownik miejscowości i odległość', () => {
+  const szostka = cityBySlug('dom-szostka');
+  assert.equal(AREAS.length, 6);
+  assert.equal(resolveLocality('Szóstka', szostka.center).name, 'Szóstka');
+  assert.equal(resolveLocality('dom Kąkolewnica, gm. Kąkolewnica', szostka.center).name, 'Kąkolewnica');
+  assert.equal(resolveLocality('radzyn-podlaski', szostka.center).name, 'Radzyń Podlaski');
+  assert.equal(resolveLocality('Warszawa, Mokotów', szostka.center), null);
+  const d = locate({ locality: 'Drelów' }, szostka.center);
+  assert.ok(d.dist > 5 && d.dist < 10, `Drelów ${d.dist}`);
+  const mz = locate({ locality: 'Międzyrzec Podlaski' }, szostka.center);
+  assert.ok(mz.dist > 10, `Międzyrzec od Szóstki ${mz.dist}`);
+  // Współrzędne mają pierwszeństwo przed nazwą; błędne (daleko) są pomijane.
+  assert.ok(locate({ lat: 51.8805, lng: 22.783, locality: 'Radzyń Podlaski' }, szostka.center).dist < 0.1);
+  assert.equal(locate({ lat: 52.23, lng: 21.01, locality: 'Szóstka' }, szostka.center).loc, 'Szóstka');
+});

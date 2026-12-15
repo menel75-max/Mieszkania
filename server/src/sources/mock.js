@@ -37,7 +37,41 @@ function rng(seed) {
 }
 const pickFrom = (r, arr) => arr[Math.floor(r() * arr.length)];
 
+import { readFileSync } from 'node:fs';
+const GAZ = JSON.parse(readFileSync(new URL('../gazetteer.json', import.meta.url), 'utf8'));
+const kmTo = (a, b) => Math.hypot((a[1] - b.lat) * 111, (a[2] - b.lng) * 68.7);
+
+// Domy i działki wokół środka obszaru (wsie ze słownika, część celowo poza promieniem).
+function generateAreaMock(area, count = 40) {
+  const r = rng(area.slug);
+  const places = GAZ.filter((g) => kmTo(g, area.center) <= area.radiusKm + 4);
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const [name, lat, lng] = places[Math.floor(r() * places.length)];
+    const isPlot = area.kind === 'dzialka';
+    const size = isPlot ? Math.round(500 + r() * 4000) : Math.round(70 + r() * 150);
+    const plot = isPlot ? null : Math.round(600 + r() * 2500);
+    const price = Math.round((isPlot ? size * (30 + r() * 90) : size * (3500 + r() * 2500)) / 1000) * 1000;
+    const createdAt = new Date(Date.now() - Math.floor(r() * 40) * 86400e3).toISOString();
+    const n = r() < 0.5 ? 1 : 2;
+    for (const source of [...SOURCES].sort(() => r() - 0.5).slice(0, n)) {
+      const id = `${area.slug}-${i}-${source}`;
+      out.push({
+        source, sourceId: id, url: `https://example.com/${source}/${id}`,
+        title: isPlot ? `Działka ${r() < 0.5 ? 'budowlana' : 'rolno-budowlana'} ${size} m² – ${name}` : `Dom ${Math.round(size)} m² na działce ${plot} m² – ${name}`,
+        description: `${isPlot ? 'Działka' : 'Dom'} w miejscowości ${name}. Nr ref ${i}.`,
+        price: Math.round(price * (1 + (r() - 0.5) * 0.01) / 100) * 100,
+        area: size, plot, rooms: isPlot ? null : 3 + Math.floor(r() * 4),
+        locality: name, lat: source === 'olx' ? lat : null, lng: source === 'olx' ? lng : null,
+        image: null, createdAt,
+      });
+    }
+  }
+  return out;
+}
+
 export function generateMock(city, count = 60) {
+  if (city.center) return generateAreaMock(city);
   const r = rng(city.slug);
   const out = [];
   const districts = DISTRICTS[city.slug] || ['Centrum', 'Stare Miasto', 'Osiedle Północ', 'Zatorze'];

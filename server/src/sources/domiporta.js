@@ -33,13 +33,17 @@ export const domiporta = {
   label: 'Domiporta',
   async *fetchCity(city, { maxPages }) {
     const seen = new Set();
-    for (let page = 1; page <= maxPages; page++) {
-      const html = await politeFetch(`${BASE}/mieszkanie/sprzedam/${city.voiv.replace('--', '-')}/${city.slug}${page > 1 ? `?PageNumber=${page}` : ''}`);
-      if (!html) return;
+    const seg = { dom: 'dom', dzialka: 'dzialke' }[city.kind];
+    const bases = city.center
+      ? city.powiats.map((p) => `${BASE}/${seg}/sprzedam/lubelskie/${p}`)
+      : [`${BASE}/mieszkanie/sprzedam/${city.voiv.replace('--', '-')}/${city.slug}`];
+    for (const b of bases) for (let page = 1; page <= maxPages; page++) {
+      const html = await politeFetch(`${b}${page > 1 ? `?PageNumber=${page}` : ''}`);
+      if (!html) break;
       const all = parseDomiportaList(html).filter((o) => !seen.has(o.sourceId));
-      if (!all.length) return;
+      if (!all.length) break;
       all.forEach((o) => seen.add(o.sourceId));
-      yield* all.filter((o) => sameCity(o.locality, city.name));
+      yield* city.center ? all : all.filter((o) => sameCity(o.locality, city.name));
     }
   },
 };
