@@ -134,7 +134,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.14.0';
+  const VERSION = '026.14.1';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -6015,19 +6015,29 @@
   const MCLOSE = { id: 'mclose', x: 620, y: 800, w: 360, h: 74 };
   // wsparcie autora (buycoffee.to): mały przycisk w menu i na ekranie końca zmiany, nigdy w trakcie biegu
   const KAWA_URL = 'https://buycoffee.to/menel-records';
-  const KAWA_MENU = { id: 'kawa', x: 408, y: 796, w: 312, h: 56 }, KAWA_OVER = { id: 'kawa', x: 1150, y: 662, w: 400, h: 58 };
+  const KAWA_MENU = { id: 'kawa', x: 408, y: 796, w: 312, h: 56 }, KAWA_OVER = { id: 'kawa', x: 50, y: 657, w: 1500, h: 66 };
   function openKawa() {
     const a = document.createElement('a'); a.href = KAWA_URL; a.target = '_blank'; a.rel = 'noopener';
     document.body.appendChild(a); a.click(); a.remove();
   }
   function drawKawa(b, t, sub) {
-    const d = b.h + 18, cx = b.x + d / 2 - 6, cy = b.y + b.h / 2;
+    const d = b.h + 18, cx = b.x + d / 2 - (b.w > 700 ? 0 : 6), cy = b.y + b.h / 2;
     card(b.x + 18, b.y, b.w - 18, b.h, b.h / 2, 'rgba(40,30,22,0.88)', 'rgba(24,18,14,0.88)', '#f2c230', 3);
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.sin(t * 0.9) * 0.05);                       // logo lekko się kołysze
     ctx.fillStyle = '#1b1714'; ctx.beginPath(); ctx.arc(0, 0, d / 2 + 3, 0, 7); ctx.fill();
     img2('wsparcie/menel_logo', 0, 0, d); ctx.restore();
     const tx = b.x + d + 8, cw = b.h * 0.86;
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    if (b.w > 700) {                   // szeroki pasek (koniec zmiany): napis w jednej linii, na środku
+      ctx.font = 'bold 32px Arial, sans-serif'; const w1 = ctx.measureText('POSTAW KAWĘ').width;
+      ctx.font = '22px Arial, sans-serif'; const w2 = ctx.measureText(sub).width, x0 = b.x + b.w / 2 - (w1 + 28 + w2) / 2;
+      ctx.font = 'bold 32px Arial, sans-serif'; ctx.fillStyle = '#f2c230'; ctx.fillText('POSTAW KAWĘ', x0, cy + 1);
+      ctx.font = '22px Arial, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillText(sub, x0 + w1 + 28, cy + 2);
+      ctx.font = '17px Arial, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.textAlign = 'right';
+      ctx.fillText('buycoffee.to/menel-records', b.x + b.w - cw - 34, cy + 2);
+      img2('wsparcie/kawa_wsparcie', b.x + b.w - cw / 2 - 16, cy - 1 + Math.sin(t * 2) * 1.5, cw);
+      ctx.textAlign = 'center'; return;
+    }
     ctx.font = 'bold 23px Arial, sans-serif'; ctx.fillStyle = '#f2c230'; ctx.fillText('POSTAW KAWĘ', tx, cy - 9);
     ctx.font = '15px Arial, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillText(sub, tx, cy + 13);
     img2('wsparcie/kawa_wsparcie', b.x + b.w - cw / 2 - 12, cy - 1 + Math.sin(t * 2) * 1.5, cw);
