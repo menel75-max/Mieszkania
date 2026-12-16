@@ -11,7 +11,7 @@ import re
 import xml.dom.minidom
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-FOLDERS = ["postac", "maszyny", "przeszkody", "ui", "tlo"]
+FOLDERS = ["postac", "maszyny", "przeszkody", "ui", "tlo", "wsparcie"]
 SHADOW = re.compile(r'<ellipse[^>]*fill="#000" opacity="\.12"/>')
 
 assets = {}
@@ -24,6 +24,16 @@ for folder in FOLDERS:
             assets[f"{folder}/{name[:-4]}"] = (
                 '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 900" width="1600" height="900">'
                 f'<image width="1600" height="900" xlink:href="data:image/jpeg;base64,{b64}" href="data:image/jpeg;base64,{b64}"/></svg>')
+            continue
+        if folder == "wsparcie" and name.endswith(".png"):     # logo i kubek wsparcia: PNG z przezroczystością w SVG
+            import base64, struct
+            with open(os.path.join(ROOT, folder, name), "rb") as f:
+                raw = f.read()
+            pw, ph = struct.unpack(">II", raw[16:24])
+            b64 = base64.b64encode(raw).decode()
+            assets[f"{folder}/{name[:-4]}"] = (
+                f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 {pw} {ph}" width="{pw}" height="{ph}">'
+                f'<image width="{pw}" height="{ph}" xlink:href="data:image/png;base64,{b64}" href="data:image/png;base64,{b64}"/></svg>')
             continue
         if not name.endswith(".svg"):
             continue

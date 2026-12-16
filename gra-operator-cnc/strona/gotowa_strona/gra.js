@@ -134,7 +134,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.13.2';
+  const VERSION = '026.14.0';
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -6013,6 +6013,26 @@
   // menu: lewa kolumna (postać, start), prawa: NA HALI, tablica TOP 10 i kafle (pomoc / osiągnięcia / szafka)
   const MENU_TILES = [{ id: 'help', x: 770, y: 632, w: 250, h: 218 }, { id: 'ach', x: 1045, y: 632, w: 250, h: 218 }, { id: 'szafka', x: 1320, y: 632, w: 250, h: 218 }];
   const MCLOSE = { id: 'mclose', x: 620, y: 800, w: 360, h: 74 };
+  // wsparcie autora (buycoffee.to): mały przycisk w menu i na ekranie końca zmiany, nigdy w trakcie biegu
+  const KAWA_URL = 'https://buycoffee.to/menel-records';
+  const KAWA_MENU = { id: 'kawa', x: 408, y: 796, w: 312, h: 56 }, KAWA_OVER = { id: 'kawa', x: 1150, y: 662, w: 400, h: 58 };
+  function openKawa() {
+    const a = document.createElement('a'); a.href = KAWA_URL; a.target = '_blank'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  function drawKawa(b, t, sub) {
+    const d = b.h + 18, cx = b.x + d / 2 - 6, cy = b.y + b.h / 2;
+    card(b.x + 18, b.y, b.w - 18, b.h, b.h / 2, 'rgba(40,30,22,0.88)', 'rgba(24,18,14,0.88)', '#f2c230', 3);
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.sin(t * 0.9) * 0.05);                       // logo lekko się kołysze
+    ctx.fillStyle = '#1b1714'; ctx.beginPath(); ctx.arc(0, 0, d / 2 + 3, 0, 7); ctx.fill();
+    img2('wsparcie/menel_logo', 0, 0, d); ctx.restore();
+    const tx = b.x + d + 8, cw = b.h * 0.86;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold 23px Arial, sans-serif'; ctx.fillStyle = '#f2c230'; ctx.fillText('POSTAW KAWĘ', tx, cy - 9);
+    ctx.font = '15px Arial, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillText(sub, tx, cy + 13);
+    img2('wsparcie/kawa_wsparcie', b.x + b.w - cw / 2 - 12, cy - 1 + Math.sin(t * 2) * 1.5, cw);
+    ctx.textAlign = 'center';
+  }
   const locCell = (i, n) => ({ id: 'loc' + i, x: 560 + (i % 4) * 250, y: 238 + Math.floor(i / 4) * 262, w: 234, h: 244 });
   let menuPage = null, menuPageT = 0, menuT0 = 0, menuLast = -9, boardT0 = 0;
   function buttons() {
@@ -6023,10 +6043,10 @@
     if (state === 'menu') return [
       { id: 'm', x: 60, y: 160, w: 320, h: 330 }, { id: 'k', x: 400, y: 160, w: 320, h: 330 },
       { id: 'normal', x: 60, y: 515, w: 660, h: 96 }, { id: 'daily', x: 60, y: 630, w: 660, h: 150 },
-      ...MENU_TILES, { id: 'imie', x: 60, y: 800, w: 330, h: 46 },
+      ...MENU_TILES, { id: 'imie', x: 60, y: 800, w: 330, h: 46 }, KAWA_MENU,
       ...(NET.ok ? BOARD_TABS.map((t, i) => ({ id: 'bt' + i, x: 790 + i * 192, y: 252, w: 184, h: 36 })) : [])];
     if (state === 'over') return [
-      { id: 'again', x: 50, y: 730, w: 500, h: 120 }, { id: 'share', x: 580, y: 730, w: 470, h: 120 }, { id: 'menu', x: 1080, y: 730, w: 470, h: 120 }];
+      { id: 'again', x: 50, y: 730, w: 500, h: 120 }, { id: 'share', x: 580, y: 730, w: 470, h: 120 }, { id: 'menu', x: 1080, y: 730, w: 470, h: 120 }, KAWA_OVER];
     return [];
   }
   const hitBtn = (gx, gy) => buttons().find(b => gx > b.x && gx < b.x + b.w && gy > b.y && gy < b.y + b.h);
@@ -6046,6 +6066,7 @@
     else if (id === 'normal') startGame(false);
     else if (id === 'daily') startGame(true);
     else if (id === 'imie') showName();
+    else if (id === 'kawa') { sfx.coin(); openKawa(); }
     else if (id === 'again') { if (overT > 0.6) startGame(daily); }
     else if (id === 'share') share();
     else if (id === 'menu') { hideName(); hideShare(); state = 'menu'; menuPage = null; reset(); }
@@ -6590,6 +6611,7 @@
       card(nb.x, nb.y, nb.w, nb.h, 23, 'rgba(255,255,255,0.14)', 'rgba(255,255,255,0.06)', '#6d7177', 3);
       outlined(nm ? '✎ ' + nm : '✎ PODAJ IMIĘ', nb.x + nb.w / 2, nb.y + nb.h / 2 + 1, 22, nm ? '#ffffff' : '#f2c230');
       ctx.restore(); }
+    ctx.save(); ctx.globalAlpha = ent(6); drawKawa(KAWA_MENU, t, 'wesprzyj autora gry'); ctx.restore();
     // prawa kolumna
     ctx.save(); ctx.globalAlpha = ent(1); drawLive(t, dt); ctx.restore();
     ctx.save(); ctx.globalAlpha = ent(2); drawBoardTop10(t, B); ctx.restore();
@@ -7005,7 +7027,8 @@
       }); }
     // przyciski: duże karty
     const B = buttons(), L = [['▶ NADGODZINY', overT > 0.6 ? ['#5fd06d', '#2f8f3d'] : ['#5d6b5f', '#3d473f']], ['📣 POCHWAL SIĘ', shareFile ? ['#3a78d0', '#1d4a8c'] : ['#4a5566', '#323a46']], ['MENU', ['#b0663a', '#6e3a1c']]];
-    B.forEach((b, i) => {
+    ctx.save(); ctx.globalAlpha = ent(1.3); drawKawa(KAWA_OVER, t, 'podoba się gra? wesprzyj autora'); ctx.restore();
+    B.slice(0, 3).forEach((b, i) => {
       const p = ent(0.9 + i * 0.1), pul = i === 0 && overT > 0.6 ? 1 + Math.sin(t * 3) * 0.02 : 1;
       ctx.save(); ctx.globalAlpha = p; ctx.translate(b.x + b.w / 2, b.y + b.h / 2 + (1 - p) * 50); ctx.scale(pul, pul); ctx.translate(-b.x - b.w / 2, -b.y - b.h / 2);
       card(b.x, b.y, b.w, b.h, 22, L[i][1][0], L[i][1][1], '#1b1714', 5); shine(b.x, b.y, b.w, b.h, 22, t / 4 + i * 0.33);
