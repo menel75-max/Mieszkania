@@ -134,7 +134,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.15.0';
+  const VERSION = '026.15.1';
   // Wigilia pracownicza: przez 48 h (do 19.12 7:00) każda zwykła zmiana zaczyna się w marynarce przy wigilijnych stołach, do 100 pkt
   const WIG_END = Date.UTC(2026, 11, 19, 6, 0), WIG_PTS = 100;
   const WT_W = 470, WT_H = 150, WT_SPOT = [0.12, 0.25, 0.38, 0.38];     // stół: szerokość, wysokość, miejsca stuknięć
@@ -7018,7 +7018,7 @@
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   }
   // zapowiedź aktualizacji: tylko na stronie GitHub (link „Automaty Gang” dostaje nowości wcześniej)
-  const ZAP = { t: Date.parse('2027-01-01T00:00:00+01:00'), txt: 'NOWA WERSJA ' + VERSION + ' JUŻ DOSTĘPNA!', sub: 'Kontrola soczewki w budzie • zepsuty automat z kawą • przejścia przez halę (przytrzymaj palec)' };
+  const ZAP = { t: Date.parse('2027-01-01T00:00:00+01:00'), txt: 'NOWA WERSJA ' + VERSION + ' JUŻ DOSTĘPNA!', sub: 'Wigilia pracownicza do 19.12: stół z zakąskami, pierogi, barszcz • nowy finał przy 1333 pkt' };
   const zapOn = () => (location.hostname.endsWith('github.io') || /[?&]zapowiedz=1/.test(location.search)) && Date.now() < ZAP.t;
   function drawZap(t, y) {
     const w = 1180, x = (W - w) / 2, h = 96, p = 1 + Math.sin(t * 4) * 0.015;
