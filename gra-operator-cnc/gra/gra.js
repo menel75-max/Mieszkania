@@ -134,7 +134,11 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.14.1';
+  const VERSION = '026.15.0';
+  // Wigilia pracownicza: przez 48 h (do 19.12 7:00) każda zwykła zmiana zaczyna się w marynarce przy wigilijnych stołach, do 100 pkt
+  const WIG_END = Date.UTC(2026, 11, 19, 6, 0), WIG_PTS = 100;
+  const WT_W = 470, WT_H = 150, WT_SPOT = [0.12, 0.25, 0.38, 0.38];     // stół: szerokość, wysokość, miejsca stuknięć
+  const WIG_ON = /[?&]wigilia=1/.test(location.search) || (!/[?&](data|wigilia)=/.test(location.search) && Date.now() < WIG_END);
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
   const OVER_FROM = 10;                     // od ilu maszyn wiszą przeszkody nad przejściem
   const RUSH_TIME = 20, RUSH_N = 8, RUSH_BONUS = 10, RUSH_FINE = 3;   // pilne zlecenie
@@ -806,6 +810,7 @@
     skrzynka: [{ k: 'postac/kolega_niesie', dx: 0, d: 0, T: 5.2 }],
   };
   const CROSS_Y0 = MACH_BASE_Y + 4, CROSS_Y1 = H + 90, CROSS_BAND = [FEET_Y - 52, FEET_Y + 46], CROSS_START = 1800;
+  let wig = false, wigA = 0, pierogi = false;          // wigilia: trwa / widoczność dekoracji / czy jadł pierogi
   let MIR = false, MIRT = false, mirT = 0, mirr = null, outfit = 0, fired = false, fin = null;   // lustro, strój, wypowiedzenie
   let cross = null, crossIn = 0, crossLast = '', holdStop = false, holdId = -1, bumpT = 0;   // bumpT: po zderzeniu operator na chwilę staje
   const crossNear = () => !!cross && !cross.done && cross.x < W + 1700;
@@ -842,6 +847,8 @@
     specials = []; queued = []; water = []; nextWashAt = lrint(20, 30); nextSleepAt = NIGHT_AT; passed = 0; nvgAt = lrint(20, 50); nvgItem = null; nvgT = 0; nvgFly = null; due = ''; dimUntil = 0; night = false; nightA = 0;
     if (stopWater) { stopWater(); stopWater = null; }
     MIR = false; mirT = 0; mirr = null; outfit = 0; fired = false; fin = null;
+    wig = WIG_ON && !daily; wigA = wig ? 1 : 0; pierogi = false;
+    if (wig) { outfit = 4; rspIn = lrint(3, 5); donutAt = lrint(8, 14); }      // wigilia: w marynarce, stół szybko, pierogi wcześnie
     nextObs = lrnd(600, 1000); newBest = false; recordShown = false; startBest = best;
     let x = rnd(700, 1000);
     while (x < W + 1800) x = addMachine(x);
@@ -851,6 +858,11 @@
   // losowa maszyna; zwraca x, od którego może stanąć następna (losowy odstęp)
   function addMachine(x) {
     if (--rspIn <= 0) {
+      if (state === 'play' && wig && !prez && !audit && !rush && !power && nvgT <= 0 && !specials.length && !due) {
+        rsps.push({ wig: true, x, w: WT_W, h: WT_H, stop: 0, done: false, spin: [-1, -1, -1], tapT: -1, tap: -1, seen: false });
+        rspIn = lrint(5, 8);
+        return x + WT_W + lrnd(300, 600);
+      }
       if (state === 'play' && !prez && !audit && !rush && !power && nvgT <= 0 && !specials.length && !due) {
         const a = IMG['maszyny/rsp20'];
         rsps.push({ x, w: a.w * MK, h: a.h * MK, stop: 0, done: false, spin: [-1, -1, -1], perf: 0, tap: -1, seen: false });
@@ -1049,6 +1061,7 @@
     for (const m of machines) { if (m.running) m.t += dt; if (m.boss >= 0) m.boss += dt; }
     zakazT = Math.max(0, zakazT - dt); flashA = Math.max(0, flashA - dt * 1.8);
     if (pauseT > 0) { updateGrazyna(dt, 0); updatePause(dt); return; }     // przerwa: świat stoi
+    if (!wig && wigA > 0) wigA = Math.max(0, wigA - dt / 2.5);
     updateCareer();
     if (mirr || MIR) { updateMirrorRun(dt); return; }
     if (lkBad && passed >= lkBad.at && !news && !prez && !audit && !rush) lkComplaint();
@@ -1220,6 +1233,14 @@
     if (cross) updateCross(dt, dx);
     for (const r of rsps) {
       r.x -= dx;
+      if (r.wig) {
+        if (!r.seen && r.x < W - 150) { r.seen = true; say('STÓŁ WIGILIJNY!', W / 2, 260, '#f2c230'); say('STUKNIJ 4×', W / 2, 310, '#4cc35a'); }
+        if (!r.done && P.x >= r.x + 10 && countT <= 0) {
+          P.y = FEET_Y; P.vy = 0; P.air = false; P.dj = false; P.slide = 0; P.slideQ = false; P.buf = 0;
+          rspCur = r; startPause('rsp'); updateFx(dt, dx); return;
+        }
+        continue;
+      }
       if (!r.seen && r.x < W - 150) {
         r.seen = true; padSeen = true; say('RSP 20: TRZY WRZECIONA!', W / 2, 260, '#7fb3ff');
         if (!LS.get('rspHint2', 0)) { LS.set('rspHint2', 1); say('STUKNIJ 3× - KAŻDE WRZECIONO', W / 2, 310, '#4cc35a'); }
@@ -1295,15 +1316,15 @@
     }
 
     // fanty do złapania: fajki po 20 maszynach, kawa od 30
-    if (started >= CIG_AT) {
+    if (started >= (wig ? 4 : CIG_AT)) {
       nextItem -= dt;
       if (nextItem <= 0 && !items.length && !P.treat) {
-        const kawa = started >= COFFEE_AT && chain < COFFEE_CHAIN && lr() < 0.65;
-        const key = kawa ? cupKey() : 'ui/paczka_papierosow', a = IMG[key];
+        const kawa = wig ? chain < COFFEE_CHAIN : started >= COFFEE_AT && chain < COFFEE_CHAIN && lr() < 0.65;
+        const key = kawa ? (wig ? 'ui/barszcz' : cupKey()) : 'ui/paczka_papierosow', a = IMG[key];
         if (!kawa) palaczNew();
         items.push({ kind: kawa ? 'kawa' : 'pali', key, x: W + 60, w: a.w * ITEM_S, h: a.h * ITEM_S, ph: Math.random() * 6 });
         nextItem = lrnd(5, 9);
-        if (!seenItem[kawa ? 1 : 0]) { seenItem[kawa ? 1 : 0] = true; say(kawa ? 'KAWA!' : 'FAJKI!', W - 260, 300, '#f2c230'); }
+        if (!seenItem[kawa ? 1 : 0]) { seenItem[kawa ? 1 : 0] = true; say(kawa ? (wig ? 'BARSZCZ!' : 'KAWA!') : 'FAJKI!', W - 260, 300, '#f2c230'); }
       }
     }
     const pbI = ups.magnes ? { x0: pb.x0 - 70, x1: pb.x1 + 70, y0: pb.y0 - 80, y1: pb.y1 } : pb;   // rękawice z rzepem: łapie z daleka
@@ -1337,7 +1358,7 @@
     // a pączki lecą dopiero, gdy na podłodze przed operatorem nic już nie stoi
     if (!donutDone && !donutPending && passed >= donutAt && free) {
       donutPending = true;
-      announce(TREAT_TXT[0], TREAT, TREAT_TXT[1]);
+      if (wig) announce('PIEROGI Z WIGILII!', 'ui/pierog', 'Pierogi z wigilii! Łapcie w skoku!'); else announce(TREAT_TXT[0], TREAT, TREAT_TXT[1]);
     }
     if (donutPending && !obstacles.some(o => o.x + o.def.hb[1] * o.w > P.x - 60)) {
       donutPending = false; donutDone = true; donutT = 7; donutNext = 0.2;
@@ -1345,8 +1366,8 @@
     if (donutT > 0) {
       donutT -= dt; donutNext -= dt;
       if (donutT <= 0) nextObs = Math.max(nextObs, speed * 0.8);       // po pączkach chwila oddechu
-      if (donutNext <= 0) { donutNext = rnd(0.45, 0.8); const a = IMG[TREAT];
-        donuts.push({ x: W + 60, y: rnd(320, 410), w: a.w * ITEM_S, h: a.h * ITEM_S, ph: Math.random() * 6, rot: Math.random() * 6 }); }
+      if (donutNext <= 0) { donutNext = rnd(0.45, 0.8); const a = IMG[wig ? 'ui/pierog' : TREAT];
+        donuts.push({ key: wig ? 'ui/pierog' : undefined, x: W + 60, y: rnd(320, 410), w: a.w * ITEM_S, h: a.h * ITEM_S, ph: Math.random() * 6, rot: Math.random() * 6 }); }
     }
     for (const d of donuts) {
       d.x -= dx; d.rot += dt * 2;
@@ -1364,7 +1385,10 @@
         }
         G.donuts++; score++;
         say('MNIAM! +1', P.x + 40, P.y - 330, '#ff9ec7');
-        if (G.donuts >= 3 && !d.rain) { fatT = FAT_TIME; if (G.donuts === 3) say('CIĘŻKO SIĘ BIEGA...', P.x + 60, P.y - 390, '#9aa0a6'); }
+        const pg = d.key === 'ui/pierog'; if (pg) pierogi = true;
+        if (pg && G.donuts === 3) { say(female ? 'ALE SIĘ NAWPIEPRZAŁAM!' : 'ALE SIĘ NAWPIEPRZAŁEM!', P.x + 60, P.y - 390, '#f2c230', true);
+          speak(female ? 'Ale się nawpieprzałam!' : 'Ale się nawpieprzałem!', OPV(), false, false); }
+        if (G.donuts >= 3 && !d.rain) { fatT = FAT_TIME; if (G.donuts === 3 && !pg) say('CIĘŻKO SIĘ BIEGA...', P.x + 60, P.y - 390, '#9aa0a6'); }
         if (G.donuts >= 5) unlock('lasuch');
       }
     }
@@ -1654,7 +1678,8 @@
   function updateCalendar(dt, dx, pb) {
     if (!calShown && time > 1.2 && !news) {
       calShown = true;
-      if (CAL.mikolajki) announce('MIKOŁAJKI!', 'ui/prezent', 'Mikołajki! Mikołaj sprawdza, kto był grzeczny na zmianie. Kierownik też.', 'boss');
+      if (wig) announce('WIGILIA PRACOWNICZA!', 'ui/prezent', 'Wigilia pracownicza! Najpierw stół, potem robota.', 'boss');
+      else if (CAL.mikolajki) announce('MIKOŁAJKI!', 'ui/prezent', 'Mikołajki! Mikołaj sprawdza, kto był grzeczny na zmianie. Kierownik też.', 'boss');
       else if (CAL.sylwester) announce('SYLWESTER NA HALI!', 'ui/glowa_korona', 'Sylwester! Kto dociągnie do północy na zegarze zmiany, zobaczy fajerwerki.', 'boss');
       else if (CAL.wigilia) announce('WIGILIA ZAKŁADOWA!', 'ui/prezent', 'Wigilia zakładowa! Prezes przyjdzie podzielić się opłatkiem.', 'boss');
       else if (CAL.xmas) announce('WESOŁYCH ŚWIĄT!', 'ui/glowa_mikolaj', 'Wesołych świąt od zarządu! Premii nie będzie.', 'boss');
@@ -1929,7 +1954,7 @@
   if (hasTts) { pickVoice(); speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', pickVoice); }
   // who: '' radiowęzeł, 'boss' kierownik (nisko, wrzaskliwie), 'gz' Grażyna (wysoko), 'mietek' (szybko, z werwą)
   // queue = nie przerywa poprzedniej kwestii
-  const VOICES = { '': [1.05, 0.8], boss: [1.2, 0.45], gz: [1.1, 1.6], mietek: [1.3, 0.7], audyt: [0.9, 0.6], op: [1.15, 0.9], opk: [1.15, 1.35], prezes: [0.85, 0.3], wariat: [1.5, 1.4], szl: [1.1, 0.5], palacz: [0.8, 0.1], robot: [0.95, 0.05] };
+  const VOICES = { '': [1.05, 0.8], boss: [1.2, 0.45], gz: [1.1, 1.6], mietek: [1.3, 0.7], audyt: [0.9, 0.6], op: [1.15, 0.9], opk: [1.15, 1.35], prezes: [0.85, 0.3], wariat: [1.5, 1.4], szl: [1.1, 0.5], palacz: [0.8, 0.1], robot: [0.95, 0.05], chrypa: [0.85, 0.25], chrypak: [0.85, 0.75] };
   const OPV = () => female ? 'opk' : 'op';
   // low = mało ważne (okrzyk przy maszynie): nie przerywa, gdy ktoś już mówi
   // lektor: kwestia, która zaczęła się pierwsza, wybrzmiewa do końca - kolejne w tym czasie są pomijane
@@ -3864,8 +3889,25 @@
     else if (blocked) { ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 10); outlined('STÓJ! PRZYTRZYMAJ PALEC', W / 2, 250, 56, '#e1302b'); ctx.globalAlpha = 1; }
   }
   // stuknięcie przy RSP 20: włącza kolejne wrzeciono; po trzecim operator rusza dalej
+  function wigTap() {
+    const r = rspCur; if (r.stop >= 4 || (r.tapT >= 0 && clock - r.tapT < 0.55)) return;     // chwila na przełknięcie
+    r.stop++; r.tapT = clock; score++; counterFlash = 0.3;
+    const x = r.x + WT_SPOT[r.stop - 1] * WT_W;
+    say('+1', x, MACH_BASE_Y - WT_H - 30, '#4cc35a', true);
+    if (r.stop === 1 || r.stop === 3) { sfx.coin(); say(r.stop === 1 ? 'NA ZDROWIE!' : 'NO TO DRUGI!', P.x + 60, P.y - 300, '#f2c230', true); }
+    else if (r.stop === 2) { sfx.munch(); say('ZAGRYZKA!', P.x + 60, P.y - 300, '#7ec46b', true); }
+    else {
+      noise(0.12, 0.35, 600); setTimeout(() => noise(0.14, 0.35, 500), 260);          // chrząknięcie
+      say('EHEM, EHEM...', P.x + 60, P.y - 300, '#d8d4cc', true);
+      setTimeout(() => { if (state === 'play') say('NO TO LECĘ DALEJ!', P.x + 60, P.y - 340, '#f2c230', true); }, 900);
+      speak('Ehem, ehem. No to lecę dalej!', female ? 'chrypak' : 'chrypa', false, false);
+      pauseT = Math.min(pauseT, 2.4);
+    }
+  }
   function rspTap() {
-    const r = rspCur; if (!r || r.stop >= 3) return;
+    const r = rspCur; if (!r) return;
+    if (r.wig) { wigTap(); return; }
+    if (r.stop >= 3) return;
     const el = DUR.rsp - pauseT, x = r.x + RSP_SPX[r.stop] * MK;
     if (r.stop === 0) r.t1 = el;
     r.spin[r.stop] = clock; r.stop++;
@@ -3934,7 +3976,7 @@
       if (el >= 1.05 && pauseFx === 0) {
         pauseFx = 1; sfx.throwCup();
         const m = mouth('pije');
-        flying.push({ key: cupKey(), x: m.x - 30, y: m.y - 40, vx: -380, vy: -900, rot: 0, vr: -9, t: 0 });
+        flying.push({ key: wig ? 'ui/barszcz' : cupKey(), x: m.x - 30, y: m.y - 40, vx: -380, vy: -900, rot: 0, vr: -9, t: 0 });
       }
     }
     if (pauseT <= 0) {
@@ -3960,6 +4002,7 @@
         shiftStart = { started, missed: G.missed || 0, streak: 0, score };
       }
       if (pauseKind === 'medal') { say('DO ROBOTY!', P.x + 80, P.y - 330, '#4cc35a'); }
+      if (pauseKind === 'rsp' && rspCur && rspCur.wig) { rspCur.done = true; passed++; rspCur = null; }
       if (pauseKind === 'rsp' && rspCur) {
         const r = rspCur;
         padWear += 1 / padRuns;                            // jedno uruchomienie RSP 20 zużywa 1/padRuns padu
@@ -3972,6 +4015,7 @@
       if (queued.length) { startPause(queued.shift()); return; }
       if (pauseKind === 'kawa') {
         coffees++; chain++; coffeeMul *= COFFEE_MUL; boost = Math.round((coffeeMul - 1) * 100);
+        if (wig) { say('DOBRY, KWAŚNY!', P.x + 60, P.y - 390, '#ff8f9c', true); speak('Dobry, kwaśny!', OPV(), false, false); }
         sfx.turbo(); say(chain >= COFFEE_CHAIN ? 'TURBO! (DOŚĆ KAWY)' : 'TURBO! +6%', P.x + 60, P.y - 330, '#4cc35a');
         djT = DJ_TIME * (ups.termos ? 1.75 : 1); say('PODWÓJNY SKOK!', P.x + 60, P.y - 390, '#7fd3ff');
         if (chain >= COFFEE_CHAIN) unlock('kofeinista');
@@ -4197,6 +4241,17 @@
   }
   function updateCareer() {
     if (fin || state !== 'play' || MIR || mirr) return;
+    if (wig) {                          // wigilia: do 100 pkt w marynarce, potem zrzuca ją i do roboty
+      if (score >= WIG_PTS && pauseT <= 0 && !rspCur && careerFree()) {
+        wig = false; outfit = 0; sfx.chime();
+        rsps = rsps.filter(r => !r.wig || r.done);                    // nieodwiedzone stoły znikają razem z wigilią
+        flying.push({ key: 'postac/rig_marynarka', x: P.x, y: P.y - 230, vx: -320, vy: -1150, rot: 0, vr: 7, t: 0 });
+        burst(P.x + 20, P.y - 200, 22, ['#ffffff', '#f2c230', '#e1302b'], 360, 200);
+        say('KONIEC WIGILII - DO ROBOTY!', W / 2, 280, '#f2c230', true);
+        speak('Koniec wigilii! Do roboty!', 'boss', false, false);
+      }
+      return;
+    }
     if (score >= MIRROR_AT && careerFree()) {           // na drodze staje olbrzymie zwierciadło: bez skakania i zatrzymywania
       score = MIRROR_AT; clearHall();
       mirr = { x: P.x + 1900 };
@@ -4759,6 +4814,7 @@
     if (CAL.zima && state !== 'title') drawSnow(t);
     if (CAL.choinka && state !== 'title') drawTree(t);
     if (CAL.xmas && state !== 'title') drawXmasLights(t);
+    if (wigA > 0 && state !== 'title') drawWigDeco(t);
     if (CAL.halloween && state !== 'title') drawHalloween(t);
     if ((CAL.majowka || CAL.niepodl) && state !== 'title') drawFlags();
     if ((CAL.nowyrok || CAL.sylwester) && state !== 'title') drawFireworks(t);
@@ -4848,7 +4904,7 @@
       }
     }
 
-    for (const r of rsps) if (r.x < W + 40 && r.x + r.w > -40) drawRsp(r, t);
+    for (const r of rsps) if (r.x < W + 40 && r.x + r.w > -40) { if (r.wig) drawWigTable(r, t); else drawRsp(r, t); }
     if (vend && vend.x < W + 40 && vend.x + vend.w > -260) drawVend(vend, t);
     if (buda && buda.x < W + 40 && buda.x + buda.w > -40) {
       draw('maszyny/buda', buda.x, MACH_BASE_Y - buda.h, MK);
@@ -5465,6 +5521,76 @@
       ctx.beginPath(); ctx.arc(x, y + 2, 6, 0, Math.PI * 2); ctx.fill();
     }
   }
+  // wigilia pracownicza: girlandy, bombki i transparent na ścianie hali (znikają po 100 pkt)
+  function drawWigDeco(t) {
+    ctx.save(); ctx.globalAlpha = wigA;
+    const off = ((wallX % 320) + 320) % 320 - 320;
+    for (let x0 = off; x0 < W + 320; x0 += 320) {
+      const n = Math.round((x0 - wallX) / 320);
+      for (const [c, lw] of [['#1b1714', 16], ['#2f7a3a', 11], ['#e1302b', 3]]) {
+        ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(x0, 176); ctx.quadraticCurveTo(x0 + 160, 250, x0 + 320, 176); ctx.stroke();
+      }
+      const bx = x0 + 160, by = 214 + 4 * Math.sin(t * 1.6 + n), col = ['#e1302b', '#f2c230', '#4aa8ff'][((n % 3) + 3) % 3];
+      ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(bx, 212); ctx.lineTo(bx, by + 20); ctx.stroke();
+      ctx.fillStyle = col; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(bx, by + 38, 18, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(bx - 6, by + 31, 5, 0, 7); ctx.fill();
+      ctx.fillStyle = '#c9a227'; ctx.fillRect(bx - 6, by + 16, 12, 6);
+      if (((n % 4) + 4) % 4 === 1) {    // transparent
+        const tx = x0 + 160, ty = 300;
+        ctx.fillStyle = '#b8202a'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(tx - 190, ty - 34); ctx.lineTo(tx + 190, ty - 34); ctx.lineTo(tx + 172, ty); ctx.lineTo(tx + 190, ty + 34); ctx.lineTo(tx - 190, ty + 34); ctx.lineTo(tx - 172, ty); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.font = 'bold 28px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffe9a8';
+        ctx.fillText('WIGILIA PRACOWNICZA', tx, ty + 2);
+      }
+    }
+    ctx.restore();
+  }
+  // stół wigilijny zamiast RSP: obrus, kieliszki, zakąski; kolejne stuknięcia opróżniają stół
+  function drawWigTable(r, t) {
+    const x = r.x, y = MACH_BASE_Y - WT_H;
+    ctx.save(); ctx.strokeStyle = '#1b1714'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.fillStyle = '#6b4226'; ctx.lineWidth = 5;
+    for (const lx of [24, WT_W - 44]) { ctx.fillRect(x + lx, y + 40, 20, WT_H - 40); ctx.strokeRect(x + lx, y + 40, 20, WT_H - 40); }
+    ctx.fillStyle = '#fbfaf6'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + WT_W, y); ctx.lineTo(x + WT_W + 10, y + 70); ctx.lineTo(x - 10, y + 70); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#b8202a'; ctx.fillRect(x + WT_W * 0.36, y + 3, WT_W * 0.28, 64);
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(27,23,20,0.25)'; for (let i = 1; i < 6; i++) { ctx.beginPath(); ctx.moveTo(x + i * WT_W / 6, y + 6); ctx.lineTo(x + i * WT_W / 6 + 3, y + 68); ctx.stroke(); }
+    ctx.strokeStyle = '#1b1714';
+    // butelka
+    const bx = x + WT_W * 0.82;
+    ctx.fillStyle = 'rgba(220,238,250,0.9)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(bx - 16, y + 4); ctx.lineTo(bx - 16, y - 62); ctx.quadraticCurveTo(bx - 16, y - 80, bx - 6, y - 86); ctx.lineTo(bx - 6, y - 112); ctx.lineTo(bx + 6, y - 112); ctx.lineTo(bx + 6, y - 86); ctx.quadraticCurveTo(bx + 16, y - 80, bx + 16, y - 62); ctx.lineTo(bx + 16, y + 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e1302b'; ctx.fillRect(bx - 6, y - 120, 12, 10); ctx.strokeRect(bx - 6, y - 120, 12, 10);
+    ctx.fillStyle = '#fbfaf6'; ctx.fillRect(bx - 14, y - 50, 28, 26); ctx.strokeRect(bx - 14, y - 50, 28, 26);
+    // talerze z zakąskami
+    const plate = (px, fill) => { ctx.fillStyle = '#ffffff'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.ellipse(px, y + 8, 46, 12, 0, 0, 7); ctx.fill(); ctx.stroke(); fill(px); };
+    plate(x + WT_W * 0.58, px => { ctx.fillStyle = '#a7b6c2'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(px - 18 + i * 18, y + 2, 14, 6, 0.2, 0, 7); ctx.fill(); ctx.stroke(); } ctx.fillStyle = '#f2f0e8'; ctx.beginPath(); ctx.arc(px + 4, y - 4, 5, 0, 7); ctx.fill(); });
+    plate(x + WT_W * WT_SPOT[1], px => { ctx.fillStyle = '#4f8a2e'; const n = r.stop >= 2 ? 2 : 3; for (let i = 0; i < n; i++) { ctx.beginPath(); ctx.ellipse(px - 16 + i * 16, y + 1, 12, 6, -0.4, 0, 7); ctx.fill(); ctx.stroke(); } });
+    // kieliszki: pełne / puste
+    for (let i = 0; i < 2; i++) {
+      const gx = x + WT_W * WT_SPOT[i ? 2 : 0], full = r.stop < (i ? 3 : 1);
+      ctx.save(); ctx.translate(gx, y + 6);
+      if (full) { ctx.fillStyle = 'rgba(214,236,250,0.95)'; ctx.beginPath(); ctx.moveTo(-11, -38); ctx.lineTo(11, -38); ctx.lineTo(5, -14); ctx.lineTo(-5, -14); ctx.closePath(); ctx.fill(); }
+      if (rspCur === r && r.stop === (i ? 3 : 1) && clock - r.tapT < 1.0) { ctx.restore(); continue; }   // w ręce operatora
+      ctx.lineWidth = 3.5; ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath(); ctx.moveTo(-13, -46); ctx.lineTo(13, -46); ctx.lineTo(6, -12); ctx.lineTo(-6, -12); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(0, 4); ctx.stroke(); ctx.beginPath(); ctx.ellipse(0, 5, 10, 3.5, 0, 0, 7); ctx.stroke();
+      ctx.restore();
+    }
+    // świeczka
+    const cx = x + WT_W * 0.95;
+    ctx.fillStyle = '#f7f3e6'; ctx.lineWidth = 3; ctx.fillRect(cx - 6, y - 38, 12, 40); ctx.strokeRect(cx - 6, y - 38, 12, 40);
+    const fl = 1 + 0.15 * Math.sin(t * 17);
+    ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.ellipse(cx, y - 48, 5 * fl, 10 * fl, 0, 0, 7); ctx.fill();
+    lampGlow(cx, y - 48, '242,194,48', 0.35, 30);
+    ctx.restore();
+    if (pauseT > 0 && pauseKind === 'rsp' && rspCur === r && r.stop < 4) {
+      const cxx = x + WT_SPOT[r.stop] * WT_W, cy = y - 40, pu = 0.5 + 0.5 * Math.sin(t * 12);
+      ctx.lineWidth = 7; ctx.strokeStyle = '#1b1714'; ctx.beginPath(); ctx.arc(cxx, cy, 34 + pu * 8, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 5; ctx.strokeStyle = '#f2c230'; ctx.beginPath(); ctx.arc(cxx, cy, 34 + pu * 8, 0, Math.PI * 2); ctx.stroke();
+      outlined('STUKNIJ ' + (4 - r.stop) + '×', x + WT_W / 2, y - 250, 46, '#f2c230');
+    }
+  }
   function drawXmasLights(t) {
     const off = ((wallX * 1) % 240 + 240) % 240 - 240, cols = ['#e1302b', '#f2c230', '#4cc35a', '#4aa8ff'];
     for (let x0 = off; x0 < W + 240; x0 += 240) {
@@ -5649,7 +5775,7 @@
       const hand = rLerp2(rLerp2([sf[0] + 40, sf[1] + 96], [m[0] + 30, m[1] + 28], up), [sf[0] - 40, sf[1] - 86], thr);
       rArmTo(J, 1, hand, 80, 66);
       const tilt = -34 * drink - 70 * thr;
-      J.prop = { name: 'kubek_pije', p: rAdd(hand, rRot([-24, -26], tilt)), ang: -28 + tilt };
+      J.prop = { name: wig ? 'wig_barszcz' : 'kubek_pije', p: rAdd(hand, rRot([-24, -26], tilt)), ang: -28 + tilt };
       return J;
     }
     if (kind === 'myje') {             // lanca oburącz: kołysze strumieniem, odrzut trzęsie całym operatorem
@@ -5671,6 +5797,56 @@
       return J;
     }
     return null;
+  }
+  // przy wigilijnym stole: shot, zagryzka, drugi shot, chrząknięcie (czas od ostatniego stuknięcia)
+  function rigWig() {
+    const r = rspCur, J = rClone(RIG.poses.treat), sf = rTf(J.hip, J.rot, J.arms[1].sh), rest = [sf[0] + 40, sf[1] + 96];
+    const k = r.stop, e = r.tapT >= 0 ? clock - r.tapT : 9;
+    J.mood = 'chill'; J.hr = 6;
+    const m = rMouth(J);
+    if (k === 1 || k === 3) {          // kieliszek do ust, głowa do tyłu, wzdrygnięcie
+      const up = rigEase(clamp01(e / 0.16)), back = rigEase(clamp01((e - 0.16) / 0.18)), down = rigEase(clamp01((e - 0.7) / 0.3));
+      const sh = e > 0.62 && e < 1.25 ? Math.sin(e * 40) * 5 * (1.25 - e) : 0;
+      J.hr = 6 - 30 * back * (1 - down) + sh;
+      J.mood = back > 0.5 && down < 0.3 ? 'bliss' : e > 0.62 && e < 1.3 ? 'scared' : 'chill';
+      const hand = rLerp2(rest, [m[0] + 26, m[1] + 20], up * (1 - down));
+      rArmTo(J, 1, hand, 80, 66);
+      J.prop = { name: 'wig_kieliszek', p: hand, ang: -8 - 85 * back * (1 - down), empty: back > 0.6 };
+    } else if (k === 2) {              // ogórek do ust, chrupie
+      const up = rigEase(clamp01(e / 0.18)), down = rigEase(clamp01((e - 0.75) / 0.3));
+      const hand = rLerp2(rest, [m[0] + 20, m[1] + 14], up * (1 - down));
+      rArmTo(J, 1, hand, 80, 66);
+      J.hr = 6 + (e > 0.3 && e < 1.3 ? 3 * Math.sin(e * 22) : 0); J.mood = e > 0.3 ? 'bliss' : 'chill';
+      if (down < 0.9) J.prop = { name: 'wig_ogorek', p: hand, ang: -20, bite: e > 0.32 };
+    } else if (k >= 4) {               // pięść przy ustach: ehem, ehem
+      const up = rigEase(clamp01(e / 0.18)), down = rigEase(clamp01((e - 0.95) / 0.3)), c = e > 0.15 && e < 0.8 ? Math.sin(e * 26) : 0;
+      rArmTo(J, 1, rLerp2(rest, [m[0] + 16, m[1] + 32], up * (1 - down)), 80, 66);
+      J.jig = 0.04 * c; J.hr = 12 + 5 * c; J.mood = e < 0.9 ? 'angry' : 'chill';
+    }
+    return J;
+  }
+  function wigProp(pr) {
+    ctx.save(); ctx.translate(pr.p[0], pr.p[1]); ctx.rotate(pr.ang * Math.PI / 180);
+    ctx.strokeStyle = '#1b1714'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    if (pr.name !== 'wig_barszcz') ctx.scale(1.7, 1.7);             // kieliszek i ogórek: większe, żeby było je widać w dłoni
+    if (pr.name === 'wig_kieliszek') {
+      if (!pr.empty) { ctx.fillStyle = 'rgba(214,236,250,0.95)'; ctx.beginPath(); ctx.moveTo(-11, -38); ctx.lineTo(11, -38); ctx.lineTo(5, -14); ctx.lineTo(-5, -14); ctx.closePath(); ctx.fill(); }
+      ctx.lineWidth = 3.5; ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath(); ctx.moveTo(-13, -46); ctx.lineTo(13, -46); ctx.lineTo(6, -12); ctx.lineTo(-6, -12); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(0, 6); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 8, 10, 3.5, 0, 0, 7); ctx.stroke();
+    } else if (pr.name === 'wig_ogorek') {
+      ctx.fillStyle = '#4f8a2e'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.ellipse(8, -16, pr.bite ? 14 : 22, 9, -0.3, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#d8eab0'; for (const [x, y] of [[0, -14], [10, -20], [16, -12]]) { ctx.beginPath(); ctx.arc(x, y, 2, 0, 7); ctx.fill(); }
+    } else if (pr.name === 'wig_barszcz') {
+      ctx.lineWidth = 5; ctx.strokeStyle = '#1b1714';
+      ctx.beginPath(); ctx.arc(52, 0, 14, -1.4, 1.4); ctx.stroke();
+      ctx.fillStyle = '#fbfaf6'; ctx.beginPath(); ctx.moveTo(-8, -34); ctx.lineTo(50, -34); ctx.lineTo(46, 32); ctx.lineTo(-4, 32); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#c8262b'; ctx.fillRect(-6, -6, 54, 9);
+      ctx.fillStyle = '#9e1630'; ctx.beginPath(); ctx.ellipse(21, -34, 29, 7, 0, 0, 7); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
   }
   function rigSwing(fw) {
     const r = RIG.run, tu = (8 + 66 * fw) * Math.PI / 180, tf = tu + (80 + 18 * fw) * Math.PI / 180;
@@ -5709,7 +5885,9 @@
     if (!RIG_ON || !rigOk()) return null;
     let kind, J;
     const ph = sliding ? 0 : ((P.anim * 3) % 1 + 1) % 1;
-    if (pose === 'stoi') {
+    if (pose === 'stoi' && state === 'play' && pauseT > 0 && pauseKind === 'rsp' && rspCur && rspCur.wig && RIG.poses.treat) {
+      kind = 'wig'; J = rigWig();
+    } else if (pose === 'stoi') {
       kind = 'stand'; J = rigLerp(RIG.poses.stand, RIG.poses.stand, 0);
       const br = Math.sin(t * 1.9);                       // spokojny oddech
       J.rot += 0.8 * br; J.hr += 1.4 * Math.sin(t * 1.9 - 0.7);
@@ -5875,8 +6053,9 @@
     part('glowa_' + J.mood, hc[0], hc[1], J.hr, C ? C.heads : female ? 'postac/k_rig_' : 'postac/rig_');
     if (ov >= 1 && ov <= 3) rGear(hc, J.hr);
     if (front(pr)) part(pr.name, pr.p[0], pr.p[1], pr.ang);
+    else if (pr && pr.name.startsWith('wig_')) wigProp(pr);
     arm(J.arms[1]);
-    if (pr && !front(pr)) part(pr.name, pr.p[0], pr.p[1], pr.ang);
+    if (pr && !front(pr) && !pr.name.startsWith('wig_')) part(pr.name, pr.p[0], pr.p[1], pr.ang);
     ctx.restore();
     if (C) return [hc[0], hc[1], J.hr];          // inne postacie: tylko głowa (czapka świąteczna)
     // punkty w świecie: usta (dym, kubek), żar papierosa, dysza lancy
@@ -6760,7 +6939,7 @@
       ry += 40;
     }
     if (djT > 0) { outlined('PODWÓJNY SKOK ' + Math.ceil(djT) + ' s', W - 28, ry, 24, '#7fd3ff', 'right'); ry += 34; }
-    if (fatT > 0) { outlined(TREAT_TXT[2] + ' ' + Math.ceil(fatT) + ' s', W - 28, ry, 24, '#ff9ec7', 'right'); ry += 34; }
+    if (fatT > 0) { outlined((pierogi ? 'PO PIEROGACH' : TREAT_TXT[2]) + ' ' + Math.ceil(fatT) + ' s', W - 28, ry, 24, '#ff9ec7', 'right'); ry += 34; }
     if (slipT > 0) { outlined('ŚLIZG ' + Math.ceil(slipT) + ' s', W - 28, ry, 24, '#5ad1c4', 'right'); ry += 34; }
     if (klima && klima.t < KLIMA_TIME) {
       const c = klima.kind === 'zimno', temp = Math.round(21 + ((c ? -5 : 45) - 21) * klimaK);
@@ -7294,7 +7473,7 @@
       if (def.tape) { w = 64; h = def.over ? FEET_Y - OVER_GAP : 105; } else { const a = IMG['przeszkody/' + id]; w = a.w * obsK(def); h = a.h * obsK(def); }
       const y = def.tape ? (def.over ? 0 : FEET_Y - h) : def.over ? FEET_Y - OVER_GAP - def.hb[3] * h : FEET_Y - h * def.ground;
       obstacles.push({ def, x, w, h, y, bob: 0, v: 0 }); },
-    set nextObs(v) { nextObs = v; }, dbgQuiet() { rspIn = vendIn = budaIn = szlIn = crossIn = 1e9; lkAt = 1e9; }, get MIR() { return MIR; }, get outfit() { return outfit; }, get fin() { return fin; }, get fired() { return fired; }, get mirr() { return mirr; }, get shown() { return shown(); }, get mirT() { return mirT; }, dbgSmoke() { smokeAt = 0; }, dbgPause(k) { startPause(k); }, dbgCross(k) { cross = { kind: k, x: P.x + 700, t: -1, done: false, hit: false, stopped: false, hitT: -1, hitN: -1, fly: [] }; }, set dust(v) { dust = v; }, set lensT(v) {},
+    set nextObs(v) { nextObs = v; }, dbgQuiet() { rspIn = vendIn = budaIn = szlIn = crossIn = 1e9; lkAt = 1e9; }, get MIR() { return MIR; }, get wig() { return wig; }, get wigA() { return wigA; }, get outfit() { return outfit; }, get fin() { return fin; }, get fired() { return fired; }, get mirr() { return mirr; }, get shown() { return shown(); }, get mirT() { return mirT; }, dbgSmoke() { smokeAt = 0; }, dbgPause(k) { startPause(k); }, dbgCross(k) { cross = { kind: k, x: P.x + 700, t: -1, done: false, hit: false, stopped: false, hitT: -1, hitN: -1, fly: [] }; }, set dust(v) { dust = v; }, set lensT(v) {},
     get helpOpen() { return helpOpen; }, openHelp, set helpPage(v) { helpPage = v; }, set helpCat(v) { helpCat = v; helpPage = 0; }, get helpCat() { return helpCat; },
     setPause, pressBtn, startGame, get stateObj() { return { state }; },
     dbgPause(k) { startPause(k); }, dbgCross(k) { cross = { kind: k, x: P.x + 700, t: -1, done: false, hit: false, stopped: false, hitT: -1, hitN: -1, fly: [] }; }, pushToast(o) { toasts.push(o); }, set menuPage(v) { menuPage = v; menuPageT = 0; }, get menuPage() { return menuPage; }, liveFake(n) { LIVE.ok = true; LIVE.who = new Map(); LIVE.fem = new Map(); for (let i = 0; i < n; i++) { LIVE.who.set('f' + i, ['ADAM', 'KASIA', 'ZBYCH', 'OLA', 'MIREK', 'EWA', 'JANEK', 'BOGDAN', 'ANIA'][i % 9]); LIVE.fem.set('f' + i, i % 2); } }, addGraf(x, v) { photos.push({ x, rot: -2, graf: true, v: v || 0, y: 440, p: 0, snd: 0 }); }, get rsps() { return rsps; }, get clock() { return clock; }, set clock(v) { clock = v; }, get pad() { return pad; }, get vend() { return vend; }, get buda() { return buda; }, get szl() { return szl; }, get palacz() { return palacz; }, palaczNew() { palaczNew(); }, set nextItem(v) { nextItem = v; }, set szlIn(v) { szlIn = v; }, set budaIn(v) { budaIn = v; }, spawnVend(dx) { vend = vendNew(P.x + (dx || 600)); }, get lk() { return lk; }, set lkAt(v) { lkAt = v; }, get lkAt() { return lkAt; }, get lkBad() { return lkBad; }, set lkBadAt(v) { if (lkBad) lkBad.at = v; }, startLens() { startLens(); }, lkDown(x, y, tch) { lkDown(x, y, tch, 1); }, lkMove(x, y) { lkMove(x, y, 1); }, lkUp() { lkUp(1); }, get cross() { return cross; }, set crossIn(v) { crossIn = v; }, set holdStop(v) { holdStop = v; }, get holdStop() { return holdStop; }, get countT() { return countT; }, startPadGame() { startPadGame(); }, get padWear() { return padWear; }, get padRuns() { return padRuns; }, set padWear(v) { padWear = v; }, get padTop() { return padTop; }, padDown(x, y, tch) { padDown(x, y, tch, 1); }, padMove(x, y) { padMove(x, y, 1); }, padUp() { padUp(1); }, set rspIn(v) { rspIn = v; }, get ups() { return ups; }, get cards() { return cards; }, get nyT() { return nyT; }, set clockMin(v) { clockMin = v; }, dbgGz(forced, only) { lastGz = -99; grazynaOut(forced, only); } };
