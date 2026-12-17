@@ -134,9 +134,10 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.15.2';
+  const VERSION = '026.15.3';
   // Wigilia pracownicza: przez 48 h (do 19.12 7:00) każda zwykła zmiana zaczyna się w marynarce przy wigilijnych stołach, do 100 pkt
   const WIG_END = Date.UTC(2026, 11, 19, 6, 0), WIG_PTS = 100;
+  const WIG_SPD = 2.4;                 // ile razy szybciej idą animacje przy stole
   const WT_W = 470, WT_H = 150, WT_SPOT = [0.12, 0.25, 0.38, 0.38];     // stół: szerokość, wysokość, miejsca stuknięć
   const WIG_ON = /[?&]wigilia=1/.test(location.search) || (!/[?&](data|wigilia)=/.test(location.search) && Date.now() < WIG_END);
   const SLIDE_TIME = 0.62, OVER_GAP = 170;  // ślizg; wolne miejsce pod wiszącą przeszkodą
@@ -3891,7 +3892,7 @@
   }
   // stuknięcie przy RSP 20: włącza kolejne wrzeciono; po trzecim operator rusza dalej
   function wigTap() {
-    const r = rspCur; if (r.stop >= 4 || (r.tapT >= 0 && clock - r.tapT < 0.55)) return;     // chwila na przełknięcie
+    const r = rspCur; if (r.stop >= 4) return;                // stukać można tak szybko jak przy RSP
     r.stop++; r.tapT = clock; score++; counterFlash = 0.3;
     const x = r.x + WT_SPOT[r.stop - 1] * WT_W;
     say('+1', x, MACH_BASE_Y - WT_H - 30, '#4cc35a', true);
@@ -3900,9 +3901,9 @@
     else {
       noise(0.12, 0.35, 600); setTimeout(() => noise(0.14, 0.35, 500), 260);          // chrząknięcie
       say('EHEM, EHEM...', P.x + 60, P.y - 300, '#d8d4cc', true);
-      setTimeout(() => { if (state === 'play') say('NO TO LECĘ DALEJ!', P.x + 60, P.y - 340, '#f2c230', true); }, 900);
+      setTimeout(() => { if (state === 'play') say('NO TO LECĘ DALEJ!', P.x + 60, P.y - 340, '#f2c230', true); }, 450);
       speak('Ehem, ehem. No to lecę dalej!', female ? 'chrypak' : 'chrypa', false, false);
-      pauseT = Math.min(pauseT, 2.4);
+      pauseT = Math.min(pauseT, 0.6);
     }
   }
   function rspTap() {
@@ -5572,7 +5573,7 @@
       const gx = x + WT_W * WT_SPOT[i ? 2 : 0], full = r.stop < (i ? 3 : 1);
       ctx.save(); ctx.translate(gx, y + 6);
       if (full) { ctx.fillStyle = 'rgba(214,236,250,0.95)'; ctx.beginPath(); ctx.moveTo(-11, -38); ctx.lineTo(11, -38); ctx.lineTo(5, -14); ctx.lineTo(-5, -14); ctx.closePath(); ctx.fill(); }
-      if (rspCur === r && r.stop === (i ? 3 : 1) && clock - r.tapT < 1.0) { ctx.restore(); continue; }   // w ręce operatora
+      if (rspCur === r && r.stop === (i ? 3 : 1) && (clock - r.tapT) * WIG_SPD < 1.0) { ctx.restore(); continue; }   // w ręce operatora
       ctx.lineWidth = 3.5; ctx.fillStyle = 'rgba(255,255,255,0.35)';
       ctx.beginPath(); ctx.moveTo(-13, -46); ctx.lineTo(13, -46); ctx.lineTo(6, -12); ctx.lineTo(-6, -12); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(0, 4); ctx.stroke(); ctx.beginPath(); ctx.ellipse(0, 5, 10, 3.5, 0, 0, 7); ctx.stroke();
@@ -5802,7 +5803,7 @@
   // przy wigilijnym stole: shot, zagryzka, drugi shot, chrząknięcie (czas od ostatniego stuknięcia)
   function rigWig() {
     const r = rspCur, J = rClone(RIG.poses.treat), sf = rTf(J.hip, J.rot, J.arms[1].sh), rest = [sf[0] + 40, sf[1] + 96];
-    const k = r.stop, e = r.tapT >= 0 ? clock - r.tapT : 9;
+    const k = r.stop, e = r.tapT >= 0 ? (clock - r.tapT) * WIG_SPD : 9;     // animacje przyspieszone
     J.mood = 'chill'; J.hr = 6;
     const m = rMouth(J);
     if (k === 1 || k === 3) {          // kieliszek do ust, głowa do tyłu, wzdrygnięcie
