@@ -134,7 +134,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.15.1';
+  const VERSION = '026.15.2';
   // Wigilia pracownicza: przez 48 h (do 19.12 7:00) każda zwykła zmiana zaczyna się w marynarce przy wigilijnych stołach, do 100 pkt
   const WIG_END = Date.UTC(2026, 11, 19, 6, 0), WIG_PTS = 100;
   const WT_W = 470, WT_H = 150, WT_SPOT = [0.12, 0.25, 0.38, 0.38];     // stół: szerokość, wysokość, miejsca stuknięć
@@ -848,7 +848,7 @@
     if (stopWater) { stopWater(); stopWater = null; }
     MIR = false; mirT = 0; mirr = null; outfit = 0; fired = false; fin = null;
     wig = WIG_ON && !daily; wigA = wig ? 1 : 0; pierogi = false;
-    if (wig) { outfit = 4; rspIn = lrint(3, 5); donutAt = lrint(8, 14); }      // wigilia: w marynarce, stół szybko, pierogi wcześnie
+    if (wig) { outfit = 4; rspIn = lrint(3, 5); donutAt = lrint(8, 14); breakfastAt = lrint(16, 24); }      // wigilia: w marynarce, stół szybko, pierogi wcześnie
     nextObs = lrnd(600, 1000); newBest = false; recordShown = false; startBest = best;
     let x = rnd(700, 1000);
     while (x < W + 1800) x = addMachine(x);
@@ -1617,12 +1617,13 @@
   function updateSandwiches(dt, dx, pb, free) {
     if (!sandQ && passed >= breakfastAt && free && donutT <= 0 && !donutPending && !env) {
       sandQ = 3; sandNext = 0.4; breakfastAt = Math.ceil((shiftNo + 1) * SHIFT_LEN) + lrint(14, 30);
-      announce('PRZERWA ŚNIADANIOWA!', 'ui/kanapka', 'Przerwa śniadaniowa! Łapcie kanapki!');
+      if (wig) announce('CZAS NA ŚLEDZIKA!', 'ui/sledz', 'Czas na śledzika!');
+      else announce('PRZERWA ŚNIADANIOWA!', 'ui/kanapka', 'Przerwa śniadaniowa! Łapcie kanapki!');
     }
     if (hungry && !sandQ && passed >= hungrySandAt && free) { sandQ = 1; sandNext = 0; hungrySandAt = passed + lrint(10, 16); }
     if (sandQ > 0 && (sandNext -= dt) <= 0 && !items.some(it => it.x > W - 260)) {
-      const a = IMG['ui/kanapka'];
-      sandwiches.push({ x: W + 60, y: ITEM_Y - rnd(0, 30), w: a.w * ITEM_S, h: a.h * ITEM_S, ph: Math.random() * 6 });
+      const key = wig ? 'ui/sledz' : 'ui/kanapka', a = IMG[key];      // wigilia: śledzik zamiast kanapki
+      sandwiches.push({ key, x: W + 60, y: ITEM_Y - rnd(0, 30), w: a.w * ITEM_S, h: a.h * ITEM_S, ph: Math.random() * 6 });
       sandQ--; sandNext = rnd(1.1, 1.8);
     }
     for (const sw of sandwiches) {
@@ -1630,7 +1631,7 @@
       if (!sw.got && P.air && pb.x1 > sw.x + 8 && pb.x0 < sw.x + sw.w - 8 && pb.y0 < sw.y + sw.h - 10) {
         sw.got = true; ate = true; score++; sfx.munch();
         burst(sw.x + sw.w / 2, sw.y + sw.h / 2, 12, ['#e8b86a', '#6fbf4a', '#f29a9a'], 280, 80);
-        say(hungry ? 'NAJEDZONY! +1' : 'KANAPKA! +1', P.x + 40, P.y - 330, '#f2c230');
+        say(hungry ? 'NAJEDZONY! +1' : sw.key === 'ui/sledz' ? 'ŚLEDZIK! +1' : 'KANAPKA! +1', P.x + 40, P.y - 330, '#f2c230');
         if (hungry) { hungry = false; sandQ = 0; }
       }
     }
@@ -4988,11 +4989,11 @@
     }
 
     for (const sw of sandwiches) {
-      const by = Math.sin(t * 4 + sw.ph) * 10, g = glow('ui/kanapka', ITEM_S);
+      const by = Math.sin(t * 4 + sw.ph) * 10, g = glow(sw.key || 'ui/kanapka', ITEM_S);
       ctx.globalAlpha = 0.65 + 0.3 * Math.sin(t * 6 + sw.ph);
       ctx.drawImage(g, sw.x - GLOW_PAD, sw.y + by - GLOW_PAD, g.width / Q, g.height / Q); ctx.globalAlpha = 1;
       ctx.save(); ctx.translate(sw.x + sw.w / 2, sw.y + by + sw.h / 2); ctx.rotate(Math.sin(t * 3 + sw.ph) * 0.15);
-      ctx.drawImage(sprite('ui/kanapka', ITEM_S), -sw.w / 2, -sw.h / 2, sw.w, sw.h); ctx.restore();
+      ctx.drawImage(sprite(sw.key || 'ui/kanapka', ITEM_S), -sw.w / 2, -sw.h / 2, sw.w, sw.h); ctx.restore();
     }
     for (const b of bottles) {
       const by = Math.sin(t * 4 + b.ph) * 10, g = glow('ui/woda', ITEM_S);
@@ -7018,7 +7019,8 @@
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   }
   // zapowiedź aktualizacji: tylko na stronie GitHub (link „Automaty Gang” dostaje nowości wcześniej)
-  const ZAP = { t: Date.parse('2027-01-01T00:00:00+01:00'), txt: 'NOWA WERSJA ' + VERSION + ' JUŻ DOSTĘPNA!', sub: 'Wigilia pracownicza do 19.12: stół z zakąskami, pierogi, barszcz • nowy finał przy 1333 pkt' };
+  const ZAP = { t: Date.parse('2027-01-01T00:00:00+01:00'), txt: 'NOWA WERSJA ' + VERSION + ' JUŻ DOSTĘPNA!', sub: 'Wigilia pracownicza do 19.12: stół z zakąskami, pierogi, śledzik • nowy finał przy 1333 pkt',
+    sub2: 'Nowy finał przy 1333 pkt • kariera od okularów do garnituru • postaw kawę autorowi' };     // po wigilii (od 19.12 7:00)
   const zapOn = () => (location.hostname.endsWith('github.io') || /[?&]zapowiedz=1/.test(location.search)) && Date.now() < ZAP.t;
   function drawZap(t, y) {
     const w = 1180, x = (W - w) / 2, h = 96, p = 1 + Math.sin(t * 4) * 0.015;
@@ -7032,7 +7034,7 @@
       ctx.restore();
     }
     outlined('🆕 ' + ZAP.txt, W / 2, y + 34, 36, Math.floor(t * 2) % 2 ? '#f2c230' : '#ffffff');
-    outlined(ZAP.sub, W / 2, y + 74, 22, '#d8d4cc');
+    outlined(Date.now() < WIG_END ? ZAP.sub : ZAP.sub2, W / 2, y + 74, 22, '#d8d4cc');
     ctx.restore();
   }
   // pierwsza plansza: zdjęcie z hali, u góry migający napis (biel i ciepła żółć jak napis i pasy maszyn na zdjęciu)
