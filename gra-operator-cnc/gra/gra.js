@@ -134,7 +134,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.15.3';
+  const VERSION = '026.15.4';
   // Wigilia pracownicza: przez 48 h (do 19.12 7:00) każda zwykła zmiana zaczyna się w marynarce przy wigilijnych stołach, do 100 pkt
   const WIG_END = Date.UTC(2026, 11, 19, 6, 0), WIG_PTS = 100;
   const WIG_SPD = 2.4;                 // ile razy szybciej idą animacje przy stole
@@ -5573,7 +5573,6 @@
       const gx = x + WT_W * WT_SPOT[i ? 2 : 0], full = r.stop < (i ? 3 : 1);
       ctx.save(); ctx.translate(gx, y + 6);
       if (full) { ctx.fillStyle = 'rgba(214,236,250,0.95)'; ctx.beginPath(); ctx.moveTo(-11, -38); ctx.lineTo(11, -38); ctx.lineTo(5, -14); ctx.lineTo(-5, -14); ctx.closePath(); ctx.fill(); }
-      if (rspCur === r && r.stop === (i ? 3 : 1) && (clock - r.tapT) * WIG_SPD < 1.0) { ctx.restore(); continue; }   // w ręce operatora
       ctx.lineWidth = 3.5; ctx.fillStyle = 'rgba(255,255,255,0.35)';
       ctx.beginPath(); ctx.moveTo(-13, -46); ctx.lineTo(13, -46); ctx.lineTo(6, -12); ctx.lineTo(-6, -12); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(0, 4); ctx.stroke(); ctx.beginPath(); ctx.ellipse(0, 5, 10, 3.5, 0, 0, 7); ctx.stroke();
@@ -5800,21 +5799,13 @@
     }
     return null;
   }
-  // przy wigilijnym stole: shot, zagryzka, drugi shot, chrząknięcie (czas od ostatniego stuknięcia)
+  // przy wigilijnym stole: zagryzka i chrząknięcie (shoty bez animacji - kieliszek po prostu pustoszeje)
   function rigWig() {
     const r = rspCur, J = rClone(RIG.poses.treat), sf = rTf(J.hip, J.rot, J.arms[1].sh), rest = [sf[0] + 40, sf[1] + 96];
     const k = r.stop, e = r.tapT >= 0 ? (clock - r.tapT) * WIG_SPD : 9;     // animacje przyspieszone
     J.mood = 'chill'; J.hr = 6;
     const m = rMouth(J);
-    if (k === 1 || k === 3) {          // kieliszek do ust, głowa do tyłu, wzdrygnięcie
-      const up = rigEase(clamp01(e / 0.16)), back = rigEase(clamp01((e - 0.16) / 0.18)), down = rigEase(clamp01((e - 0.7) / 0.3));
-      const sh = e > 0.62 && e < 1.25 ? Math.sin(e * 40) * 5 * (1.25 - e) : 0;
-      J.hr = 6 - 30 * back * (1 - down) + sh;
-      J.mood = back > 0.5 && down < 0.3 ? 'bliss' : e > 0.62 && e < 1.3 ? 'scared' : 'chill';
-      const hand = rLerp2(rest, [m[0] + 26, m[1] + 20], up * (1 - down));
-      rArmTo(J, 1, hand, 80, 66);
-      J.prop = { name: 'wig_kieliszek', p: hand, ang: -8 - 85 * back * (1 - down), empty: back > 0.6 };
-    } else if (k === 2) {              // ogórek do ust, chrupie
+    if (k === 2) {                     // ogórek do ust, chrupie
       const up = rigEase(clamp01(e / 0.18)), down = rigEase(clamp01((e - 0.75) / 0.3));
       const hand = rLerp2(rest, [m[0] + 20, m[1] + 14], up * (1 - down));
       rArmTo(J, 1, hand, 80, 66);
@@ -5830,14 +5821,8 @@
   function wigProp(pr) {
     ctx.save(); ctx.translate(pr.p[0], pr.p[1]); ctx.rotate(pr.ang * Math.PI / 180);
     ctx.strokeStyle = '#1b1714'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    if (pr.name !== 'wig_barszcz') ctx.scale(1.7, 1.7);             // kieliszek i ogórek: większe, żeby było je widać w dłoni
-    if (pr.name === 'wig_kieliszek') {
-      if (!pr.empty) { ctx.fillStyle = 'rgba(214,236,250,0.95)'; ctx.beginPath(); ctx.moveTo(-11, -38); ctx.lineTo(11, -38); ctx.lineTo(5, -14); ctx.lineTo(-5, -14); ctx.closePath(); ctx.fill(); }
-      ctx.lineWidth = 3.5; ctx.fillStyle = 'rgba(255,255,255,0.35)';
-      ctx.beginPath(); ctx.moveTo(-13, -46); ctx.lineTo(13, -46); ctx.lineTo(6, -12); ctx.lineTo(-6, -12); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(0, 6); ctx.stroke();
-      ctx.beginPath(); ctx.ellipse(0, 8, 10, 3.5, 0, 0, 7); ctx.stroke();
-    } else if (pr.name === 'wig_ogorek') {
+    if (pr.name !== 'wig_barszcz') ctx.scale(1.7, 1.7);             // ogórek: większy, żeby było go widać w dłoni
+    if (pr.name === 'wig_ogorek') {
       ctx.fillStyle = '#4f8a2e'; ctx.lineWidth = 3.5;
       ctx.beginPath(); ctx.ellipse(8, -16, pr.bite ? 14 : 22, 9, -0.3, 0, 7); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#d8eab0'; for (const [x, y] of [[0, -14], [10, -20], [16, -12]]) { ctx.beginPath(); ctx.arc(x, y, 2, 0, 7); ctx.fill(); }
