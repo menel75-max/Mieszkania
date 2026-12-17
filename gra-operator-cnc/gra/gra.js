@@ -134,7 +134,7 @@
     'zwolnić gołębia.', 'zwalić winę na Mietka.', 'zorganizować szkolenie z chodzenia.', 'nic nie robić, samo przejdzie.'];                        // po kawie: podwójny skok przez 8 s
   const FAT_MUL = 0.85, FAT_TIME = 6;       // po 3 pączkach: ciężko się biega
   const ENVELOPE_BONUS = 10;
-  const VERSION = '026.15.4';
+  const VERSION = '026.15.5';
   // Wigilia pracownicza: przez 48 h (do 19.12 7:00) każda zwykła zmiana zaczyna się w marynarce przy wigilijnych stołach, do 100 pkt
   const WIG_END = Date.UTC(2026, 11, 19, 6, 0), WIG_PTS = 100;
   const WIG_SPD = 2.4;                 // ile razy szybciej idą animacje przy stole
@@ -3903,7 +3903,7 @@
       say('EHEM, EHEM...', P.x + 60, P.y - 300, '#d8d4cc', true);
       setTimeout(() => { if (state === 'play') say('NO TO LECĘ DALEJ!', P.x + 60, P.y - 340, '#f2c230', true); }, 450);
       speak('Ehem, ehem. No to lecę dalej!', female ? 'chrypak' : 'chrypa', false, false);
-      pauseT = Math.min(pauseT, 0.6);
+      pauseT = Math.min(pauseT, 0.45);         // jak przy RSP
     }
   }
   function rspTap() {
